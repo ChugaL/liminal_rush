@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>LIMINAL//RUSH — найденная запись</title>
+<style>
+  /* The whole interface (menus, lobby, HUD) is drawn by the game into a low-res pixel canvas and
+     composited through the CRT/VHS shader. The page itself only hosts the WebGL canvas. */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-select: none; cursor: none; }
+  canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
+  canvas#hud { display: none; }
+  #err { display: none; position: fixed; left: 8px; right: 8px; bottom: 8px; padding: 10px 14px; background: #1a0905; color: #f2d43a; border: 2px solid #d8402a;
+    box-shadow: 4px 4px 0 #000; font: bold 14px/1.4 "Courier New", monospace; text-transform: uppercase; letter-spacing: 1px; z-index: 10; cursor: default; }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<canvas id="hud"></canvas>
+<div id="err"></div>
+<script>
+/*__GAME__*/
+</script>
+</body>
+</html>

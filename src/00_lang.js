@@ -1,0 +1,34 @@
+// ===== LOC: interface strings (client only; the server never loads this file) =====
+// v1.4: the project had no localisation layer - every screen kept its Russian text inline. All LEVEL SHOP / item / E-hint
+// strings now live here (one table, one language: Russian). New UI text should be added here instead of inline.
+const LOC = {
+  coin: "◎",
+  key: { use: "E" },
+  wpn: ["ПИСТОЛЕТ", "ДРОБОВИК", "РЕЛЬСОТРОН"],
+  shop: {
+    name: "МАГАЗИН", level: "УРОВЕНЬ: МАГАЗИН", sub: "30 СЕКУНД НА ПОКУПКИ",
+    card: "ЗАПИСЬ · УРОВЕНЬ: МАГАЗИН", next: "МАГАЗИН", closing: "МАГАЗИН ЗАКРЫВАЕТСЯ", closed: "МАГАЗИН ЗАКРЫТ",
+    entered: "ПОКУПАЙ ЗА СВОИ КОИНЫ", timer: "МАГАЗИН", left: "ОСТАЛОСЬ",
+    lines: ["ЗДЕСЬ ДО СИХ ПОР ГУДЯТ ХОЛОДИЛЬНИКИ", "КАССИР ВЫШЕЛ. ДАВНО", "ЦЕНЫ НЕ МЕНЯЛИСЬ С 1996 ГОДА", "ПЛАТИ И УХОДИ. ТИХО", "СВЕТ ЗДЕСЬ НИКОГДА НЕ ГАСНЕТ"],
+    signs: { shop: "МАГАЗИН", till: "КАССА", exit: "ВЫХОД", open: "ОТКРЫТО", posterA: ["ЦЕНЫ", "1996"], posterB: ["24", "ЧАСА"] },
+  },
+  // name: hint / feed, short: HUD, desc: second hint line
+  items: {
+    rail: { name: "НЕОН-РЕЛЬСОТРОН", short: "РЕЛЬСОТРОН", desc: "ЛУЧ НАСКВОЗЬ ТОЛПЫ · 4 + 8 ЗАРЯДОВ · КЛАВИША 3", more: "+8 ЗАРЯДОВ В ЗАПАС", tag: "РЕЛЬСОТРОН", res: "ЗАПАС" },
+    vest: { name: "БРОНЕЖИЛЕТ", short: "БРОНЯ", desc: "+50 БРОНИ · ПОГЛОЩАЕТ ПОЛОВИНУ УРОНА", more: "+50 БРОНИ", tag: "БРОНЯ" },
+    take: { name: "ВТОРОЙ ДУБЛЬ", short: "ДУБЛЬ", desc: "ОДИН РАЗ СПАСАЕТ ОТ СМЕРТЕЛЬНОГО УДАРА", more: "", tag: "ДУБЛЬ" },
+    gren: { name: "СТАТИК-ГРАНАТЫ ×3", short: "ГРАНАТА", desc: "РАЗРЯД ЗАМЕДЛЯЕТ ВРАГОВ · КЛАВИША G", more: "+3 ГРАНАТЫ", tag: "ГРАНАТЫ" },
+    water: { name: "МИНДАЛЬНАЯ ВОДА", short: "ВОДА", desc: "САМА ВЫПЬЕТСЯ ПРИ HP НИЖЕ 35 · +40 HP", more: "+1 БУТЫЛКА", tag: "ВОДА" },
+    tape: { name: "ПОТЕРЯННАЯ КАССЕТА", short: "КАССЕТА", desc: "ПАУЗА: ВРАГИ ЗАМИРАЮТ НА 3 С", act: "ВКЛЮЧИТЬ" },
+  },
+  buy: {
+    ok: "КУПЛЕНО", coins: "НЕ ХВАТАЕТ КОИНОВ", cap: "УЖЕ МАКСИМУМ", closed: "МАГАЗИН ЗАКРЫТ", far: "ПОДОЙДИ БЛИЖЕ",
+    dead: "СЕЙЧАС НЕЛЬЗЯ", item: "ТОВАР НЕДОСТУПЕН", busy: "ПОДОЖДИ", have: "ЕСТЬ", max: "МАКС", need: "НУЖНО",
+    other: "КУПИЛ", price: (n) => n + " ◎",
+  },
+  used: { water: "МИНДАЛЬНАЯ ВОДА: +40 HP", take: "ВТОРОЙ ДУБЛЬ: +40 HP", vest: "БРОНЕЖИЛЕТ РАЗРУШЕН", railOut: "РЕЛЬСОТРОН РАЗРЯЖЕН" },
+  coins: { zone: "ЗОНА", kill: "УБИЙСТВО", tape: "КАССЕТА", boss: "BONE ARCHON", run: "КОИНЫ ЗАБЕГА", lost: "КОИНЫ И ПРЕДМЕТЫ СГОРЕЛИ" },
+  ctl: { use: "КУПИТЬ / ВКЛЮЧИТЬ КАССЕТУ", gren: "СТАТИК-ГРАНАТА" },
+};
+// "[E] NAME — PRICE" pieces for the aim hint
+function locPrice(n) { return LOC.buy.price(n | 0); }

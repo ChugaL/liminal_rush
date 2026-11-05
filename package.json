@@ -1,0 +1,20 @@
+{
+  "name": "liminal-rush",
+  "version": "1.4.0",
+  "description": "LIMINAL//RUSH — retro PS1 backrooms FPS with up to 5-player co-op (single-file client + Node.js WebSocket server)",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "prestart": "node build.js",
+    "start": "node server.js",
+    "test:bots": "node tests/bots.mjs",
+    "test:balance": "node tests/balance.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.17.1"
+  }
+}
