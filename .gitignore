@@ -1,0 +1,5 @@
+node_modules/
+shots/
+*.log
+# build artifact: npm run build / node build.js
+index.html
