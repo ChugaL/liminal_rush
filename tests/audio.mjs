@@ -89,12 +89,13 @@ await H.evaluate("G.auto()"); await pressWhen(H, "bStart"); await sleep(3500);
 const dbg = (cmd, a = {}) => H.evaluate(`G.net.dbg(${JSON.stringify(cmd)}, ${JSON.stringify(a)})`);
 await dbg("godall", { on: true }); await dbg("cycle"); await dbg("hold"); await dbg("nospawn", { on: true }); await sleep(2500); // hold: no zone change clears the cassette
 for (let i = 0; i < 60 && (await H.evaluate("G.net.info().pend")) >= 0; i++) await sleep(150); await dbg("spawn", { n: 5, d: 9 }); await sleep(2000);
-for (const p of [H, J]) await p.evaluate("G.audio.log(true)");
+const humOn = {}; for (const [n, p] of [["host", H], ["guest", J]]) humOn[n] = await p.evaluate("G.audio.log(true) && !!G.AUDIO.trk"); // a zone cassette may already hum
 await dbg("tape", { d: 5 });
-for (const [n, p] of [["host", H], ["guest", J]]) { for (let i = 0; i < 80 && (await log(p)).filter((e) => e.k === "beep").length < 2; i++) await sleep(150); const l = await log(p); ok(l.some((e) => e.k === "trackOn") && l.filter((e) => e.k === "beep").length >= 2, n + " hears the tracking cue (" + l.filter((e) => e.k === "beep").length + " beeps)"); }
+for (const [n, p] of [["host", H], ["guest", J]]) { for (let i = 0; i < 80 && (await log(p)).filter((e) => e.k === "beep").length < 2; i++) await sleep(150); const l = await log(p); ok((humOn[n] || l.some((e) => e.k === "trackOn")) && l.filter((e) => e.k === "beep").length >= 2, n + " hears the tracking cue (" + l.filter((e) => e.k === "beep").length + " beeps" + (l.some((e) => e.k === "trackOn") ? "" : "; no trackOn: " + [...new Set(l.map((e) => e.k))].join(",")) + ")"); }
 const RECM = `(() => { const R = window.__rec = []; let prev = new Map(); const f = () => { const cur = new Map(); let mv = 0, n = 0; for (const e of G.EN) { if (!(e.state > 0)) continue; const k = e.nid !== undefined ? e.nid : e.id; cur.set(k, [e.x, e.z]); const q = prev.get(k); if (q) { mv = Math.max(mv, Math.hypot(e.x - q[0], e.z - q[1])); n++; } }
   prev = cur; R.push([performance.now(), +mv.toFixed(4), n, G.audio.vols().was ? 1 : 0, G.net.CR.dly]); if (R.length < 3000) requestAnimationFrame(f); }; requestAnimationFrame(f); })()`;
 for (const p of [H, J]) await p.evaluate(RECM);
+await dbg("spawn", { n: 4, d: 14 }); await sleep(600); // fresh enemies still walking in when the cassette is grabbed, so the resume is visible
 await dbg("tape", { d: 0, grab: 1 }); await sleep(1500); // v1.4: no auto pickup - grab:1 = the host pressed E on it
 for (let i = 0; i < 400 && ((await H.evaluate("G.tape.info().frz")) > 0 || (await J.evaluate("G.tape.info().frz")) > 0); i++) await sleep(100); await sleep(1200);
 for (const [n, p] of [["host", H], ["guest", J]]) {
