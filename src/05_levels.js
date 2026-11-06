@@ -178,16 +178,85 @@ function buildCart(mb, x, z, yaw) {
 
 // ---------- generators ----------
 const GEN = {};
-GEN.backrooms = (L, r) => {
-  L.border(); const n = L.N, c = n / 2;
-  for (let k = 0; k < 95; k++) L.seg(2 + Math.floor(r() * (n - 4)), 2 + Math.floor(r() * (n - 4)), r() < 0.5, 3 + Math.floor(r() * 10));
-  for (let k = 0; k < 22; k++) { const x = 3 + Math.floor(r() * (n - 6)), z = 3 + Math.floor(r() * (n - 6)); for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) if (!L.isKeep(x + a, z + b)) L.setWall(x + a, z + b); }
-  if (L.storm) {
-    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const d = Math.hypot(x + 0.5 - c, z + 0.5 - c), i = L.idx(x, z);
-      if (d < 12.5) L.clearCell(x, z); else if (L.wall[i] && L.inner(x, z) && r() < (d < 20 ? 0.8 : 0.4)) L.topH[i] = 0.5 + r() * r() * 2.3; }
-    for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + r() * 0.4, x = c + Math.cos(a) * 11.5, z = c + Math.sin(a) * 11.5; L.dyn(x, 0.7, z, [1, 0.42, 0.1], 1.5, 9, 2);
-      L.props.push((mb) => { for (let j = 0; j < 3; j++) { const m = m4.fromTY(m4.create(), x + (r() - 0.5) * 1.6, 0.03, z + (r() - 0.5) * 1.6, r() * TAU); m4.rotX(m, (r() - 0.5) * 0.7); mb.withXf(m, () => mb.box(-0.5, 0, -0.5, 0.5, 0.06, 0.5, Object.assign(O("ceiltile"), { faces: { py: O("ceiltile", { em: 0.5, col: [1, 0.5, 0.2] }) } }))); } }); }
+function backClearRect(L, x0, z0, x1, z1) {
+  for (let z = Math.max(1, Math.floor(z0)); z <= Math.min(L.N - 2, Math.floor(z1)); z++) for (let x = Math.max(1, Math.floor(x0)); x <= Math.min(L.N - 2, Math.floor(x1)); x++) L.clearCell(x, z);
+}
+function backClearSegment(L, x0, z0, x1, z1, width) {
+  const w = Math.max(1, Math.floor(width || 3)), h = Math.floor(w / 2);
+  if (Math.abs(x1 - x0) >= Math.abs(z1 - z0)) backClearRect(L, Math.min(x0, x1) - h, z0 - h, Math.max(x0, x1) + h, z0 + h);
+  else backClearRect(L, x0 - h, Math.min(z0, z1) - h, x0 + h, Math.max(z0, z1) + h);
+}
+function backClearPath(L, pts, width) { for (let i = 1; i < pts.length; i++) backClearSegment(L, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], width); }
+function backFill(L) { for (let z = 1; z < L.N - 1; z++) for (let x = 1; x < L.N - 1; x++) L.setWall(x, z); }
+function stormBand(L, c, lo, hi) { for (let z = 1; z < L.N - 1; z++) for (let x = 1; x < L.N - 1; x++) { const d = Math.hypot(x + 0.5 - c, z + 0.5 - c); if (d >= lo && d <= hi) L.clearCell(x, z); } }
+function backCurtain(L, x, z, hor, len, gap0, gap1) {
+  for (let i = 0; i < len; i++) { if (i >= gap0 - 1 && i <= gap0 + 1 || i >= gap1 - 1 && i <= gap1 + 1) continue; const xx = x + (hor ? i : 0), zz = z + (hor ? 0 : i); if (L.inner(xx, zz) && !L.isKeep(xx, zz)) L.setWall(xx, zz); }
+}
+function buildStormArena(L, r) {
+  const n = L.N, c = n / 2; L.border(); backFill(L);
+
+  // The boss arena is a combat space, not a maze of disconnected rings.  The
+  // centre stays open for dodging; the four wide lanes lead to one continuous
+  // outer loop, so a player can always break line of sight and keep moving.
+  backClearRect(L, 17, 17, 39, 39);                 // central court
+  backClearPath(L, [[6, 6], [50, 6], [50, 50], [6, 50], [6, 6]], 4); // outer loop
+  backClearPath(L, [[c, 6], [c, 17]], 5);
+  backClearPath(L, [[c, 39], [c, 50]], 5);
+  backClearPath(L, [[6, c], [17, c]], 5);
+  backClearPath(L, [[39, c], [50, c]], 5);
+
+  // Four solid, low cover pieces give the laser a meaningful counterplay.  They
+  // are deliberately long and connected (never isolated one-cell blocks) and
+  // sit outside the boss's central movement radius.
+  L.seg(12, 23, false, 6, 1.55);
+  L.seg(12, 23, true, 4, 1.55);
+  L.seg(40, 29, false, 6, 1.55);
+  L.seg(37, 34, true, 4, 1.55);
+  L.seg(23, 12, true, 6, 1.45);
+  L.seg(23, 12, false, 4, 1.45);
+  L.seg(29, 40, true, 6, 1.45);
+  L.seg(34, 37, false, 4, 1.45);
+
+  // Lighting is now atmospheric and invisible: no glowing floor boxes or
+  // floating tiles.  The storm flashes and point lights make the route readable
+  // while keeping the floor clear for movement and aiming.
+  L.dyn(c, 2.4, c, [1, 0.16, 0.04], 1.5, 16, 2);
+  const glow = [[1, 0.22, 0.08], [0.05, 0.65, 1], [0.72, 0.16, 1], [1, 0.72, 0.08]];
+  for (let i = 0; i < 4; i++) {
+    const col = glow[i], a = i * Math.PI / 2 + Math.PI / 4;
+    const x = c + Math.cos(a) * 24, z = c + Math.sin(a) * 24;
+    L.dyn(x, 2.2, z, col, 1.15, 10, i % 2);
+    L.bake(x, 1.8, z, col, 0.45, 8);
   }
+}
+GEN.backrooms = (L, r) => {
+  const n = L.N; if (L.storm) { buildStormArena(L, r); return; }
+  // A deliberately authored navigation graph: two broad loops, four bridges,
+  // and a central hub.  Every route is 4-5 cells wide, so enemies cannot turn
+  // the level into a chain of one-cell choke points and the player has several
+  // genuine retreat options instead of random dead ends.
+  L.border(); backFill(L);
+  const mx = 26 + Math.floor(r() * 5), mz = 26 + Math.floor(r() * 5);
+  const ox = 5 + Math.floor(r() * 2), oz = 5 + Math.floor(r() * 2);
+  const ix = 14 + Math.floor(r() * 3), iz = 14 + Math.floor(r() * 3);
+  const x1 = 41 - Math.floor(r() * 3), z1 = 41 - Math.floor(r() * 3);
+  backClearPath(L, [[ox, oz], [x1 + 10, oz], [x1 + 10, z1 + 10], [ox, z1 + 10], [ox, oz]], 5);
+  backClearPath(L, [[ix, iz], [x1, iz], [x1, z1], [ix, z1], [ix, iz]], 4);
+  backClearRect(L, mx - 5, mz - 5, mx + 5, mz + 5);
+  backClearPath(L, [[mx, oz], [mx, iz]], 5);
+  backClearPath(L, [[mx, iz], [mx, mz]], 5);
+  backClearPath(L, [[x1 + 10, mz], [x1, mz]], 5);
+  backClearPath(L, [[x1, mz], [mx, mz]], 5);
+  backClearPath(L, [[mx, z1 + 10], [mx, z1]], 5);
+  backClearPath(L, [[mx, z1], [mx, mz]], 5);
+  backClearPath(L, [[ox, mz], [ix, mz]], 5);
+  backClearPath(L, [[ix, mz], [mx, mz]], 5);
+  // Short branches make the space feel irregular without compromising the
+  // primary loop.  They terminate in rooms, not isolated decorative blocks.
+  backClearRect(L, ox + 4, oz + 4, ox + 12, oz + 10);
+  backClearPath(L, [[ox + 8, oz + 10], [ox + 8, oz + 14]], 4);
+  backClearRect(L, x1 - 10, z1 + 2, x1 - 3, z1 + 10);
+  backClearPath(L, [[x1 - 6, z1 + 2], [x1 - 6, z1 - 2]], 4);
   for (let z = 1; z < n - 1; z++) for (let x = 1; x < n - 1; x++) {
     if (x % 4 !== 1 || z % 4 !== 1) continue; const i = L.idx(x, z); if (L.wall[i]) continue; const roll = r();
     if (L.hasCeil) {
@@ -505,10 +574,17 @@ function fixConnectivity(L) {
   const flood = (s) => { L.topH[s] = 0; L.wall[s] = 0; if (seen[s]) return; seen[s] = 1; q.push(s);
     while (q.length) { const c = q.pop(), x = c % n, z = (c / n) | 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, zz = z + dz; if (!L.inb(xx, zz)) continue; const j = zz * n + xx; if (seen[j] || L.topH[j] > 0) continue; seen[j] = 1; q.push(j); } } };
   flood(kc(L.keeps[0]));
-  // extra keeps (co-op: one per player) — carve an L-shaped corridor to the main region if they are cut off
+  // extra keeps (co-op: one per player) — carve a proper three-cell corridor to
+  // the main region if a player was placed on the other side of a partition.
   for (let k = 1; k < L.keeps.length; k++) {
     let c = kc(L.keeps[k]); if (seen[c]) continue; let x = c % n, z = (c / n) | 0; const t = kc(L.keeps[0]), tx = t % n, tz = (t / n) | 0;
-    for (let g = 0; g < 2 * n && !seen[z * n + x]; g++) { const i = z * n + x; L.wall[i] = 0; L.topH[i] = 0; L.band[i] = -1; if (x !== tx) x += Math.sign(tx - x); else if (z !== tz) z += Math.sign(tz - z); else break; }
+    for (let g = 0; g < 2 * n && !seen[z * n + x]; g++) {
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, zz = z + dz; if (!L.inner(xx, zz)) continue;
+        const i = zz * n + xx; L.wall[i] = 0; L.topH[i] = 0; L.band[i] = -1;
+      }
+      if (x !== tx) x += Math.sign(tx - x); else if (z !== tz) z += Math.sign(tz - z); else break;
+    }
     flood(c);
   }
   for (let i = 0; i < n * n; i++) if (!seen[i] && L.topH[i] === 0) { L.wall[i] = 1; L.topH[i] = L.wallH; }
