@@ -7,8 +7,16 @@ function bShatter(wx, wy, wz, s, c, em, layer) {
   const b = S.boss, dx = wx - b.x, dz = wz - b.z, dl = Math.hypot(dx, dz) || 1, sp = rand(3, 11);
   addVoxel(wx, wy, wz, (dx / dl) * sp + rand(-2, 2), rand(-1, 7), (dz / dl) * sp + rand(-2, 2), s, c[0], c[1], c[2], em, rand(3.5, 6), layer);
 }
+// distance from the camera to a boss part (M is rigid: rotation + translation; the part is a box of size sx,sy,sz at ox,oy,oz)
+function bpartCamD(M, ox, oy, oz, sx, sy, sz) {
+  const c = R.camW, ex = c[12] - M[12], ey = c[13] - M[13], ez = c[14] - M[14];
+  const lx = Math.abs(ex * M[0] + ey * M[1] + ez * M[2] - ox) - sx / 2, ly = Math.abs(ex * M[4] + ey * M[5] + ez * M[6] - oy) - sy / 2, lz = Math.abs(ex * M[8] + ey * M[9] + ez * M[10] - oz) - sz / 2;
+  return Math.hypot(Math.max(lx, 0), Math.max(ly, 0), Math.max(lz, 0));
+}
 function bpart(M, ox, oy, oz, sx, sy, sz, c, em, layer) {
   em = em || 0;
+  // walking into the boss put the camera inside its bones: huge flat slabs across the screen. Parts touching the eye are skipped.
+  if (BMODE === 1 && bpartCamD(M, ox, oy, oz, sx, sy, sz) < 0.3) return;
   if (BMODE === 1) { const f = S.boss.flash > 0 ? 2.2 : 0; pbox(M, ox, oy, oz, sx, sy, sz, c[0], c[1], c[2], em, BL[0] + f, BL[1] + f, BL[2] + f, layer === undefined ? T.bone : layer); }
   else if (BMODE === 2) { const n = clamp(Math.round(sx * sy * sz * 7), 1, 22); for (let i = 0; i < n; i++) { xfp(M, ox + rand(-0.5, 0.5) * sx, oy + rand(-0.5, 0.5) * sy, oz + rand(-0.5, 0.5) * sz, _bv); bShatter(_bv[0], _bv[1], _bv[2], rand(0.12, 0.32), Math.random() < 0.3 ? BLACK : c, em, layer === undefined ? T.bone : layer); } }
 }
@@ -16,6 +24,7 @@ const _ba = [0, 0, 0], _bb = [0, 0, 0];
 function bbeam(M, ax, ay, az, bx, by, bz, w, c, em, layer) {
   em = em || 0;
   xfp(M, ax, ay, az, _ba); xfp(M, bx, by, bz, _bb);
+  if (BMODE === 1 && segDist(R.camW[12], R.camW[13], R.camW[14], _ba[0], _ba[1], _ba[2], _bb[0], _bb[1], _bb[2]) < w * 0.71 + 0.3) return; // bone through the camera
   if (BMODE === 1) { const f = S.boss.flash > 0 ? 2.2 : 0; beamMatrix(_pm, _ba[0], _ba[1], _ba[2], _bb[0], _bb[1], _bb[2], w, w); R.cube.push(_pm, c[0], c[1], c[2], em, BL[0] + f, BL[1] + f, BL[2] + f, layer === undefined ? T.bone : layer); }
   else if (BMODE === 2) { const len = Math.hypot(_bb[0] - _ba[0], _bb[1] - _ba[1], _bb[2] - _ba[2]), n = clamp(Math.round(len * 2.5), 1, 10); for (let i = 0; i < n; i++) { const t = Math.random(); bShatter(lerp(_ba[0], _bb[0], t), lerp(_ba[1], _bb[1], t), lerp(_ba[2], _bb[2], t), rand(0.1, 0.25), c, em, layer === undefined ? T.bone : layer); } }
 }
@@ -220,31 +229,73 @@ function bossShatter() {
   S.bossKills++; onBossDead();
 }
 // ===== underwater fauna, storm FX =====
+// ---- THE DEEP fauna vs the level: rock columns (1.2..5.7 m, swum over) and the 9 m border walls (never crossed) ----
+// solid if any of the 4 corner columns of a (2r x 2r) footprint rises above the body bottom (y - r)
+function faunaSolid(L, x, y, z, r) {
+  for (let k = 0; k < 4; k++) if (cellH(L, Math.floor(x + (k & 1 ? r : -r)), Math.floor(z + (k & 2 ? r : -r))) > y - r) return true;
+  return false;
+}
+function faunaTop(L, x, z, r) { let h = 0; for (let k = 0; k < 4; k++) h = Math.max(h, cellH(L, Math.floor(x + (k & 1 ? r : -r)), Math.floor(z + (k & 2 ? r : -r)))); return h; }
+const FAUNA_TOP = 10.2; // below the water surface (11)
+// integrate o (x,y,z,vx,vy,vz) with per-axis sliding: blocked horizontal moves bounce and lift the body (it swims over low rocks)
+function faunaMove(L, o, dt, r, yMin) {
+  if (faunaSolid(L, o.x, o.y, o.z, r)) { // stuck inside (spawned / pushed in): rise out of it, no horizontal blocking
+    o.vy = Math.max(o.vy, 3); o.x += o.vx * dt; o.z += o.vz * dt; o.y = Math.min(FAUNA_TOP, o.y + o.vy * dt); return; }
+  const nx = o.x + o.vx * dt; if (!faunaSolid(L, nx, o.y, o.z, r)) o.x = nx; else { o.vx *= -0.3; if (faunaTop(L, nx, o.z, r) < FAUNA_TOP - r - 0.3) o.vy = Math.max(o.vy, 2.2); }
+  const nz = o.z + o.vz * dt; if (!faunaSolid(L, o.x, o.y, nz, r)) o.z = nz; else { o.vz *= -0.3; if (faunaTop(L, o.x, nz, r) < FAUNA_TOP - r - 0.3) o.vy = Math.max(o.vy, 2.2); }
+  const ny = clamp(o.y + o.vy * dt, yMin, FAUNA_TOP), fl = Math.min(FAUNA_TOP, faunaTop(L, o.x, o.z, r) + r + 0.05);
+  if (ny < fl) { o.y = Math.max(o.y, fl); o.vy = Math.max(0, o.vy); } else o.y = ny;
+}
+// target point usable by fauna: inside the map, above the rock under it, never inside a border wall
+function faunaTarget(L, x, z, y, r, fx, fz) {
+  const n = L.N; x = clamp(x, 1.6, n - 1.6); z = clamp(z, 1.6, n - 1.6);
+  let h = faunaTop(L, x, z, r + 0.4); if (h >= FAUNA_TOP - 1) { x = fx; z = fz; h = faunaTop(L, x, z, r + 0.4); } // into a wall: fall back (school centre / player)
+  return { x, z, y: clamp(Math.max(y, h + r + 0.7), 0.4, FAUNA_TOP - r) };
+}
 function initFauna() {
-  S.schools = []; S.sharks = [];
-  for (let i = 0; i < 3; i++) { const sc = { i, fish: [], col: [[1, 0.6, 0.2], [0.4, 0.9, 1], [1, 0.95, 0.4]][i] }; for (let k = 0; k < 14; k++) sc.fish.push({ x: 28, y: 3, z: 28, vx: 0, vy: 0, vz: 0, ox: rand(-1.6, 1.6), oy: rand(-0.8, 0.8), oz: rand(-1.6, 1.6), w: Math.random() * TAU }); S.schools.push(sc); }
-  for (let i = 0; i < 2; i++) S.sharks.push({ ang: i * Math.PI, rad: 11, x: P.x + 12, y: 4, z: P.z, vx: 0, vy: 0, vz: 0, yaw: 0, hp: 140, flash: 0, ph: 0, dead: false });
+  S.schools = []; S.sharks = []; const L = S.L;
+  for (let i = 0; i < 3; i++) { const sc = { i, fish: [], col: [[1, 0.6, 0.2], [0.4, 0.9, 1], [1, 0.95, 0.4]][i] }, c0 = faunaSchoolC(L, i, S.time);
+    for (let k = 0; k < 14; k++) sc.fish.push({ x: c0.x, y: c0.y, z: c0.z, vx: 0, vy: 0, vz: 0, ox: rand(-1.6, 1.6), oy: rand(-0.8, 0.8), oz: rand(-1.6, 1.6), w: Math.random() * TAU }); S.schools.push(sc); }
+  for (let i = 0; i < 2; i++) { const st = sharkTarget(L, { ang: i * Math.PI, rad: 11, y: 4 }); S.sharks.push({ ang: i * Math.PI, rad: 11, dir: 1, x: st.x, y: st.y, z: st.z, vx: 0, vy: 0, vz: 0, yaw: 0, hp: 140, flash: 0, ph: 0, dead: false }); }
   S.rays = []; for (let i = 0; i < 12; i++) S.rays.push({ x: P.x + rand(-16, 16), z: P.z + rand(-16, 16), w: rand(0.5, 1.4), ph: Math.random() * TAU });
 }
+// school centre: slow Lissajous over the middle of the map, lifted over rocks
+function faunaSchoolC(L, i, t) {
+  const cx = 28 + 17 * Math.sin(t * 0.11 + i * 2.1), cz = 28 + 17 * Math.sin(t * 0.083 + i * 1.3 + 1), cy = 3.5 + 2 * Math.sin(t * 0.27 + i);
+  return faunaTarget(L, cx, cz, cy, 0.6, 28, 28);
+}
+// shark orbit point: marched out from the player along the orbit angle, stopping in front of a wall and rising over rocks
+function sharkTarget(L, s) {
+  const ca = Math.cos(s.ang), sa = Math.sin(s.ang), r = 0.55; let ty = clamp(P.y + 1.5 + Math.sin(S.time * 0.3 + s.ang) * 1.5, 1.5, 8.5), d = 1.5;
+  for (let k = 1.5; k <= s.rad; k += 0.5) { const h = faunaTop(L, P.x + ca * k, P.z + sa * k, r + 0.5); if (h >= FAUNA_TOP - 1.4) break; ty = Math.max(ty, h + r + 0.9); d = k; }
+  return { x: P.x + ca * d, z: P.z + sa * d, y: Math.min(ty, FAUNA_TOP - r) };
+}
 function updateFauna(dt) {
-  const t = S.time;
+  const t = S.time, L = S.L;
   for (const sc of S.schools) {
-    const i = sc.i, cx = 28 + 17 * Math.sin(t * 0.11 + i * 2.1), cz = 28 + 17 * Math.sin(t * 0.083 + i * 1.3 + 1), cy = 3.5 + 2 * Math.sin(t * 0.27 + i);
+    const c = faunaSchoolC(L, sc.i, t);
     for (const f of sc.fish) {
-      let tx = cx + f.ox * 1.3, ty = cy + f.oy, tz = cz + f.oz * 1.3; const px = f.x - P.x, pz = f.z - P.z, py = f.y - (P.y + 1), pd = Math.hypot(px, py, pz);
+      let tx = c.x + f.ox * 1.3, ty = c.y + f.oy, tz = c.z + f.oz * 1.3; const px = f.x - P.x, pz = f.z - P.z, py = f.y - (P.y + 1), pd = Math.hypot(px, py, pz);
       if (pd < 4) { tx += (px / pd) * 6; ty += (py / pd) * 3; tz += (pz / pd) * 6; }
-      const a = Math.min(1, dt * 1.8); f.vx += ((tx - f.x) * 1.2 - f.vx) * a; f.vy += ((ty - f.y) * 1.2 - f.vy) * a; f.vz += ((tz - f.z) * 1.2 - f.vz) * a;
+      const g = faunaTarget(L, tx, tz, ty, 0.15, c.x, c.z);
+      const a = Math.min(1, dt * 1.8); f.vx += ((g.x - f.x) * 1.2 - f.vx) * a; f.vy += ((g.y - f.y) * 1.2 - f.vy) * a; f.vz += ((g.z - f.z) * 1.2 - f.vz) * a;
       const sp = Math.hypot(f.vx, f.vy, f.vz); if (sp > 7) { f.vx *= 7 / sp; f.vy *= 7 / sp; f.vz *= 7 / sp; }
-      f.x += f.vx * dt; f.y = clamp(f.y + f.vy * dt, 0.4, 10); f.z += f.vz * dt; f.w += dt * (8 + sp * 2);
+      faunaMove(L, f, dt, 0.15, 0.4); f.w += dt * (8 + sp * 2);
     }
   }
   for (const s of S.sharks) {
     if (s.dead) continue; s.flash = Math.max(0, s.flash - dt); s.ph += dt;
-    s.rad = 10 + Math.sin(t * 0.21 + s.ang) * 4; s.ang += (5 / s.rad) * dt;
-    const tx = P.x + Math.cos(s.ang) * s.rad, tz = P.z + Math.sin(s.ang) * s.rad, ty = clamp(P.y + 1.5 + Math.sin(t * 0.3 + s.ang) * 1.5, 1.5, 8.5);
-    const a = Math.min(1, dt * 1.2); s.vx += ((tx - s.x) - s.vx) * a; s.vy += ((ty - s.y) - s.vy) * a; s.vz += ((tz - s.z) - s.vz) * a;
+    s.rad = 10 + Math.sin(t * 0.21 + s.ang) * 4; s.ang += (5 / s.rad) * dt * (s.dir || 1);
+    const g = sharkTarget(L, s);
+    const a = Math.min(1, dt * 1.2); s.vx += ((g.x - s.x) - s.vx) * a; s.vy += ((g.y - s.y) - s.vy) * a; s.vz += ((g.z - s.z) - s.vz) * a;
     const sp = Math.hypot(s.vx, s.vz); if (sp > 7) { s.vx *= 7 / sp; s.vz *= 7 / sp; }
-    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; const ty2 = Math.atan2(-s.vx, -s.vz); let dyw = ty2 - s.yaw; dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw)); s.yaw += dyw * Math.min(1, dt * 3);
+    // the body is ~4.5 m long: test the centre and the nose (2 m ahead); a nose against a wall turns the orbit around
+    const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), nose = { x: s.x + fx * 2, y: s.y, z: s.z + fz * 2, vx: s.vx, vy: s.vy, vz: s.vz };
+    if (faunaSolid(L, nose.x + s.vx * dt, s.y, nose.z + s.vz * dt, 0.4) && faunaTop(L, nose.x + s.vx * dt, nose.z + s.vz * dt, 0.4) >= FAUNA_TOP - 1.4) {
+      if (!(s.turnT > 0)) { s.dir = -(s.dir || 1); s.turnT = 1.5; } s.vx *= 0.5; s.vz *= 0.5; }
+    s.turnT = Math.max(0, (s.turnT || 0) - dt);
+    faunaMove(L, s, dt, 0.55, 1.0);
+    const ty2 = Math.atan2(-s.vx, -s.vz); let dyw = ty2 - s.yaw; dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw)); if (Math.hypot(s.vx, s.vz) > 0.2) s.yaw += dyw * Math.min(1, dt * 3);
   }
   for (const r of S.rays) { r.ph += dt * 0.5; if (Math.hypot(r.x - P.x, r.z - P.z) > 20) { r.x = P.x + rand(-16, 16); r.z = P.z + rand(-16, 16); } }
 }
@@ -284,6 +335,6 @@ function updateRain(dt) {
 }
 function drawRain() { for (let i = 0; i < RAIN.n; i++) { beamMatrix(_pm, RAIN.x[i], RAIN.y[i], RAIN.z[i], RAIN.x[i] - 0.1, RAIN.y[i] + 0.75, RAIN.z[i], 0.012, 0.012); R.add.push(_pm, 0.7, 0.75, 0.95, 0.7, 0, 0, 0, T.white); } }
 function spawnDebris(n, rad, y0, y1) {
-  for (let i = 0; i < n; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * rad; const panel = Math.random() < 0.15;
-    addVoxel(P.x + Math.cos(a) * r, rand(y0, y1), P.z + Math.sin(a) * r, rand(-1.5, 1.5), rand(-4, 0), rand(-1.5, 1.5), rand(0.25, 0.75), panel ? 1 : 0.72, panel ? 0.95 : 0.68, panel ? 0.8 : 0.52, panel ? 1.5 : 0, rand(4, 7), panel ? T.panel : T.ceiltile); }
+  for (let i = 0; i < n; i++) { const a = Math.random() * TAU, r = Math.max(1.3, Math.sqrt(Math.random()) * rad); const panel = Math.random() < 0.15; // never right on top of the player
+    addVoxel(P.x + Math.cos(a) * r, rand(y0, y1), P.z + Math.sin(a) * r, rand(-1.5, 1.5), rand(-4, 0), rand(-1.5, 1.5), rand(0.25, 0.75), panel ? 1 : 0.72, panel ? 0.95 : 0.68, panel ? 0.8 : 0.52, panel ? 0.9 : 0, rand(4, 7), panel ? T.panel : T.ceiltile); }
 }

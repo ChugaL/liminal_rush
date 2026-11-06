@@ -12,7 +12,14 @@ const { NETCFG, NET_PROTO, ROOM_ALPHABET, IB } = G;
 const PORT = +process.env.PORT || NETCFG.port, HOST = process.env.HOST || "0.0.0.0", DEBUG = process.env.LR_DEBUG === "1";
 const LAG = +process.env.LR_LAG || 0, JITTER = +process.env.LR_JITTER || 0, QUIET = process.env.LR_QUIET === "1";
 const INDEX = path.join(__dirname, "index.html");
-if (!fs.existsSync(INDEX)) { try { require("./build.js").build(); } catch (e) { console.error("[liminal] build failed:", e.message); } }
+// (re)build index.html when it is missing or older than the sources (e.g. a new version unpacked over an old folder:
+// the server simulates the new src/*.js while a stale client would run the old code)
+function clientStale() {
+  if (!fs.existsSync(INDEX)) return true;
+  try { const t = fs.statSync(INDEX).mtimeMs, src = path.join(__dirname, "src"); return [path.join(__dirname, "index.src.html"), ...fs.readdirSync(src).filter((f) => f.endsWith(".js")).map((f) => path.join(src, f))].some((f) => fs.statSync(f).mtimeMs > t + 1000); }
+  catch (e) { return false; } // packaged build without sources
+}
+if (clientStale()) { try { require("./build.js").build(); } catch (e) { console.error("[liminal] build failed:", e.message); } }
 const log = (...a) => { if (!QUIET) console.log(new Date().toISOString().slice(11, 19), ...a); };
 const STATS = { started: Date.now(), ticks: 0, tickMs: 0, tickMax: 0, msgsIn: 0, msgsOut: 0, bytesOut: 0, dropped: 0, errors: 0, lastError: "", rejectedFull: 0, joins: 0, resumes: 0 };
 

@@ -59,8 +59,9 @@ class Level {
   h(x, z) { if (!this.inb(x, z)) return 99; return this.topH[z * this.N + x]; }
   setWall(x, z, h) { if (!this.inb(x, z)) return; const i = this.idx(x, z); this.wall[i] = 1; this.topH[i] = h || this.wallH; }
   clearCell(x, z) { if (!this.inner(x, z)) return; const i = this.idx(x, z); this.wall[i] = 0; this.topH[i] = 0; this.band[i] = -1; }
+  reserve(x, z) { (this.resv || (this.resv = new Set())).add(this.idx(x, z)); } // free floor kept for a prop part that does not block (office chairs)
   canPlace(x0, z0, w, d, m = 0) {
-    for (let z = z0 - m; z < z0 + d + m; z++) for (let x = x0 - m; x < x0 + w + m; x++) { if (!this.inner(x, z) || this.topH[this.idx(x, z)] > 0 || this.isKeep(x, z)) return false; }
+    for (let z = z0 - m; z < z0 + d + m; z++) for (let x = x0 - m; x < x0 + w + m; x++) { if (!this.inner(x, z) || this.topH[this.idx(x, z)] > 0 || this.isKeep(x, z) || (this.resv && this.resv.has(this.idx(x, z)))) return false; }
     return true;
   }
   occupy(x0, z0, w, d, h) { for (let z = z0; z < z0 + d; z++) for (let x = x0; x < x0 + w; x++) if (this.inb(x, z)) this.topH[this.idx(x, z)] = Math.max(this.topH[this.idx(x, z)], h); }
@@ -93,8 +94,9 @@ function buildDesk(mb, x, z, yaw, L) {
     mb.box(-0.17, 0.82, -0.44, 0.17, 1.13, -0.35, O("crtcase", { col: [0.85, 0.85, 0.85] }));
     mb.quad([-0.19, 0.83, 0.105], [0.38, 0, 0], [0, 0.33, 0], [0, 0, 1], O("crt", { em: 1.3, sp: 2 }));
     mb.box(-0.2, 0.78, 0.15, 0.2, 0.81, 0.33, O("crtcase", { col: [0.75, 0.75, 0.72] }));
-    const ch = O("grain", { col: [0.14, 0.15, 0.2] });
-    mb.box(-0.22, 0.42, 0.62, 0.22, 0.48, 1.02, ch); mb.box(-0.22, 0.48, 0.98, 0.22, 1.0, 1.03, ch); mb.box(-0.03, 0, 0.79, 0.03, 0.42, 0.85, O("metal"));
+    const ch = O("grain", { col: [0.14, 0.15, 0.2] }), qx = Math.floor(x + 0.5 + Math.sin(yaw) * 0.82), qz = Math.floor(z + 0.5 + Math.cos(yaw) * 0.82);
+    if (!L || !L.inb(qx, qz) || !L.wall[L.idx(qx, qz)]) { // no chair half inside a wall (its cell can be walled up by the connectivity pass)
+      mb.box(-0.22, 0.42, 0.62, 0.22, 0.48, 1.02, ch); mb.box(-0.22, 0.48, 0.98, 0.22, 1.0, 1.03, ch); mb.box(-0.03, 0, 0.79, 0.03, 0.42, 0.85, O("metal")); }
   });
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
   if (hash2(x, z, 77) < 0.5) L.bake(x + 0.5 + fx * 0.45, 1.0, z + 0.5 + fz * 0.45, [0.4, 1, 0.6], 0.7, 2.8);
@@ -128,11 +130,23 @@ function buildLounger(mb, x, z, alongX) {
     for (const lx of [0.25, 1.5]) for (const lz of [0.25, 0.75]) mb.box(lx - 0.04, 0, lz - 0.04, lx + 0.04, 0.25, lz + 0.04, O("white", { col: [0.85, 0.85, 0.85] }));
   });
 }
-function buildSlide(mb, cx, cz, a0, L) {
+function slidePts(cx, cz, a0) {
   const pts = [];
   for (let i = 0; i <= 26; i++) { const t = i / 26, a = a0 + t * 1.55 * TAU; pts.push([cx + 0.5 + Math.cos(a) * 2.3, 3.7 - t * 3.15, cz + 0.5 + Math.sin(a) * 2.3]); }
   const last = pts[pts.length - 1], prev = pts[pts.length - 2]; const dx = last[0] - prev[0], dz = last[2] - prev[2], dl = Math.hypot(dx, dz);
   for (let i = 1; i <= 4; i++) pts.push([last[0] + dx / dl * i * 0.6, Math.max(0.35, last[1] - i * 0.05), last[2] + dz / dl * i * 0.6]);
+  return pts;
+}
+// cells swept by the slide chute (radius 0.5): Map cell -> { lo: lowest chute bottom, hi: highest chute top }
+function slideCells(cx, cz, a0) {
+  const pts = slidePts(cx, cz, a0), m = new Map(), n = LEVEL_N;
+  for (let k = 0; k < pts.length - 1; k++) for (let s = 0; s < 4; s++) { const t = s / 4, p = pts[k], q = pts[k + 1], x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, z = p[2] + (q[2] - p[2]) * t;
+    for (const [ox, oz] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) { const gx = Math.floor(x + ox), gz = Math.floor(z + oz); if (gx < 0 || gz < 0 || gx >= n || gz >= n) continue; const i = gz * n + gx, c = m.get(i);
+      if (c) { c.lo = Math.min(c.lo, y - 0.5); c.hi = Math.max(c.hi, y + 0.5); } else m.set(i, { lo: y - 0.5, hi: y + 0.5 }); } }
+  return m;
+}
+function buildSlide(mb, cx, cz, a0, L) {
+  const pts = slidePts(cx, cz, a0);
   mb.tube(pts, 0.5, 9, O("slide", { gloss: 0.9 }));
   mb.box(cx - 0.3, 3.6, cz - 0.3, cx + 1.3, 3.75, cz + 1.3, O("pooltileblue"));
 }
@@ -196,7 +210,7 @@ GEN.parking = (L, r) => {
   for (let k = 0; k < 40; k++) {
     const alongZ = r() < 0.5, w = alongZ ? 2 : 4, d = alongZ ? 4 : 2, x = 2 + Math.floor(r() * (n - 4 - w)), z = 2 + Math.floor(r() * (n - 4 - d));
     if (!L.canPlace(x, z, w, d, 1)) continue; L.occupy(x, z, w, d, 1.45); const col = pick(carCols);
-    L.props.push((mb) => { mb.sp = 7; buildCar(mb, x + w / 2, z + d / 2, alongZ ? (r() < 0.5 ? 0 : Math.PI) : Math.PI / 2, col); mb.sp = 0; // sp 7: kept under the flood by the wave shader
+    L.props.push((mb) => { mb.sp = 7 + ((x + w / 2) * 64 + z + d / 2 + 1) / 10000; buildCar(mb, x + w / 2, z + d / 2, alongZ ? (r() < 0.5 ? 0 : Math.PI) : Math.PI / 2, col); mb.sp = 0; // sp 7.xxxx: car centre for the wave shader (swept away + sinks)
       const lo = O("white", { col: [0.75, 0.75, 0.65] });
       if (alongZ) { mb.quad([x - 0.15, 0.015, z + d + 0.3], [0.1, 0, 0], [0, 0, -(d + 0.6)], [0, 1, 0], lo); mb.quad([x + w + 0.05, 0.015, z + d + 0.3], [0.1, 0, 0], [0, 0, -(d + 0.6)], [0, 1, 0], lo); }
       else { mb.quad([x - 0.3, 0.015, z + 0.05], [w + 0.6, 0, 0], [0, 0, -0.1], [0, 1, 0], lo); mb.quad([x - 0.3, 0.015, z + d + 0.05], [w + 0.6, 0, 0], [0, 0, -0.1], [0, 1, 0], lo); }
@@ -221,7 +235,9 @@ GEN.office = (L, r) => {
   for (let x = 6; x < n - 2; x += 12) for (let z = 6; z < n - 2; z += 12) if (!L.isKeep(x, z)) L.setWall(x, z);
   for (let bz = 3; bz < n - 5; bz += 6) for (let bx = 3; bx < n - 8; bx += 9) {
     if (r() < 0.3) continue;
-    for (let row = 0; row < 2; row++) for (let i = 0; i < 3; i++) { const x = bx + i, z = bz + row; if (!L.canPlace(x, z, 1, 1)) continue; L.occupy(x, z, 1, 1, 0.78); const yaw = row === 0 ? Math.PI : 0; L.props.push((mb) => buildDesk(mb, x, z, yaw, L)); }
+    // the chair stands in the next cell (row 0: -z, row 1: +z): it must be free floor, then it is reserved (no cabinet / plant
+    // in it, no chair stuck half in a wall)
+    for (let row = 0; row < 2; row++) for (let i = 0; i < 3; i++) { const x = bx + i, z = bz + row, cz = z + (row === 0 ? -1 : 1); if (!L.canPlace(x, z, 1, 1) || !L.canPlace(x, cz, 1, 1)) continue; L.occupy(x, z, 1, 1, 0.78); L.reserve(x, cz); const yaw = row === 0 ? Math.PI : 0; L.props.push((mb) => buildDesk(mb, x, z, yaw, L)); }
   }
   for (let t = 0; t < 40; t++) { const x = 1 + Math.floor(r() * (n - 2)), z = r() < 0.5 ? 1 : n - 2; if (!L.canPlace(x, z, 1, 1)) continue; L.occupy(x, z, 1, 1, 1.35);
     L.props.push((mb) => { mb.box(x + 0.1, 0, z + 0.15, x + 0.9, 1.35, z + 0.85, O("metal", { col: [0.55, 0.57, 0.52] })); for (let k = 0; k < 3; k++) mb.box(x + 0.35, 0.3 + k * 0.42, z + (z === 1 ? 0.85 : 0.12), x + 0.65, 0.34 + k * 0.42, z + (z === 1 ? 0.89 : 0.15), O("metal")); }); }
@@ -265,7 +281,15 @@ GEN.pool = (L, r) => {
   L.border(); const n = L.N;
   for (let x = 4; x < n - 3; x += 6) for (let z = 4; z < n - 3; z += 6) if (r() < 0.7 && !L.isKeep(x, z)) { L.setWall(x, z); L.band[L.idx(x, z)] = T.pooltileblue; }
   for (let k = 0; k < 26; k++) L.seg(2 + Math.floor(r() * (n - 4)), 2 + Math.floor(r() * (n - 4)), r() < 0.5, 2 + Math.floor(r() * 5));
-  for (let k = 0; k < 4; k++) { const x = 6 + Math.floor(r() * (n - 12)), z = 6 + Math.floor(r() * (n - 12)); if (L.keepDist(x, z) < 6) continue; L.clearCell(x, z); const a0 = r() * TAU; L.props.push((mb) => buildSlide(mb, x, z, a0, L)); L.setWall(x, z, L.ceilH); L.band[L.idx(x, z)] = T.pooltileblue; }
+  for (let k = 0, placed = 0; k < 40 && placed < 3; k++) { const x = 6 + Math.floor(r() * (n - 12)), z = 6 + Math.floor(r() * (n - 12)); if (L.keepDist(x, z) < 6) continue; const a0 = r() * TAU;
+    // the chute used to cut through pillars / partition walls and could be walked through: skip spots where it hits a wall
+    // or a keep, make the cells under its low part (bottom < 1.9 m) solid up to the chute top
+    const cells = slideCells(x, z, a0); let ok = true; for (const [i, c] of cells) { const cx = i % n, cz = (i / n) | 0; if (i === L.idx(x, z)) continue; if (!L.inner(cx, cz) || L.wall[i] || L.isKeep(cx, cz)) { ok = false; break; } }
+    if (!ok) continue; placed++; L.clearCell(x, z); L.props.push((mb) => buildSlide(mb, x, z, a0, L)); L.setWall(x, z, L.ceilH); L.band[L.idx(x, z)] = T.pooltileblue;
+    for (const [i, c] of cells) if (i !== L.idx(x, z) && c.lo < 1.9) L.occupy(i % n, (i / n) | 0, 1, 1, Math.min(L.ceilH - 0.2, c.hi));
+    // the pocket between the column and the chute may end up closed: mark it as (flat) floor so the connectivity pass does not
+    // grow plain wall blocks inside the spiral
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const i = L.idx(x + dx, z + dz); if ((dx || dz) && !cells.has(i) && L.topH[i] === 0) L.occupy(x + dx, z + dz, 1, 1, 0.02); } }
   for (let k = 0; k < 30; k++) { const ax = r() < 0.5, w = ax ? 2 : 1, d = ax ? 1 : 2, x = 2 + Math.floor(r() * (n - 5)), z = 2 + Math.floor(r() * (n - 5)); if (!L.canPlace(x, z, w, d)) continue; L.occupy(x, z, w, d, 0.4); L.props.push((mb) => buildLounger(mb, x, ax ? z : z + 0, ax)); }
   for (let z = 1; z < n - 1; z++) for (let x = 1; x < n - 1; x++) { if (x % 4 !== 2 || z % 4 !== 2) continue; const i = L.idx(x, z); if (L.wall[i]) continue; L.panel.set(i, { layer: T.panel, uv: "local", em: 1.5, col: [0.9, 1, 1] }); L.bake(x + 0.5, L.ceilH - 0.2, z + 0.5, [0.9, 1, 1], 0.55, 8.5); }
   for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) L.dyn(5 + i * 9, 2.5, 5 + j * 9, [0.9, 1, 1], 0.3, 10, 0);
@@ -276,7 +300,8 @@ GEN.market = (L, r) => {
   for (let x = 5; x < n - 5; x += 3) for (const [z0, z1] of [[7, 25], [29, 47]]) {
     let ok = true; for (let z = z0; z < z1; z++) if (L.isKeep(x, z)) ok = false; if (!ok) continue;
     for (let z = z0; z < z1; z++) L.occupy(x, z, 1, 1, 2.25); const tex = ptx[Math.floor(r() * 3)]; L.props.push((mb) => buildShelf(mb, x, z0, z1, tex));
-    L.props.push((mb) => mb.box(x - 0.4, 3.1, z0 - 0.06, x + 1.4, 3.6, z0 - 0.02, Object.assign(O("white", { col: [0.2, 0.4, 1] }), { faces: { nz: O("sign", { em: 0.9 }) } })));
+    L.props.push((mb) => { mb.box(x - 0.4, 3.1, z0 - 0.06, x + 1.4, 3.6, z0 - 0.02, Object.assign(O("white", { col: [0.2, 0.4, 1] }), { faces: { nz: O("sign", { em: 0.9 }) } }));
+      for (const hx of [x - 0.25, x + 1.25]) mb.box(hx - 0.01, 3.6, z0 - 0.05, hx + 0.01, L.ceilH, z0 - 0.03, O("metal", { col: [0.35, 0.35, 0.35] })); }); // aisle sign hangs on two wires (used to float)
   }
   for (let x = 2; x < n - 2; x++) if (L.canPlace(x, n - 2, 1, 1)) { L.occupy(x, n - 2, 1, 1, 2.0); L.props.push((mb) => mb.box(x, 0, n - 2 + 0.1, x + 1, 2.0, n - 1, Object.assign(O("white", { col: [0.85, 0.87, 0.9] }), { faces: { nz: O("milk", { em: 0.55, gloss: 1, col: [0.85, 0.95, 1] }) } }))); if (x % 4 === 0) L.bake(x + 0.5, 1.3, n - 2.6, [0.7, 0.9, 1], 0.6, 4); }
   for (let x = 5; x < n - 5; x += 5) { if (!L.canPlace(x, 2, 1, 2)) continue; L.occupy(x, 2, 1, 2, 1.0); L.props.push((mb) => { mb.box(x + 0.1, 0, 2.1, x + 0.9, 0.95, 3.9, Object.assign(O("metal", { col: [0.55, 0.55, 0.6] }), { faces: { py: O("tire") } })); mb.box(x + 0.25, 0.95, 3.3, x + 0.75, 1.3, 3.8, O("crtcase")); }); L.bake(x + 0.5, 2.0, 3, [1, 0.3, 0.3], 0.4, 3); }
@@ -290,7 +315,8 @@ GEN.under = (L, r) => {
   for (let k = 0; k < 24; k++) { const cx = 3 + r() * (n - 6), cz = 3 + r() * (n - 6), rad = 1 + r() * 2.4;
     for (let z = Math.floor(cz - rad); z <= cz + rad; z++) for (let x = Math.floor(cx - rad); x <= cx + rad; x++) { if (!L.inner(x, z) || L.isKeep(x, z) || Math.hypot(x + 0.5 - cx, z + 0.5 - cz) > rad) continue; const hh = 1.2 + r() * 4.5 * (1 - Math.hypot(x + 0.5 - cx, z + 0.5 - cz) / (rad + 0.5)); L.occupy(x, z, 1, 1, hh); L.props.push((mb) => buildRock(mb, x, z, hh, r)); } }
   for (let k = 0; k < 140; k++) { const x = 1.5 + r() * (n - 3), z = 1.5 + r() * (n - 3); if (!L.free(Math.floor(x), Math.floor(z))) continue; const h = 1.5 + r() * 5; const tint = [0.6 + r() * 0.4, 0.8 + r() * 0.3, 0.6]; L.props.push((mb) => buildKelp(mb, x, z, h, tint)); }
-  const sunk = [(x, z) => { L.occupy(x, z, 2, 4, 1.45); L.props.push((mb) => { const m = m4.fromTY(m4.create(), 0, 0, 0, 0); m4.rotZ(m, 0.08); mb.withXf(m, () => buildCar(mb, x + 1, z + 2, 0.3, [0.5, 0.2, 0.15])); }); },
+  // sunk car: tilted about its own centre (the tilt used to pivot on the world origin, so cars floated up to 4 m off the floor)
+  const sunk = [(x, z) => { L.occupy(x, z, 2, 4, 1.45); L.props.push((mb) => { const m = m4.fromTY(m4.create(), x + 1, 0, z + 2, 0); m4.rotZ(m, 0.08); mb.withXf(m, () => buildCar(mb, 0, 0, 0.3, [0.5, 0.2, 0.15])); }); },
     (x, z) => { L.occupy(x, z, 1, 1, 1.95); L.props.push((mb) => buildCabinet(mb, x, z, r() * TAU, [0.2, 1, 0.9], L)); },
     (x, z) => { L.occupy(x, z, 1, 1, 1.0); L.props.push((mb) => buildCart(mb, x + 0.5, z + 0.5, r() * TAU)); },
     (x, z) => { L.occupy(x, z, 1, 1, 0.78); L.props.push((mb) => buildDesk(mb, x, z, r() * TAU, L)); }];
@@ -343,6 +369,9 @@ function buildShopItem(mb, k, x, y, z) {
 }
 GEN.shop = (L, r) => {
   const n = L.N, R0 = SHOP_ROOM, X0 = R0.x0, X1 = R0.x1, Z0 = R0.z0, Z1 = R0.z1, ch = L.ceilH; L.fixed = true;
+  // fixed layout: everybody is teleported to the shop spawn, so connectivity must be flooded from the room itself.
+  // (co-op passes the players' CURRENT positions as keeps — mostly outside the room — which used to wall up the whole shop)
+  L.keeps = [{ x: R0.sx, z: R0.sz }]; L.keep = L.keeps[0];
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) if (x < X0 || x >= X1 || z < Z0 || z >= Z1) L.setWall(x, z, L.wallH);
   const warm = [1, 0.8, 0.52], cold = [0.62, 0.86, 1], neon = [1, 0.22, 0.3], ptx = ["products1", "products2", "products3"];
   const board = (row) => ({ layer: T[row < 4 ? "shopboard1" : "shopboard2"], uv: "local", rv: 0.25, vo: (row % 4) * 0.25, em: 0.9 });
@@ -448,15 +477,18 @@ function emitShell(L, mb) {
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
     const i = z * n + x; if (!L.wall[i]) continue; const H = L.topH[i];
     const band = L.band[i];
-    const face = (P, U, nrm) => {
-      if (band >= 0) { const bh = Math.min(1.1, H); mb.quad(P, U, [0, bh, 0], nrm, { layer: band, su: 1, sub: 1 }); if (H > bh) mb.quad([P[0], bh, P[2]], U, [0, H - bh, 0], nrm, wo); }
-      else mb.quad(P, U, [0, H, 0], nrm, wo);
+    // a face is drawn from the neighbour's top (0 for an open cell, topH for a lower wall) up to this wall's top: walls of
+    // different heights side by side (the boss storm zone breaks them to 0.5..2.8 m) used to leave the step faces out (holes)
+    const face = (P, U, nrm, h0) => {
+      if (band >= 0) { const bh = Math.min(1.1, H); if (h0 < bh) mb.quad([P[0], h0, P[2]], U, [0, bh - h0, 0], nrm, { layer: band, su: 1, sub: 1 }); const b0 = Math.max(bh, h0); if (H > b0 + 1e-3) mb.quad([P[0], b0, P[2]], U, [0, H - b0, 0], nrm, wo); }
+      else mb.quad([P[0], h0, P[2]], U, [0, H - h0, 0], nrm, wo);
     };
-    const nb = (xx, zz) => L.inb(xx, zz) && !L.wall[zz * n + xx];
-    if (nb(x + 1, z)) face([x + 1, 0, z + 1], [0, 0, -1], [1, 0, 0]);
-    if (nb(x - 1, z)) face([x, 0, z], [0, 0, 1], [-1, 0, 0]);
-    if (nb(x, z + 1)) face([x, 0, z + 1], [1, 0, 0], [0, 0, 1]);
-    if (nb(x, z - 1)) face([x + 1, 0, z], [-1, 0, 0], [0, 0, -1]);
+    const nb = (xx, zz) => { if (!L.inb(xx, zz)) return -1; const j = zz * n + xx; return !L.wall[j] ? 0 : L.topH[j] < H - 1e-3 ? L.topH[j] : -1; }; // face base or -1 (hidden)
+    let h0;
+    if ((h0 = nb(x + 1, z)) >= 0) face([x + 1, 0, z + 1], [0, 0, -1], [1, 0, 0], h0);
+    if ((h0 = nb(x - 1, z)) >= 0) face([x, 0, z], [0, 0, 1], [-1, 0, 0], h0);
+    if ((h0 = nb(x, z + 1)) >= 0) face([x, 0, z + 1], [1, 0, 0], [0, 0, 1], h0);
+    if ((h0 = nb(x, z - 1)) >= 0) face([x + 1, 0, z], [-1, 0, 0], [0, 0, -1], h0);
     if (!L.hasCeil) mb.quad([x, H, z + 1], [1, 0, 0], [0, 0, -1], [0, 1, 0], Object.assign({}, wo, { layer: L.ti === 6 ? T.rock : T.ceiltile, col: L.ti === 6 ? [0.7, 0.8, 0.8] : [0.6, 0.55, 0.45] }));
   }
 }

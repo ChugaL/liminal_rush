@@ -67,9 +67,12 @@ function updateVoxels(dt) {
 }
 const _vmx = m4.create(), _probe = [0, 0, 0];
 function drawVoxels() {
-  const B = R.cube, L = S.L;
+  const B = R.cube, L = S.L, cw = R.camW, ex = cw[12], ey = cw[13], ez = cw[14];
   for (let i = 0; i < VX.n; i++) {
-    const life = VX.life[i]; const s = VX.s[i] * Math.min(1, life / 0.6);
+    const life = VX.life[i]; let s = VX.s[i] * Math.min(1, life / 0.6);
+    // a chunk passing through the camera (falling ceiling tiles of the boss storm) used to fill the screen with a giant slab:
+    // shrink it away inside ~its own size around the eye
+    const d = Math.hypot(VX.x[i] - ex, VX.y[i] - ey, VX.z[i] - ez), near = s * 0.9 + 0.3; if (d < near) { s *= clamp((d - 0.22) / (near - 0.22), 0, 1); if (s < 0.02) continue; }
     m4.fromTY(_vmx, VX.x[i], VX.y[i], VX.z[i], VX.ay[i]); if (VX.ax[i]) m4.rotX(_vmx, VX.ax[i]); m4.scale(_vmx, s, s, s);
     probeAt(L, VX.x[i], VX.z[i], _probe);
     B.push(_vmx, VX.r[i], VX.g[i], VX.b[i], VX.em[i], _probe[0], _probe[1], _probe[2], VX.layer[i]);
