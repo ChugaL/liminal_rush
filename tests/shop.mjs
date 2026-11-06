@@ -22,6 +22,14 @@ const front = (i) => ({ x: SLOTS[i].x, z: SLOTS[i].z + 1.35 }); // standing spot
 const minPrice = Math.min(...SL.map((k) => IT[k].price));
 const wI = { rres: 16, water: 17, armor: 18, take: 19, gren: 12, rail: 10 }; // indices in the personal "w" array
 
+// ---- grid (no server): the shop layout must not depend on where the players stand when the zone is generated
+// (v1.4.1 fix: co-op passes the players' current positions as keeps; outside the room they used to wall up the whole shop)
+const shopFree = (L) => { const R = G.SHOP_ROOM, n = G.LEVEL_N; let f = 0; for (let z = R.z0; z < R.z1; z++) for (let x = R.x0; x < R.x1; x++) if (L.topH[z * n + x] === 0) f++; return f; };
+{ const R = G.SHOP_ROOM, sp = { x: R.sx, z: R.sz }, ref = G.buildGrid(SHOP_TI, { seed: 7, keeps: [sp] }), h0 = G.gridHash(ref);
+  const sets = [[{ x: 4, z: 4 }], [{ x: 50, z: 6 }, { x: 6, z: 50 }], [{ x: 28, z: 10 }, { x: 52, z: 52 }, { x: 3, z: 30 }, sp], [{ x: 30, z: 45 }, { x: 45, z: 30 }, { x: 10, z: 10 }, { x: 50, z: 50 }, { x: 28, z: 28 }]];
+  const hs = sets.map((k) => G.buildGrid(SHOP_TI, { seed: 7 + k.length, keeps: k })), fr = hs.map(shopFree);
+  ok(shopFree(ref) >= 150 && hs.every((L) => G.gridHash(L) === h0), "shop grid independent of player positions (hash " + h0 + ", free cells " + shopFree(ref) + " / " + fr.join(",") + ")"); }
+
 // =====================================================================================================================
 if (ONLY.includes("A")) {
   console.log("---- A: server / 5 bots " + ts());
@@ -36,12 +44,17 @@ if (ONLY.includes("A")) {
   { const H = await health(); const r = (H.rooms || []).find((x) => x.code === code); ok(r && r.run && r.run.shopIn === B.shop.first && r.run.shops === 0, "fresh run: shop after " + (r && r.run && r.run.shopIn) + " changes"); }
   // ---- cadence: skip zone changes; changes 1..4 are normal, the 5th is the shop
   const kinds = []; let n0 = h.zoneSwaps.length;
+  const far = [{ x: 4, z: 4 }, { x: 51, z: 5 }, { x: 5, z: 51 }, { x: 51, z: 51 }, { x: 10, z: 28 }];
   for (let k = 0; k < 5; k++) {
+    if (k === 4) { bots.forEach((b, i) => b.dbg("tp", far[i])); await sleep(400); } // stand far outside the future shop room
     h.dbg("skip"); const ok1 = await until(() => h.zoneSwaps.length > n0, 9000); if (!ok1) { kinds.push("timeout"); break; }
     kinds.push(h.zoneSwaps[h.zoneSwaps.length - 1].k); n0 = h.zoneSwaps.length; if (kinds[kinds.length - 1] === "shop") break; await sleep(1200);
   }
   ok(kinds.length === 5 && kinds.slice(0, 4).every((k) => k === "shift") && kinds[4] === "shop", "cadence: first shop on the 5th zone change (" + kinds.join(",") + ")");
   const zsShop = h.zoneSwaps[h.zoneSwaps.length - 1];
+  { const zn = h.events.filter((e) => e.e === "zn" && e.ti === SHOP_TI).pop(), R = G.SHOP_ROOM, out = zn ? zn.keeps.filter((k) => k[0] < R.x0 || k[0] >= R.x1 || k[1] < R.z0 || k[1] >= R.z1).length : 0;
+    const L = zn && G.buildGrid(SHOP_TI, { seed: zn.seed, keeps: zn.keeps.map((k) => ({ x: k[0], z: k[1] })) });
+    ok(zn && out >= 3 && L && G.gridHash(L) === zn.h && shopFree(L) >= 150, "co-op shop generated with players outside the room (" + out + " keeps outside): room open, " + (L ? shopFree(L) : 0) + " free cells, hash " + (zn && zn.h)); }
   ok(zsShop.ti === SHOP_TI && zsShop.sp && (zsShop.sp[1] - zsShop.sp[0]) === B.shop.steps && near((zsShop.sp[1] - zsShop.sp[0]) * G.STEP_DUR, 30, 0.05), "shop zone " + SHOP_TI + ", server timer " + ((zsShop.sp[1] - zsShop.sp[0]) * G.STEP_DUR).toFixed(2) + " s");
   ok(bots.every((b) => { const z = b.zoneSwaps[b.zoneSwaps.length - 1]; return z && z.k === "shop" && z.at === zsShop.at && z.sp[1] === zsShop.sp[1]; }), "all 5 got the same shop start / end (" + zsShop.sp.join("-") + ")");
   // economy: zone coins alone (no kills: nospawn) already pay for at least one item in the first shop

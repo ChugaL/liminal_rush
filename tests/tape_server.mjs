@@ -29,7 +29,8 @@ const ti0 = a.ti; a.send({ t: "dbg", cmd: "zone", ti: ti0 === 3 ? 2 : 3 }); // (
 await a.wait((x) => x.ti !== ti0, 15000).catch(() => {}); await sleep(200);
 ok(a.ti !== ti0 && a.events.some((e) => e.e === "tx" && e.i === id) && !(a.tape && a.tape[0] === id), "zone shift removes the unclaimed cassette #" + id + " (tx; ti " + ti0 + " -> " + a.ti + ")");
 // natural spawn with forced chance after a SHIFT
-a.send({ t: "dbg", cmd: "tapeforce", on: true }); a.send({ t: "dbg", cmd: "zone", ti: 1 }); await a.wait((x) => x.ti === 1, 12000).catch(() => {});
+const tn = a.ti === 1 ? 2 : 1; // (a natural shift may already have landed on zone 1)
+a.send({ t: "dbg", cmd: "tapeforce", on: true }); a.send({ t: "dbg", cmd: "zone", ti: tn }); await a.wait((x) => x.ti === tn, 12000).catch(() => {});
 await a.wait((x) => x.tape, 6000).catch(() => {}); ok(!!a.tape, "regular SHIFT schedules a natural cassette (forced chance)");
 if (a.tape && a.me) { const d = Math.hypot(a.tape[1] / 100 - a.me[0], a.tape[3] / 100 - a.me[2]); ok(d > 3 && d < 22, "natural cassette " + d.toFixed(1) + "m away"); }
 ok(!a.errors.length && !r.errors.length, "no protocol errors");
