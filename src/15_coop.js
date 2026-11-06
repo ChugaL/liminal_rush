@@ -205,7 +205,7 @@ const CR_FX = { slide: MOVEFX.slide, jump: MOVEFX.jump, land: MOVEFX.land,
 function coopCmd(held) {
   const b = held | CR.hb; CR.hb = 0;
   const yaw = Math.round(P.yaw * 1e4) / 1e4, pitch = Math.round(clamp(P.pitch, -1.53, 1.53) * 1e4) / 1e4, ru = rushOn();
-  const mods = { spd: (ru ? BALANCE.rush.moveSpeed : 1) * upMul(UPG, "spd"), rate: (ru ? BALANCE.rush.fireRate : 1) * upMul(UPG, "rate"), crawl: CR.downed, canFire: S.steps >= 0 };
+  const mods = { spd: (ru ? BALANCE.rush.moveSpeed : 1) * upMul(UPG, "spd"), rate: (ru ? BALANCE.rush.fireRate : 1) * upMul(UPG, "rate"), jump: upMul(UPG, "jump"), crawl: CR.downed, canFire: S.steps >= 0 };
   if (bossSolid(S.boss)) { mods.bx = S.boss.x; mods.bz = S.boss.z; } // solid boss body (the server does the same)
   const c = { s: CR.seq++, b, yaw, pitch, mods };
   if (!CR.dead && !CR.spec && !CR.defeat && S.L) {

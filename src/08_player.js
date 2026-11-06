@@ -95,7 +95,7 @@ function moveCore(p, fi, si, jumpHeld, dt, L, mods, fx) {
   const sliding = p.slideT > 0;
   // jump
   if (p.jbuf > 0 && (p.ground || p.coyote > 0)) {
-    p.vy = under ? 6.2 : 7.4; p.ground = false; p.coyote = 0; p.jbuf = 0; p.y += 0.01;
+    p.vy = (under ? 6.2 : 7.4) * (mods && mods.jump ? mods.jump : 1); p.ground = false; p.coyote = 0; p.jbuf = 0; p.y += 0.01;
     if (sliding) { p.slideT = 0; p.vx *= 1.06; p.vz *= 1.06; }
     if (fx && fx.jump) fx.jump(p, under);
   }
@@ -157,10 +157,10 @@ function updatePlayer(dt) {
   const L = S.L;
   const fi = (kd("KeyW") || kd("ArrowUp") ? 1 : 0) - (kd("KeyS") || kd("ArrowDown") ? 1 : 0), si = (kd("KeyD") || kd("ArrowRight") ? 1 : 0) - (kd("KeyA") || kd("ArrowLeft") ? 1 : 0);
   P.inv -= dt;
-  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, Object.assign({ spd: upMul(UPG, "spd") }, bossSolid(S.boss) ? { bx: S.boss.x, bz: S.boss.z } : null), MOVEFX);
+  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, Object.assign({ spd: upMul(UPG, "spd"), jump: upMul(UPG, "jump") }, bossSolid(S.boss) ? { bx: S.boss.x, bz: S.boss.z } : {}), MOVEFX);
   playerVisuals(P, dt, si, sliding, L);
   // regen
-  P.regenT -= dt; if (P.regenT <= 0 && P.hp < 100 && !P.dead) P.hp = Math.min(100, P.hp + 6 * dt);
+  P.regenT -= dt; if (P.regenT <= 0 && P.hp < 100 && !P.dead) P.hp = Math.min(100, P.hp + 6 * upMul(UPG, "regen") * dt);
 }
 function damagePlayer(amount, sx, sz, cont) {
   if (P.dead || P.inv > 0 || S.god || S.mode !== "play") return;

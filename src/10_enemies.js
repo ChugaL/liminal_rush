@@ -119,7 +119,7 @@ function killEnemy(e, dx, dz, head) {
   for (let i = 0; i < 3; i++) addVoxel(e.hx, e.hy, e.hz, dx * 4 + rand(-2, 2), rand(2, 5), dz * 4 + rand(-2, 2), 0.05, eye[0], eye[1], eye[2], 4, rand(1.5, 2.5), T.white);
   for (let i = 0; i < 8; i++) spawnSpark(e.hx, e.hy - 0.4, e.hz, rand(-4, 4), rand(0, 5), rand(-4, 4), eye, 0.4, 0.025);
   addLight(e.hx, e.hy, e.hz, eye[0], eye[1], eye[2], 2.2, 5, 0.18);
-  if (Math.random() < 0.11 || (P.hp < 35 && Math.random() < 0.25)) S.picks.push({ x: e.x, y: e.y + 0.9, z: e.z, t: 0, vy: 3 });
+  const lk = upMul(UPG, "luck"); if (Math.random() < BALANCE.medkit.chance * lk || (P.hp < 35 && Math.random() < BALANCE.medkit.lowHpChance * lk)) S.picks.push({ x: e.x, y: e.y + 0.9, z: e.z, t: 0, vy: 3 });
   const i = EN.indexOf(e); if (i >= 0) EN.splice(i, 1);
 }
 // ----- enemy rendering -----
@@ -210,7 +210,7 @@ function updatePicks(dt) {
   for (let i = S.picks.length - 1; i >= 0; i--) {
     const p = S.picks[i]; p.t += dt; p.vy -= 9 * dt; p.y += p.vy * dt; const g = cellH(S.L, Math.floor(p.x), Math.floor(p.z)); const gy = (g < 3 ? g : 0) + 0.6; if (p.y < gy) { p.y = gy; p.vy = Math.abs(p.vy) * 0.3; }
     const d = Math.hypot(p.x - P.x, p.z - P.z, (p.y - (P.y + 0.9)) * 0.6);
-    if (d < 1.3 && P.hp < 100) { P.hp = Math.min(100, P.hp + 20); AUDIO.pickup(); S.healT = 0.4; for (let k = 0; k < 10; k++) spawnSpark(p.x, p.y, p.z, rand(-3, 3), rand(0, 4), rand(-3, 3), [0.4, 1, 0.6], 0.4); S.picks.splice(i, 1); continue; }
+    if (d < 1.3 && P.hp < 100) { P.hp = Math.min(100, P.hp + BALANCE.medkit.heal * upMul(UPG, "med")); AUDIO.pickup(); S.healT = 0.4; for (let k = 0; k < 10; k++) spawnSpark(p.x, p.y, p.z, rand(-3, 3), rand(0, 4), rand(-3, 3), [0.4, 1, 0.6], 0.4); S.picks.splice(i, 1); continue; }
     if (p.t > 16) S.picks.splice(i, 1);
   }
 }

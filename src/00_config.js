@@ -67,8 +67,8 @@ function coopScale(players) {
     boss: 1 + B.bossHealthPerPlayer * k, spawn: 1 + B.spawnRatePerPlayer * k, summon: Math.floor(B.summonPerPlayer * k) };
 }
 // ---- permanent progression: one +4% pick from three offers after every lost run ----
-const UPGRADE_STEP = 0.04, UPGRADE_MAX = 25; // each level is +4%; 25 levels cap (= +100% damage / speed / rate, ~50% damage taken)
-const UPGRADE_KEYS = ["dmg", "spd", "resist", "rate"];
+const UPGRADE_STEP = 0.04, UPGRADE_MAX = 10; // each level is +4%; 10 levels cap (= +40% damage / speed / rate, ~29% damage taken)
+const UPGRADE_KEYS = ["dmg", "spd", "resist", "rate", "regen", "jump", "luck", "med"];
 function upClean(u) {
   u = u && typeof u === "object" ? u : {}; const o = {};
   for (const k of UPGRADE_KEYS) { const v = +u[k]; o[k] = Number.isFinite(v) ? Math.max(0, Math.min(UPGRADE_MAX, Math.floor(v))) : 0; }

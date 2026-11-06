@@ -246,7 +246,7 @@ class Run {
     if (p.spec || p.dead || !p.body || this.defeat) return;
     const b = p.body; b.yaw = c.yaw; b.pitch = c.pitch;
     const crawl = p.downed, rush = this.rushOn();
-    const mods = { spd: (rush ? BALANCE.rush.moveSpeed : 1) * G.upMul(p.up, "spd"), rate: (rush ? BALANCE.rush.fireRate : 1) * G.upMul(p.up, "rate"), crawl, canFire: !crawl && this.steps >= 0 };
+    const mods = { spd: (rush ? BALANCE.rush.moveSpeed : 1) * G.upMul(p.up, "spd"), rate: (rush ? BALANCE.rush.fireRate : 1) * G.upMul(p.up, "rate"), jump: G.upMul(p.up, "jump"), crawl, canFire: !crawl && this.steps >= 0 };
     if (G.bossSolid(this.boss)) { mods.bx = this.boss.x; mods.bz = this.boss.z; } // the landed boss is solid (client prediction does the same)
     this.curCmd = c; this.curP = p;
     G.netStep(b, p.w, c.b, CMD_DT, this.L, mods, this.fireFx);
@@ -273,7 +273,7 @@ class Run {
         if (p.bleed <= 0) { p.downed = false; p.dead = true; p.hp = 0; p.coins = 0; if (p.w) G.wClearItems(p.w); this.rockets = this.rockets.filter((g) => g.p !== p.id); this.bc({ e: "bo", p: p.id }); } // death: personal coins + items are gone
         continue;
       }
-      p.regenT -= dt; if (p.regenT <= 0 && p.hp < 100) p.hp = Math.min(100, p.hp + 6 * dt);
+      p.regenT -= dt; if (p.regenT <= 0 && p.hp < 100) p.hp = Math.min(100, p.hp + 6 * G.upMul(p.up, "regen") * dt);
       if (!p.conn) { p.body.vx = 0; p.body.vz = 0; }
     }
   }
@@ -582,7 +582,7 @@ class Run {
       this.coin(p, BALANCE.coins.kill[e.kind] || 1);
       for (const [pid, dmg] of e.dmgBy) if (pid !== p.id && dmg >= e.maxHp * BALANCE.assistMinFrac) { const a = this.room.byId(pid); if (a && a.stats) { a.stats.assists++; a.stats.score += 25; this.addRush(BALANCE.rush.assist); this.personal(a, { e: "as", i: e.id }); this.coin(a, BALANCE.coins.assist); } }
     }
-    const lowHp = p && p.hp < 35; if (Math.random() < BALANCE.medkit.chance || (lowHp && Math.random() < BALANCE.medkit.lowHpChance)) this.spawnPick(e.x, e.y, e.z);
+    const lowHp = p && p.hp < 35, lk = p ? G.upMul(p.up, "luck") : 1; if (Math.random() < BALANCE.medkit.chance * lk || (lowHp && Math.random() < BALANCE.medkit.lowHpChance * lk)) this.spawnPick(e.x, e.y, e.z);
     this.bc({ e: "ek", i: e.id, dx: cm(dx), dz: cm(dz), hd: head ? 1 : 0, p: p ? p.id : 0, pts });
     this.removeEnemy(e, false);
   }
@@ -593,7 +593,7 @@ class Run {
     for (let i = this.picks.length - 1; i >= 0; i--) {
       const k = this.picks[i]; if (t - k.t0 > life) { this.picks.splice(i, 1); this.bc({ e: "pkx", i: k.id }); continue; }
       if (t - k.t0 < 350) continue;
-      for (const p of this.players()) { if (!this.alive(p) || p.hp >= 100 || k.taken.has(p.id)) continue; const b = p.body; if (Math.hypot(k.x - b.x, k.z - b.z, (k.y - (b.y + 0.9)) * 0.6) < 1.3) { k.taken.add(p.id); p.hp = Math.min(100, p.hp + BALANCE.medkit.heal); this.personal(p, { e: "pkt", i: k.id }); } }
+      for (const p of this.players()) { if (!this.alive(p) || p.hp >= 100 || k.taken.has(p.id)) continue; const b = p.body; if (Math.hypot(k.x - b.x, k.z - b.z, (k.y - (b.y + 0.9)) * 0.6) < 1.3) { k.taken.add(p.id); p.hp = Math.min(100, p.hp + BALANCE.medkit.heal * G.upMul(p.up, "med")); this.personal(p, { e: "pkt", i: k.id }); } }
     }
   }
   // ---------- BONE ARCHON (port of updateBoss with multi-target AI) ----------
