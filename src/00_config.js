@@ -1,6 +1,6 @@
 // ===== shared config: client + server (server loads this file too) =====
 // Network protocol version. Bump on any incompatible message change.
-const NET_PROTO = 6; // v6: LEVEL SHOP zone (zone kinds shop / shopx, "sp" in snapshots, buy / use messages), run-only coins, new items
+const NET_PROTO = 7; // v7: BAZOOKA shop item (weapon slot 3, command bit W3, rocket launch / blast / keyframe)
 const STEP_DUR = 60 / 140 / 4; // one 16th note at 140 BPM — the global music/game clock unit
 const NETCFG = {
   maxPlayers: 5, port: 8080, path: "/ws",
@@ -52,8 +52,9 @@ const BALANCE = {
     take: { price: 65, cap: 1, hp: 40, inv: 1.5 },           // ВТОРОЙ ДУБЛЬ: one-time save from a lethal hit / DOWNED
     gren: { price: 35, n: 3, cap: 6 },                       // STATIC GRENADE: weak static blast, slows regular enemies
     water: { price: 30, n: 1, cap: 2, at: 35, heal: 40 },    // МИНДАЛЬНАЯ ВОДА: drunk automatically below `at` HP
+    bazooka: { price: 80, n: 3, cap: 6 },                    // БАЗУКА: 3 rockets per purchase, the launcher is gone when empty
   },
-  shopSlots: ["rail", "vest", "take", "gren", "water"],
+  shopSlots: ["rail", "vest", "take", "gren", "water", "bazooka"],
   // BONE ARCHON eye lasers (solo + co-op): damage per second per beam hit, beam time (normal / enraged), pause before the next
   // laser may be chosen (normal / enraged). v1.2: 42 dps, 2.5 / 3.0 s, no pause. Telegraph, tracking speed and width unchanged.
   bossLaser: { dps: 33, dur: 2.2, durEnr: 2.6, cd: 6, cdEnr: 4.5 },
@@ -102,9 +103,9 @@ function lookAssign(want, others) {
   return { b, g, v };
 }
 // input command bits (client intent)
-// W2 = NEON RAIL (key 3), GREN = throw a STATIC GRENADE (key G), WN / WPV = next / previous owned weapon (mouse wheel)
-const IB = { F: 1, B: 2, L: 4, R: 8, JUMP: 16, JHIT: 32, SHIT: 64, FIRE: 128, RL: 256, W0: 512, W1: 1024, WQ: 2048, USE: 4096, W2: 8192, GREN: 16384, WN: 32768, WPV: 65536 };
-const IB_ALL = 131071;
+// W2 = NEON RAIL (key 3), W3 = BAZOOKA (key 4), GREN = throw a STATIC GRENADE (key G), WN / WPV = next / previous owned weapon (mouse wheel)
+const IB = { F: 1, B: 2, L: 4, R: 8, JUMP: 16, JHIT: 32, SHIT: 64, FIRE: 128, RL: 256, W0: 512, W1: 1024, WQ: 2048, USE: 4096, W2: 8192, GREN: 16384, WN: 32768, WPV: 65536, W3: 131072 };
+const IB_ALL = 262143;
 // coin balance from the network
 const coinClean = (v) => (Number.isFinite(+v) ? Math.max(0, Math.min(BALANCE.coins.max, Math.floor(+v))) : 0);
 const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

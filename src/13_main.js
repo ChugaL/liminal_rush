@@ -29,7 +29,7 @@ function render() {
   for (const e of EN) drawEnemy(e);
   if (NET.run) drawCoop();
   if (S.boss && !S.boss.gone) poseBoss(1);
-  drawVoxels(); drawPicks(); drawTape(); drawShopAim(); if (L.ti === 6) drawFauna(); drawParts(); drawTracers(); drawBeams(); drawGrens(); drawStatics(); drawBossFX(); if (L.ti === 7) drawRain();
+  drawVoxels(); drawPicks(); drawTape(); drawShopAim(); if (L.ti === 6) drawFauna(); drawParts(); drawTracers(); drawBeams(); drawGrens(); drawRockets(); drawStatics(); drawBossFX(); if (L.ti === 7) drawRain();
   // scene
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtS.fbo); gl.viewport(0, 0, R.W, R.H);
   gl.clearColor(ENV.fogCol[0], ENV.fogCol[1], ENV.fogCol[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -124,7 +124,7 @@ function resumeGame() { if (S.mode !== "pause") return; AUDIO.pauseFx(false); S.
 function toMenu() {
   if (document.pointerLockElement) document.exitPointerLock();
   if (NET.run) coopEndRun(); else bossLaserOff(); railChargeSnd(false); S.mode = "menu"; EN.length = 0; S.boss = null; S.bossSeq = null; S.wave = null; S.flood = 0; S.floodY = 0; S.hideVM = false; S.lightsOut = 0; S.victory = null; tapeReset();
-  coinsReset(); S.shop = null; wClearItems(WP); SHOP.aim = null; SHOP.wasIn = false; // run-only economy: nothing survives the run
+  coinsReset(); S.shop = null; wClearItems(WP); S.rockets.length = 0; SHOP.aim = null; SHOP.wasIn = false; // run-only economy: nothing survives the run
   if (AUDIO.ctx) { AUDIO.pauseFx(false); AUDIO.stopMusic(); AUDIO.rush = false; AUDIO.setUnderwater(false); AUDIO.setAmbience("none"); }
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); uiGo("main");
 }
@@ -195,7 +195,7 @@ function boot() {
     coins: { get: () => coinsGet(), set: (v) => { S.coins = coinClean(v); return S.coins; }, run: () => S.runCoins, reset: () => coinsReset(), ls: () => Object.keys(localStorage).filter((k) => /coin|wallet|shop/i.test(k)) },
     give: (k) => wGive(WP, k),
     hurt: (a) => { const inv = P.inv; P.inv = 0; damagePlayer(a, P.x + 1, P.z, false); if (!P.dead && P.inv <= 0) P.inv = inv; return { hp: +P.hp.toFixed(1), dead: P.dead, armor: +(WP.armor || 0).toFixed(2), water: WP.water, take: WP.take, inv: +(P.inv || 0).toFixed(2) }; },
-    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, beams: BEAMS.length, statics: STATICS.length,
+    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
       slowed: EN.filter((e) => e.slowT > 0).length, bslow: S.boss ? +(S.boss.slowT || 0).toFixed(2) : 0 }),
     wheel: (d) => { IN.wheel += d; },
     tracers: () => TR.map((t) => [t.ax + t.dx * t.len, t.ay + t.dy * t.len, t.az + t.dz * t.len]), lasers: () => AUDIO.lasers || 0,

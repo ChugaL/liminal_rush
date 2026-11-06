@@ -10,7 +10,7 @@ function initRenderer() {
   R.cube = new Batch(unitCubeData(), 7000); R.add = new Batch(unitCubeData(), 4000); R.vmAdd = new Batch(unitQuadData(), 16);
   const sky = new MB(); sky.box(-1, -1, -1, 1, 1, 1, { layer: T.storm, uv: "local", ru: 2, rv: 2, em: 1 }); R.sky = makeMesh(sky.data());
   waterInit();
-  R.weapons = [buildPistol(), buildShotgun(), buildRail()];
+  R.weapons = [buildPistol(), buildShotgun(), buildRail(), buildRPG()];
   R.uiTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, R.uiTex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.bindTexture(gl.TEXTURE_2D, null);
   resize();
@@ -77,6 +77,22 @@ function buildRail() {
   A.box(-0.03, 0.1, -0.06, 0.03, 0.106, 0.04, O("white", { em: 2.0 }));                     // capacitor sight (zone palette)
   SL.box(-0.055, -0.17, 0.14, 0.055, -0.07, 0.48, O("grain", { col: [0.6, 0.6, 0.6] })); B.box(-0.057, -0.14, 0.15, 0.057, -0.128, 0.18, O("white", { em: 2.0 }));
   return { parts: [{ m: makeMesh(base.data()), t: 0 }, { m: makeMesh(A.data()), t: 1 }, { m: makeMesh(B.data()), t: 2 }, { m: makeMesh(C.data()), t: 4 }, { m: makeMesh(SL.data()), t: 3 }], off: [0.15, -0.155, -0.29], muzzle: [0, 0.012, -0.64] };
+}
+// RPG / BAZOOKA: thick launcher tube, flared ends, gloved grips, offset sight and a player-colour strip
+function buildRPG() {
+  const base = new MB(), A = new MB(), B = new MB(), SL = new MB(), tube = O("gunmetal", { col: [0.32, 0.4, 0.19], gloss: 0.35 }), dk = O("gunmetal", { col: [0.16, 0.17, 0.14] });
+  base.box(-0.065, -0.025, -0.64, 0.065, 0.105, 0.22, tube);
+  for (const z of [-0.7, 0.2]) base.box(-0.09, -0.05, z, 0.09, 0.13, z + 0.06, dk);
+  base.box(-0.065, -0.025, -0.705, 0.065, 0.105, -0.7, O("glove"));
+  base.box(-0.03, -0.14, 0.01, 0.03, -0.025, 0.09, dk); base.box(-0.045, -0.13, -0.005, 0.045, -0.04, 0.1, O("glove"));
+  base.box(-0.075, -0.08, -0.43, 0.025, -0.025, -0.29, O("glove"));
+  base.box(-0.1, 0.08, -0.33, -0.06, 0.18, -0.19, dk);
+  A.box(-0.095, 0.17, -0.3, -0.065, 0.183, -0.22, O("white", { em: 2 }));
+  for (const z of [-0.57, -0.49]) A.box(-0.07, -0.03, z, 0.07, 0.11, z + 0.022, O("white", { em: 1.5 }));
+  B.box(0.066, 0.025, -0.4, 0.07, 0.045, 0.15, O("white", { em: 2.2 }));
+  SL.box(-0.06, -0.18, 0.1, 0.06, -0.08, 0.46, O("grain", { col: [0.6, 0.6, 0.6] }));
+  B.box(-0.062, -0.15, 0.11, 0.062, -0.138, 0.14, O("white", { em: 2 }));
+  return { parts: [{ m: makeMesh(base.data()), t: 0 }, { m: makeMesh(A.data()), t: 1 }, { m: makeMesh(B.data()), t: 2 }, { m: makeMesh(SL.data()), t: 3 }], off: [0.2, -0.18, -0.3], muzzle: [0, 0.04, -0.71] };
 }
 // --- light selection: transient first, then nearest level lights
 function selectLights(cx, cy, cz, level, trans, flick) {

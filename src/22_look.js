@@ -152,7 +152,15 @@ function drawPlayerModel(B, x, y, z, yaw, bi, gi, vi, o) {
   }
   if (down) return;
   // ---- weapon (in the aim frame; the glow strip uses the player colour, the wrap the suit colour)
-  if (o.w === 2) { // NEON RAIL: receiver, twin prongs, cyan coils, stock, player glow strip
+  if (o.w === 3) { // BAZOOKA: wide tube, flared ends, grips and offset sight
+    pbox(A, 0.14, 0.025, -0.34, 0.14, 0.14, 0.9, 0.23, 0.29, 0.14, 0, lr, lg, lb, T.gunmetal, B);
+    for (const zz of [-0.78, 0.1]) pbox(A, 0.14, 0.025, zz, 0.19, 0.19, 0.06, 0.13, 0.14, 0.12, 0, lr, lg, lb, T.gunmetal, B);
+    pbox(A, 0.14, 0.025, -0.815, 0.135, 0.135, 0.012, 0.025, 0.025, 0.02, 0, lr, lg, lb, T.white, B);
+    pbox(A, 0.14, -0.1, -0.2, 0.065, 0.13, 0.07, dr, dg, db, 0, lr, lg, lb, T.glove, B);
+    pbox(A, 0.14, -0.08, -0.48, 0.08, 0.06, 0.15, dr, dg, db, 0, lr, lg, lb, T.grain, B);
+    pbox(A, 0.045, 0.13, -0.38, 0.045, 0.09, 0.11, 0.15, 0.16, 0.14, 0, lr, lg, lb, T.gunmetal, B);
+    pbox(A, 0.215, 0.04, -0.34, 0.012, 0.025, 0.5, gr, gg, gb, em, 0, 0, 0, T.white, B);
+  } else if (o.w === 2) { // NEON RAIL: receiver, twin prongs, cyan coils, stock, player glow strip
     pbox(A, 0.12, -0.0, -0.26, 0.085, 0.1, 0.3, 0.2, 0.21, 0.25, 0, lr, lg, lb, T.gunmetal, B);
     for (const sx of [-1, 1]) pbox(A, 0.12 + sx * 0.03, 0.01, -0.6, 0.022, 0.05, 0.42, 0.13, 0.13, 0.16, 0, lr, lg, lb, T.gunmetal, B);
     const ce = em * (1.2 + (o.chg || 0) * 1.6);

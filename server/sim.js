@@ -29,7 +29,7 @@ class Run {
     this.histT = new Float64Array(HIST); this.histI = 0; this.ff = new Map(); this.ffT = 0; this.scT = 0; this.hist = [];
     this.salt = (Math.random() * 1e9) | 0; this.bhT = 0; this.ended = false; this.snapN = 0;
     this.tape = null; this.tapeId = 1; this.tapeAt = 0; this.frz = 0; this.tapeForce = false;
-    this.grens = []; this.grid = 1;
+    this.grens = []; this.grid = 1; this.rockets = []; this.rocketId = 1;
     // LEVEL SHOP: zone changes left until the next shop (the cadence runs through loops; a wipe = a new run resets it), active shop window
     this.shopIn = BALANCE.shop.first; this.shop = null; this.shops = 0;
     this.startLoop(true);
@@ -59,7 +59,7 @@ class Run {
     for (const p of ps) relocBody(this, p);
     this.spawnCd = 1.5; for (let i = 0; i < 6; i++) this.spawnRandomEnemy();
     this.frz = 0; this.tapeSched(0);
-    this.grens.length = 0; this.shop = null;
+    this.grens.length = 0; this.rockets.length = 0; this.shop = null;
   }
   spawnPlayer(p, x, z, hp, yaw) {
     p.body = newBody(x, z, yaw !== undefined ? yaw : Math.random() * TAU); if (!p.w) p.w = newWeapons(); else { p.w.mags[0] = WEAPONS[0].mag; p.w.mags[1] = WEAPONS[1].mag; p.w.rel = 0; p.w.next = -1; p.w.sw = 0; }
@@ -70,6 +70,7 @@ class Run {
   setZone(ti, seed, keeps, L) {
     this.L = L || G.buildGrid(ti, { seed, keeps, storm: ti === 7 }); this.ti = ti; this.zone = { ti, seed, keeps: keeps.map((k) => [r2(k.x), r2(k.z)]), h: G.gridHash(this.L) };
     this.hist.push(ti); if (this.hist.length > 6) this.hist.shift(); this.ff.clear(); this.ffT = 0;
+    this.rockets.length = 0;
     this.tapeClear();
   }
   nextTheme() { const c = [0, 1, 2, 3, 4, 5].filter((t) => t !== this.ti && t !== this.hist[this.hist.length - 2]); return pick(c); }
@@ -109,7 +110,7 @@ class Run {
   enterShop(pz) {
     for (const e of this.en.slice()) this.removeEnemy(e, true);
     for (const k of this.picks) this.bc({ e: "pkx", i: k.id }); this.picks.length = 0;
-    this.fbs.length = 0; this.rings.length = 0; this.grens.length = 0; this.frz = 0; this.tapeClear();
+    this.fbs.length = 0; this.rings.length = 0; this.grens.length = 0; this.rockets.length = 0; this.frz = 0; this.tapeClear();
     const ps = this.players(), n = ps.length;
     ps.forEach((p, i) => {
       const sp = G.shopSpawnPos(i, n), back = p.spec || p.dead || p.downed, hp = p.spec ? 100 : p.dead || p.downed ? Math.max(BALANCE.respawnHp, 35) : p.hp;
@@ -223,7 +224,7 @@ class Run {
     if (st >= 0 && !this.defeat) this.time += dt;
     this.updateDirector();
     if (this.defeat) { const d = this.defeat; const voters = this.players().filter((p) => p.conn); if (t >= d.until || (voters.length && voters.every((p) => d.votes.has(p.id)))) this.restartLoop(); return; }
-    this.updatePlayers(dt); this.updateGrens(dt);
+    this.updatePlayers(dt); this.updateGrens(dt); this.updateRockets(dt);
     this.ffT -= dt; if (this.ffT <= 0) { this.ffT = 0.15; this.buildFlowFields(); }
     this.updateTape();
     if (!this.frozen() && !this.shop) { this.updateEnemies(dt); if (st >= 0 && !this.pend && !this.results) this.updateSpawning(dt); }
@@ -237,7 +238,7 @@ class Run {
     if (!p.conn) { p.q.length = 0; return; }
     p.budget = Math.min(NETCFG.cmdBudgetMax, p.budget + TICK_DT);
     // anti speed-hack / clock drift: never more than real time, merge excess backlog
-    while (p.q.length > NETCFG.maxCmdsPerMsg + 4) { const a = p.q.shift(), b = p.q[0]; b.b |= a.b & (IB.JHIT | IB.SHIT | IB.RL | IB.W0 | IB.W1 | IB.W2 | IB.WQ | IB.WN | IB.WPV | IB.GREN); p.ack = a.seq; }
+    while (p.q.length > NETCFG.maxCmdsPerMsg + 4) { const a = p.q.shift(), b = p.q[0]; b.b |= a.b & (IB.JHIT | IB.SHIT | IB.RL | IB.W0 | IB.W1 | IB.W2 | IB.W3 | IB.WQ | IB.WN | IB.WPV | IB.GREN); p.ack = a.seq; }
     // p.cc counts applied commands: clients interpolate remote players on this uniform timeline
     while (p.q.length && p.budget >= CMD_DT - 1e-6) { const c = p.q.shift(); p.budget -= CMD_DT; this.applyCmd(p, c); p.ack = c.seq; p.cc = (p.cc | 0) + 1; }
   }
@@ -269,7 +270,7 @@ class Run {
       if (p.downed) {
         p.rvT -= dt; if (p.rvT <= 0) p.rvBy = 0;
         if (!p.rvBy && p.conn) p.bleed -= dt;
-        if (p.bleed <= 0) { p.downed = false; p.dead = true; p.hp = 0; p.coins = 0; if (p.w) G.wClearItems(p.w); this.bc({ e: "bo", p: p.id }); } // death: personal coins + items are gone
+        if (p.bleed <= 0) { p.downed = false; p.dead = true; p.hp = 0; p.coins = 0; if (p.w) G.wClearItems(p.w); this.rockets = this.rockets.filter((g) => g.p !== p.id); this.bc({ e: "bo", p: p.id }); } // death: personal coins + items are gone
         continue;
       }
       p.regenT -= dt; if (p.regenT <= 0 && p.hp < 100) p.hp = Math.min(100, p.hp + 6 * dt);
@@ -297,13 +298,14 @@ class Run {
     if (!ps.length) return;
     if (ps.every((p) => p.downed || p.dead)) {
       this.defeat = { until: now() + NETCFG.defeatTime * 1000, votes: new Set() };
-      for (const p of this.players()) { if (p.w) G.wClearItems(p.w); p.coins = 0; } this.grens.length = 0; this.shop = null; // the run is over: its coins and LEVEL SHOP items are gone
+      for (const p of this.players()) { if (p.w) G.wClearItems(p.w); p.coins = 0; } this.grens.length = 0; this.rockets.length = 0; this.shop = null; // the run is over: its coins and LEVEL SHOP items are gone
       const bb = this.boss; if (bb && bb.laser) { bb.laser = null; if (bb.state === "laser") { bb.state = "idle"; bb.st = 0; } bb.charge = 0; } // no beam frozen over the defeat screen
       this.bc({ e: "def", u: Math.round(this.defeat.until), loop: this.loop, st: this.statsTable(), ts: this.teamScore() });
     }
   }
   restartLoop() {
     this.defeat = null; for (const p of this.players()) { p.voted = false; p.coins = 0; if (p.w) G.wClearItems(p.w); } // a new run: zero coins, no items
+    this.loop = 0; this.time = 0; this.diff = 1; // a new run starts at the same difficulty as a fresh lobby
     this.shopIn = BALANCE.shop.first; this.shops = 0;
     this.startLoop(false); this.cyc.waveAt = randi(3, 4);
     this.room.sendKeyframes("restart");
@@ -318,7 +320,7 @@ class Run {
   // ---------- shooting (server-confirmed, lag compensated) ----------
   get fireFx() { if (!this._fireFx) { const run = this; this._fireFx = { fire(w, wi) { run.resolveShot(run.curP, wi, w.shotHeat, run.curCmd); }, gren(w) { run.throwGren(run.curP); } }; } return this._fireFx; }
   resolveShot(p, wi, heat, c) {
-    const wd = WEAPONS[wi]; if (wd.rail) return this.resolveRail(p, wd, c);
+    const wd = WEAPONS[wi]; if (wd.rail) return this.resolveRail(p, wd, c); if (wd.rocket) return this.fireRocket(p, c);
     const b = p.body, n = G.pelletDirs(b.yaw, b.pitch, wi, heat, G.shotSeed(p.id, c.seq, this.salt), DIRS);
     const ex = b.x, ey = b.y + (b.slideT > 0 ? 0.86 : 1.62), ez = b.z; const rw = this.rewind(c.vt);
     const ends = [], hitE = new Map(); let mask = 0, kills = 0, head = false, bossHit = false; p.stats.shots++;
@@ -355,6 +357,27 @@ class Run {
     const any = hits.length > 0 || bossT < Infinity; if (any) p.stats.hits++;
     this.bc({ e: "sh", p: p.id, w: 2, s: c.seq, o: [cm(ex), cm(ey), cm(ez)], d: [cm(ex + dx * end), cm(ey + dy * end), cm(ez + dz * end)], m: any ? 1 : 0 });
     if (any) this.personal(p, { e: "hc", k: kills, hd: head ? 1 : 0, b: bossT < Infinity ? 1 : 0 });
+  }
+  // ---------- BAZOOKA (shared swept flight, server-confirmed splash; no friendly fire) ----------
+  fireRocket(p, c) {
+    const b = p.body, g = G.rocketNew(b.x, b.y + (b.slideT > 0 ? 0.86 : 1.62), b.z, b.yaw, b.pitch);
+    g.id = this.rocketId++; g.p = p.id; g.s = c.seq; this.rockets.push(g); p.stats.shots++;
+    this.bc({ e: "rn", i: g.id, p: g.p, s: g.s, x: cm(g.x), y: cm(g.y), z: cm(g.z), vx: cm(g.vx), vy: cm(g.vy), vz: cm(g.vz) });
+  }
+  updateRockets(dt) {
+    for (let i = this.rockets.length - 1; i >= 0; i--) { const g = this.rockets[i];
+      if (G.rocketStep(g, dt, this.L, this.en, this.boss)) { this.rockets.splice(i, 1); this.rocketBlast(g); } }
+  }
+  rocketBlast(g) {
+    const p = this.room.byId(g.p) || null, wd = WEAPONS[3]; let hits = 0, kills = 0, bh = 0;
+    this.bc({ e: "rx", i: g.id, p: g.p, s: g.s, x: cm(g.x), y: cm(g.y), z: cm(g.z) });
+    for (const e of this.en.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = G.rocketDamage(this.L, g, e.x, y, e.z, 0.35); if (!dmg) continue;
+      const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hits++;
+      this.bc({ e: "ed", i: e.id, p: g.p, x: cm(e.x), y: cm(y), z: cm(e.z) });
+      if (this.damageEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, wd.kb, false, p)) kills++; }
+    const b = this.boss;
+    if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) bh = Math.max(bh, G.rocketDamage(this.L, g, sp.x, sp.y, sp.z, sp.r)); if (bh) this.hitBoss(bh * wd.bossMul, p, false); }
+    if (p && (hits || bh)) { p.stats.hits++; this.personal(p, { e: "hc", k: kills, hd: 0, b: bh ? 1 : 0 }); }
   }
   // enemy hit distance on the (optionally rewound) body, G.RHEAD.v = head
   enemyT(e, rw, ox, oy, oz, dx, dy, dz, fat) {
@@ -681,7 +704,7 @@ class Run {
   bossShatter() {
     const b = this.boss; b.gone = true; const pts = 10000 * (this.loop + 1), ps = this.players().filter((p) => !p.spec);
     const share = Math.round(pts / Math.max(1, ps.length)); for (const p of ps) { p.stats.score += share; this.coin(p, BALANCE.coins.boss, "b"); }
-    this.grens.length = 0; // victory: the run goes on (next loop) - coins and LEVEL SHOP items stay until the run ends
+    this.grens.length = 0; this.rockets.length = 0; // victory: the run goes on (next loop) - coins and LEVEL SHOP items stay until the run ends
     this.bc({ e: "bx", pts }); this.bseq = null;
     for (const e of this.en.slice()) this.killEnemy(e, 0, 0, false, null);
     this.results = { until: now() + NETCFG.resultsTime * 1000, votes: new Set() };
@@ -711,7 +734,7 @@ class Run {
     return [r4(b.x), r4(b.y), r4(b.z), r4(b.vx), r4(b.vy), r4(b.vz), b.ground ? 1 : 0, r4(b.coyote), r4(b.jbuf), r4(b.slideT), r4(b.slideCd), r4(b.sbuf), r4(b.airT), Math.round(p.hp * 10) / 10, p.inv > 0 ? r4(p.inv) : 0,
       (p.downed ? 1 : 0) | (p.dead ? 2 : 0) | (p.spec ? 4 : 0), r4(p.bleed), p.tp];
   }
-  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0]; }
+  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0, w.mags[3] | 0, w.own[3] | 0]; }
   statsArr(p) { const s = p.stats || (p.stats = newStats()); return [s.kills, s.assists, Math.round(s.bossDmg), s.revives, s.combo, s.score, r4(Math.max(0, s.comboT)), s.maxCombo, s.downs]; }
   sharedSnap() {
     const t = this.snapT || now(); const si = this.shiftInfo();
@@ -732,7 +755,7 @@ class Run {
       results: this.results ? { u: Math.round(this.results.until), st: this.statsTable(), ts: this.teamScore() } : 0, defeat: this.defeat ? { u: Math.round(this.defeat.until), st: this.statsTable(), ts: this.teamScore() } : 0,
       ack: p.ack, me: this.meArr(p), w: this.wArr(p), ms: this.statsArr(p), pl: this.players().map((q2) => this.playerArr(q2)), ru: [this.rush.m, Math.round(this.rush.until)], sf: this.shiftInfo(),
       tape: this.tape ? [this.tape.id, cm(this.tape.x), cm(this.tape.y), cm(this.tape.z)] : 0, frz: this.frozen() ? Math.round(this.frz) : 0,
-      gr: this.grens.map((g) => [g.id, g.p, g.g, cm(g.x), cm(g.y), cm(g.z), cm(g.vx), cm(g.vy), cm(g.vz), Math.round(g.t * 1000)]), sp: this.shopOn() ? [this.shop.at, this.shop.end, this.shop.n] : 0, cn: p.coins | 0 };
+      gr: this.grens.map((g) => [g.id, g.p, g.g, cm(g.x), cm(g.y), cm(g.z), cm(g.vx), cm(g.vy), cm(g.vz), Math.round(g.t * 1000)]), rk: this.rockets.map((g) => [g.id, g.p, g.s, cm(g.x), cm(g.y), cm(g.z), cm(g.vx), cm(g.vy), cm(g.vz), Math.round(g.t * 1000)]), sp: this.shopOn() ? [this.shop.at, this.shop.end, this.shop.n] : 0, cn: p.coins | 0 };
   }
   gridRLE() { const a = this.L.topH, out = []; let prev = -1, n = 0; for (let i = 0; i < a.length; i++) { const v = Math.round(a[i] * 50); if (v === prev) n++; else { if (n) out.push(prev, n); prev = v; n = 1; } } out.push(prev, n); return out; }
 }

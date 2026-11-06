@@ -36,7 +36,7 @@ const SHOP_TI = 8;
 // LEVEL SHOP layout (client + server): room interior cells x 19..36, z 22..35; goods on counters in BALANCE.shopSlots order;
 // everybody spawns in one row near the entrance, facing the counters (yaw 0 = north)
 const SHOP_ROOM = { x0: 19, x1: 37, z0: 22, z1: 36, sx: 28, sz: 33.2 };
-const SHOP_SLOTS = [{ x: 28, z: 29.5 }, { x: 22, z: 29.5 }, { x: 34, z: 29.5 }, { x: 25, z: 26.5 }, { x: 31, z: 26.5 }];
+const SHOP_SLOTS = [{ x: 28, z: 29.5 }, { x: 22, z: 29.5 }, { x: 34, z: 29.5 }, { x: 25, z: 26.5 }, { x: 31, z: 26.5 }, { x: 28, z: 26.5 }];
 const SHOP_BOX = { hx: 0.95, hz: 0.5, h: 1.5 }; // aim box of one counter + its goods
 function shopSpawnPos(i, n) { n = Math.max(1, n | 0); return { x: SHOP_ROOM.sx + (i - (n - 1) / 2) * 1.3, z: SHOP_ROOM.sz }; }
 THEMES.forEach((t) => { t.fogRGB = hex(t.fogCol); t.ambSkyRGB = hex(t.ambSky); t.ambGndRGB = hex(t.ambGnd); t.tintRGB = hex(t.tint); t.palRGB = t.pal.map(hex); });
@@ -365,6 +365,13 @@ function buildShopItem(mb, k, x, y, z) {
       mb.box(bx - 0.05, y, z - 0.05, bx + 0.05, y + 0.26, z + 0.05, O("glass", { col: [0.85, 0.92, 0.95], gloss: 1 }));
       mb.box(bx - 0.052, y + 0.06, z - 0.052, bx + 0.052, y + 0.16, z + 0.052, O("almond"));
       mb.box(bx - 0.025, y + 0.26, z - 0.025, bx + 0.025, y + 0.31, z + 0.025, O("white", { col: [0.9, 0.85, 0.7] })); }
+  } else if (k === "bazooka") {
+    const tube = O("gunmetal", { col: [0.32, 0.4, 0.19], gloss: 0.35 }), dk = O("gunmetal", { col: [0.16, 0.17, 0.14] });
+    mb.box(x - 0.6, y, z - 0.16, x + 0.6, y + 0.03, z + 0.16, O("grain", { col: [0.1, 0.1, 0.12] }));
+    mb.box(x - 0.52, y + 0.04, z - 0.07, x + 0.38, y + 0.15, z + 0.07, tube);
+    for (const xx of [-0.52, 0.38]) mb.box(x + xx - 0.03, y + 0.02, z - 0.1, x + xx + 0.09, y + 0.17, z + 0.1, dk);
+    mb.box(x - 0.08, y + 0.15, z - 0.03, x + 0.1, y + 0.21, z + 0.03, dk);
+    mb.box(x - 0.2, y + 0.08, z + 0.07, x + 0.02, y + 0.16, z + 0.1, O("glove"));
   }
 }
 GEN.shop = (L, r) => {
@@ -374,8 +381,8 @@ GEN.shop = (L, r) => {
   L.keeps = [{ x: R0.sx, z: R0.sz }]; L.keep = L.keeps[0];
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) if (x < X0 || x >= X1 || z < Z0 || z >= Z1) L.setWall(x, z, L.wallH);
   const warm = [1, 0.8, 0.52], cold = [0.62, 0.86, 1], neon = [1, 0.22, 0.3], ptx = ["products1", "products2", "products3"];
-  const board = (row) => ({ layer: T[row < 4 ? "shopboard1" : "shopboard2"], uv: "local", rv: 0.25, vo: (row % 4) * 0.25, em: 0.9 });
-  const tag = (row) => ({ layer: T[row < 4 ? "tags1" : "tags2"], uv: "local", rv: 0.25, vo: (row % 4) * 0.25, em: 0.35 });
+  const board = (row) => ({ layer: T[row < 4 ? "shopboard1" : row < 8 ? "shopboard2" : "shopboard3"], uv: "local", rv: 0.25, vo: row < 4 ? row * 0.25 : row < 8 ? (row - 4) * 0.25 : 0, em: 0.9 });
+  const tag = (row) => ({ layer: T[row < 4 ? "tags1" : row < 8 ? "tags2" : "tags3"], uv: "local", rv: 0.25, vo: row < 4 ? row * 0.25 : row < 8 ? (row - 4) * 0.25 : 0, em: 0.35 });
   // hanging double-sided sign: board text row `row`, centre x, z, bottom y
   const hang = (mb, row, x, z, y, w) => { const o = board(row), h = w / 4;
     mb.quad([x - w / 2, y, z + 0.021], [w, 0, 0], [0, h, 0], [0, 0, 1], o); mb.quad([x + w / 2, y, z - 0.021], [-w, 0, 0], [0, h, 0], [0, 0, -1], o);
@@ -435,16 +442,16 @@ GEN.shop = (L, r) => {
     mb.quad([26.4, 0.012, Z1 - 0.1], [3.2, 0, 0], [0, 0, -1.2], [0, 1, 0], O("grain", { col: [0.25, 0.12, 0.1] })); }); // door mat
   L.bake(28, 2.5, Z1 - 0.7, [0.25, 1, 0.45], 0.5, 3.2);
   // ---- counters with goods, price tags, hanging name boards and a spot light each
-  BALANCE.shopSlots.forEach((k, i) => { const s = SHOP_SLOTS[i]; if (!s) return; const cx = s.x, cz = s.z;
+  BALANCE.shopSlots.forEach((k, i) => { const s = SHOP_SLOTS[i]; if (!s) return; const cx = s.x, cz = s.z, row = i === 5 ? 8 : i;
     L.occupy(Math.floor(cx - 1), Math.floor(cz), 2, 1, 0.95);
     L.props.push((mb) => {
       mb.box(cx - 0.95, 0, cz - 0.45, cx + 0.95, 0.86, cz + 0.45, Object.assign(O("laminate", { col: [0.5, 0.34, 0.24] }), { faces: { pz: O("counterfront"), nz: O("counterfront") } }));
       mb.box(cx - 0.98, 0.86, cz - 0.48, cx + 0.98, 0.95, cz + 0.48, O("laminate", { col: [0.88, 0.84, 0.76], gloss: 0.4 }));
       mb.box(cx - 0.98, 0, cz - 0.48, cx + 0.98, 0.08, cz + 0.48, O("grain", { col: [0.12, 0.1, 0.08] }), "px nx pz nz");
       for (const sd of [1, -1]) { const tz = cz + sd * 0.482; // price tags on both long sides
-        if (sd > 0) mb.quad([cx - 0.4, 0.5, tz], [0.8, 0, 0], [0, 0.2, 0], [0, 0, 1], tag(i)); else mb.quad([cx + 0.4, 0.5, tz], [-0.8, 0, 0], [0, 0.2, 0], [0, 0, -1], tag(i)); }
+        if (sd > 0) mb.quad([cx - 0.4, 0.5, tz], [0.8, 0, 0], [0, 0.2, 0], [0, 0, 1], tag(row)); else mb.quad([cx + 0.4, 0.5, tz], [-0.8, 0, 0], [0, 0.2, 0], [0, 0, -1], tag(row)); }
       buildShopItem(mb, k, cx, 0.95, cz);
-      hang(mb, i, cx, cz, 2.22, 1.3);
+      hang(mb, row, cx, cz, 2.22, 1.3);
     });
     L.bake(cx, 2.6, cz + 0.2, warm, k === "rail" ? 0.8 : 0.95, 3.8);
     if (k === "rail") L.dyn(cx + 0.1, 1.25, cz, SHOP_RAILC, 0.55, 2.6, 2);

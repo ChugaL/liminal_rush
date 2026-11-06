@@ -2,7 +2,7 @@
 // Shared rules (weapon state machine, grenade flight) live in 08_player.js; the co-op server runs the same rules in
 // server/sim.js and only sends events ("sh" w:2, "gn", "gx", "cn"), the client below just draws them.
 const RAIL_COL = [0.35, 0.95, 1], BEAMS = [], STATICS = [], RT = { hits: [], end: 0, boss: null, wall: false, nx: 0, ny: 0, nz: 0 };
-function clearItemsFX() { BEAMS.length = 0; STATICS.length = 0; S.grens = []; }
+function clearItemsFX() { BEAMS.length = 0; STATICS.length = 0; S.grens = []; S.rockets = []; }
 // v1.4 NEON RAIL look: a thick cyan beam that lingers ~0.5 s, a double ion helix around it, lights along the line
 const BEAM_LIFE = 0.5;
 function addBeam(ax, ay, az, bx, by, bz, col, w, mine) {
@@ -72,6 +72,49 @@ function railFireSP(w) { camBasis(CB); railShot(w, P.x, P.cy + P.eyeCur, P.z, CB
 // co-op: same direction as the server (deterministic pelletDirs with spread 0), visuals only
 function railFxCoop(w, c) {
   pelletDirs(c.yaw, c.pitch, 2, 0, 0, DIRS_C); railShot(w, P.x, P.y + (P.slideT > 0 ? 0.86 : 1.62), P.z, DIRS_C[0], DIRS_C[1], DIRS_C[2], false); CR.kick += 0.012;
+}
+// ---------- BAZOOKA ----------
+function rocketFireSP() { rocketLaunch(null); }
+function rocketLaunch(c) {
+  const w = WEAPONS[3], g = rocketNew(P.x, c ? P.y + (P.slideT > 0 ? 0.86 : 1.62) : P.cy + P.eyeCur, P.z, c ? c.yaw : P.yaw, c ? c.pitch : P.pitch);
+  if (c) { g.id = 0; g.p = NET.id; g.s = c.s; } S.rockets.push(g);
+  WP.lastShot = S.time; WP.shots++; S.shotsFired++; WP.recoil = Math.min(1.6, WP.recoil + w.recoil); addTrauma(w.shake);
+  if (c) CR.kick += 0.02; else P.pitch = clamp(P.pitch + 0.02, -1.5, 1.5);
+  muzzleWorld(_mw); addLight(_mw[0], _mw[1], _mw[2], 1, 0.5, 0.12, w.light, w.range, 0.12, true);
+  WP.flashes.push({ t: 0.08, max: 0.08, rot: Math.random() * TAU, s: 0.32 }); AUDIO.rocketFire();
+}
+function updateRockets(dt) {
+  if (!S.L) return;
+  for (let i = S.rockets.length - 1; i >= 0; i--) {
+    const g = S.rockets[i];
+    if (g.stopped) g.t += dt;
+    else if (rocketStep(g, dt, S.L, EN, S.boss, S.L.ti === 6 ? S.sharks : null)) {
+      if (!NET.run) { S.rockets.splice(i, 1); rocketBlastSP(g); continue; }
+      g.stopped = true; // co-op damage and explosion FX wait for the authoritative rx event
+    }
+    if (NET.run && g.t > WEAPONS[3].life + 1.5) { S.rockets.splice(i, 1); continue; }
+    if (!g.stopped) spawnSpark(g.x, g.y, g.z, -g.vx * 0.1, -g.vy * 0.1, -g.vz * 0.1, [1, 0.45, 0.08], 0.25, 0.06);
+  }
+}
+function rocketBlastSP(g) {
+  const w = WEAPONS[3], L = S.L; let hit = false, kill = false;
+  for (const e of EN.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = rocketDamage(L, g, e.x, y, e.z, 0.35); if (!dmg) continue;
+    const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hit = true;
+    if (hitEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, w.kb, false, e.x, y, e.z)) kill = true; }
+  const b = S.boss; let best = null, dmg = 0;
+  if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) { const n = rocketDamage(L, g, sp.x, sp.y, sp.z, sp.r); if (n > dmg) { dmg = n; best = sp; } }
+    if (best) { hit = true; hitBoss(dmg * w.bossMul, best.x, best.y, best.z, false); } }
+  if (L.ti === 6) for (const s of S.sharks.slice()) { if (s.dead) continue; const n = rocketDamage(L, g, s.x, s.y, s.z, 0.8); if (!n) continue;
+    const d = Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) || 1; hit = true; hitFish(s, n, (s.x - g.x) / d, (s.y - g.y) / d, (s.z - g.z) / d, s.x, s.y, s.z); }
+  if (hit) { S.hitT = 0.12; if (!kill) AUDIO.hit(false); } if (kill) S.killT = 0.18;
+  coopExplodeFx(g.x, g.y, g.z);
+}
+// sol's rocket tracer: a short beam tail along the velocity + an orange spark
+function drawRockets() {
+  for (const g of S.rockets) { if (g.stopped) continue;
+    beamMatrix(_pm, g.x, g.y, g.z, g.x - g.vx * 0.018, g.y - g.vy * 0.018, g.z - g.vz * 0.018, 0.12, 0.12);
+    R.cube.push(_pm, 0.3, 0.38, 0.15, 0, 0.4, 0.4, 0.4, T.gunmetal);
+  }
 }
 // ---------- STATIC GRENADE ----------
 function grenThrowSP() { S.grens.push(grenNew(P.x, P.cy + P.eyeCur, P.z, P.yaw, P.pitch)); AUDIO.grenThrow(); WP.recoil = Math.min(1.6, WP.recoil + 0.2); }

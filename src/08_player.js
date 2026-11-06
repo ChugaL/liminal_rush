@@ -182,11 +182,14 @@ const WEAPONS = [
   // v1.3: 210 dmg, 0.6 s charge, 0.9 s cooldown, thin ray (pierce 6), boss x0.6, no reload.
   { name: "NEON RAIL", rate: 0.55, mag: BALANCE.items.rail.mag, reload: 1.6, dmg: 250, pellets: 1, spread: 0, heat: 0, kb: 2.8, shake: 0.45, recoil: 1.35, light: 11, range: 16, tw: 0.05,
     charge: 0.42, rail: true, pierce: 10, fat: 0.3, headMul: 1.5, bossMul: 0.35 },
+  // БАЗУКА (LEVEL SHOP item, current run only): 3 rockets per purchase, 6 max. No reload: the launcher is gone when empty.
+  { name: "BAZOOKA", rate: 0.8, mag: BALANCE.items.bazooka.cap, reload: 0, dmg: 180, pellets: 1, spread: 0, heat: 0, kb: 3, shake: 0.4, recoil: 1.2, light: 8, range: 12, tw: 0.04,
+    rocket: true, speed: 24, life: 4.5, radius: 4.5, bossMul: 0.6 },
 ];
-// weapon state (solo WP, client prediction, server p.w): own = weapons in the inventory (pistol + shotgun always, rail when
+// weapon state (solo WP, client prediction, server p.w): own = weapons in the inventory (pistol + shotgun always, rail / bazooka when
 // bought), rres = rail reserve, gren = STATIC GRENADE charges, chg = rail charge 0..1, prev = previous weapon (Q),
 // gn = grenades thrown (sequence). LEVEL SHOP items: water = МИНДАЛЬНАЯ ВОДА bottles, armor = БРОНЕЖИЛЕТ points, take = ВТОРОЙ ДУБЛЬ
-function newWeapons() { return { cur: 1, next: -1, sw: 0, cd: 0, mags: [WEAPONS[0].mag, WEAPONS[1].mag, 0], own: [1, 1, 0], rel: 0, relDur: 0, heat: 0, shotHeat: 0, chg: 0, gren: 0, gcd: 0, prev: 0, gn: 0,
+function newWeapons() { return { cur: 1, next: -1, sw: 0, cd: 0, mags: [WEAPONS[0].mag, WEAPONS[1].mag, 0, 0], own: [1, 1, 0, 0], rel: 0, relDur: 0, heat: 0, shotHeat: 0, chg: 0, gren: 0, gcd: 0, prev: 0, gn: 0,
   rres: 0, water: 0, armor: 0, take: 0 }; }
 const WP = Object.assign(newWeapons(), { recoil: 0, swayX: 0, swayY: 0, lastShot: -9, flashes: [], shots: 0 });
 function resetWeapons() { Object.assign(WP, newWeapons(), { recoil: 0, lastShot: -9, flashes: [] }); }
@@ -194,13 +197,14 @@ function resetWeapons() { Object.assign(WP, newWeapons(), { recoil: 0, lastShot:
 // NEON RAIL: the first one comes with a full magazine + `add` reserve, every further one adds `add` reserve (up to `cap`).
 function wFull(w, k) {
   const I = BALANCE.items[k]; if (!I || !w) return true;
-  switch (k) { case "rail": return !!w.own[2] && (w.rres | 0) >= I.cap; case "gren": return (w.gren | 0) >= I.cap; case "water": return (w.water | 0) >= I.cap;
+  switch (k) { case "rail": return !!w.own[2] && (w.rres | 0) >= I.cap; case "bazooka": return !!w.own[3] && (w.mags[3] | 0) >= I.cap; case "gren": return (w.gren | 0) >= I.cap; case "water": return (w.water | 0) >= I.cap;
     case "vest": return (w.armor || 0) >= I.cap - 0.5; case "take": return (w.take | 0) >= I.cap; } return true;
 }
 function wGive(w, k) {
   if (wFull(w, k)) return false; const I = BALANCE.items[k];
   switch (k) {
     case "rail": if (!w.own[2]) { w.own[2] = 1; w.mags[2] = I.mag; w.rres = Math.min(I.cap, I.add); } else w.rres = Math.min(I.cap, (w.rres | 0) + I.add); return true;
+    case "bazooka": if (!w.own[3]) { w.own[3] = 1; w.mags[3] = Math.min(I.cap, I.n); } else w.mags[3] = Math.min(I.cap, (w.mags[3] | 0) + I.n); return true;
     case "gren": w.gren = Math.min(I.cap, (w.gren | 0) + I.n); return true;
     case "water": w.water = Math.min(I.cap, (w.water | 0) + I.n); return true;
     case "vest": w.armor = Math.min(I.cap, (w.armor || 0) + I.n); return true;
@@ -211,8 +215,8 @@ function wGive(w, k) {
 function wGiveRail(w) { return wGive(w, "rail"); }
 function wGiveGren(w) { return wGive(w, "gren"); }
 // end of run (death / wipe / new run / lobby): temporary equipment is gone
-function wClearItems(w) { w.own[2] = 0; w.mags[2] = 0; w.rres = 0; w.chg = 0; w.gren = 0; w.gcd = 0; w.water = 0; w.armor = 0; w.take = 0;
-  if (w.cur === 2) { w.cur = 1; w.sw = 0; w.rel = 0; } if (w.next === 2) w.next = -1; if (w.prev === 2) w.prev = 0; }
+function wClearItems(w) { w.own[2] = 0; w.mags[2] = 0; w.own[3] = 0; w.mags[3] = 0; w.rres = 0; w.chg = 0; w.gren = 0; w.gcd = 0; w.water = 0; w.armor = 0; w.take = 0;
+  if (w.cur === 2 || w.cur === 3) { w.cur = 1; w.sw = 0; w.rel = 0; } if (w.next === 2 || w.next === 3) w.next = -1; if (w.prev === 2 || w.prev === 3) w.prev = 0; }
 // БРОНЕЖИЛЕТ (solo + server): the vest takes `absorb` of every hit until its points are gone; returns the damage left for HP
 function armorAbsorb(w, amount) {
   if (!w || !(w.armor > 0) || !(amount > 0)) return amount; const a = Math.min(w.armor, amount * BALANCE.items.vest.absorb);
@@ -228,14 +232,14 @@ function itemsAfterHit(w, o) {
 }
 // ---- shared weapon state machine (solo, client prediction and server use the same rules) ----
 function wSwitch(w, i) { if (!w.own[i]) return; if (i === w.cur && w.next < 0) return; if (w.next === i) return; w.next = i; w.rel = 0; w.chg = 0; }
-function wReload(w, fx) { const d = WEAPONS[w.cur]; if (w.rel > 0 || w.mags[w.cur] >= d.mag || w.next >= 0 || (d.rail && !(w.rres > 0))) return; w.rel = w.relDur = d.reload; w.chg = 0; if (fx && fx.reload) fx.reload(w.cur, d.reload); }
+function wReload(w, fx) { const d = WEAPONS[w.cur]; if (w.rel > 0 || w.mags[w.cur] >= d.mag || w.next >= 0 || d.rocket || (d.rail && !(w.rres > 0))) return; w.rel = w.relDur = d.reload; w.chg = 0; if (fx && fx.reload) fx.reload(w.cur, d.reload); }
 // b: IB bits for this step. returns index of the weapon that fired, or -1. A thrown grenade bumps w.gn and calls fx.gren(w).
 function wpnStep(w, b, dt, rateMul, canFire, fx) {
   const chg0 = w.chg;
-  if (b & IB.W0) wSwitch(w, 0); if (b & IB.W1) wSwitch(w, 1); if (b & IB.W2) wSwitch(w, 2);
+  if (b & IB.W0) wSwitch(w, 0); if (b & IB.W1) wSwitch(w, 1); if (b & IB.W2) wSwitch(w, 2); if (b & IB.W3) wSwitch(w, 3);
   if (b & (IB.WQ | IB.WN | IB.WPV)) { const tg = w.next >= 0 ? w.next : w.cur;
     if (b & IB.WQ) { const bk = w.next >= 0 ? w.cur : w.prev; wSwitch(w, bk !== tg && w.own[bk] ? bk : tg === 0 ? 1 : 0); } // Q: last weapon, else pistol <-> shotgun
-    else { const st = b & IB.WN ? 1 : 2; let i = tg; for (let k = 0; k < 3; k++) { i = (i + st) % 3; if (w.own[i]) break; } wSwitch(w, i); } } // wheel: next / previous owned
+    else { const st = b & IB.WN ? 1 : -1; let i = tg; for (let k = 0; k < 4; k++) { i = (i + st + 4) % 4; if (w.own[i]) break; } wSwitch(w, i); } } // wheel: next / previous owned
   if (b & IB.RL) wReload(w, fx);
   w.cd -= dt; w.heat = Math.max(0, w.heat - dt * 0.06); w.gcd = Math.max(0, w.gcd - dt);
   if (w.next >= 0) { w.sw += dt / 0.15; if (w.sw >= 1) { w.sw = 1; if (w.next !== w.cur) w.prev = w.cur; w.cur = w.next; w.next = -1; if (fx && fx.swap) fx.swap(); w.cd = Math.max(w.cd, 0.05); } }
@@ -259,6 +263,7 @@ function wpnStep(w, b, dt, rateMul, canFire, fx) {
       w.mags[w.cur]--; w.cd = d.rate / (rateMul || 1); w.shotHeat = w.heat; fired = w.cur;
       w.heat = Math.min(0.03, w.heat + d.heat); if (w.mags[w.cur] === 0) w.cd = Math.max(w.cd, 0.12);
       if (fx && fx.fire) fx.fire(w, fired);
+      if (d.rocket && w.mags[3] <= 0) { w.own[3] = 0; w.next = w.own[w.prev] && w.prev !== 3 ? w.prev : 1; w.rel = 0; if (fx && fx.rocketOut) fx.rocketOut(); } // last rocket: the launcher is gone
     }
   }
   if (w.mags[w.cur] <= 0 && w.rel <= 0 && w.next < 0 && w.cd <= 0 && (!d.rail || w.rres > 0)) wReload(w, fx);
@@ -266,6 +271,29 @@ function wpnStep(w, b, dt, rateMul, canFire, fx) {
   // STATIC GRENADE: own key, works with any weapon (also while reloading / switching), not while DOWNED
   if ((b & IB.GREN) && w.gren > 0 && w.gcd <= 0 && canFire) { w.gren--; w.gcd = BALANCE.grenade.cooldown; w.gn = (w.gn + 1) | 0; if (fx && fx.gren) fx.gren(w); }
   return fired;
+}
+// BAZOOKA: swept flight and occluded splash are shared by solo and the authoritative server.
+function rocketNew(x, y, z, yaw, pitch) {
+  const w = WEAPONS[3], cp = Math.cos(pitch);
+  return { x, y, z, vx: -Math.sin(yaw) * cp * w.speed, vy: Math.sin(pitch) * w.speed, vz: -Math.cos(yaw) * cp * w.speed, t: 0 };
+}
+function rocketStep(g, dt, L, enemies, boss, sharks) {
+  const w = WEAPONS[3], speed = w.speed, len = speed * Math.min(dt, Math.max(0, w.life - g.t)), dx = g.vx / speed, dy = g.vy / speed, dz = g.vz / speed;
+  let end = rayLevel(L, g.x, g.y, g.z, dx, dy, dz, len), hit = end < len;
+  if (g.y <= 0 || cellH(L, Math.floor(g.x), Math.floor(g.z)) > g.y || (L.hasCeil && g.y >= L.ceilH)) { end = 0; hit = true; }
+  for (const e of enemies || []) { if (e.dead) continue;
+    const em = e.state === 0 ? smoothstep(0, 0.8, e.t) : 1, t = enemyRayT(e.kind, e.x, e.y, e.z, e.hx, e.hy, e.hz, em, g.x, g.y, g.z, dx, dy, dz, 0.08);
+    if (t <= end) { end = t; hit = true; } }
+  if (boss && !boss.gone) for (const s of boss.sph) { const t = raySphere(g.x, g.y, g.z, dx, dy, dz, s.x, s.y, s.z, s.r + 0.08); if (t <= end) { end = t; hit = true; } }
+  for (const s of sharks || []) { if (s.dead) continue; const t = raySphere(g.x, g.y, g.z, dx, dy, dz, s.x, s.y, s.z, 0.88); if (t <= end) { end = t; hit = true; } }
+  // keep the blast just outside the hit surface, so its visibility rays never start inside a wall
+  const move = hit ? Math.max(0, end - 0.025) : end; g.x += dx * move; g.y += dy * move; g.z += dz * move; g.t += dt;
+  return hit || g.t >= w.life;
+}
+function rocketDamage(L, g, x, y, z, r = 0) {
+  const w = WEAPONS[3], dx = x - g.x, dy = y - g.y, dz = z - g.z, d = Math.hypot(dx, dy, dz), near = Math.max(0, d - r);
+  if (near > w.radius || (near > 0.03 && rayLevel(L, g.x, g.y, g.z, dx / d, dy / d, dz / d, near) < near - 0.02)) return 0;
+  return w.dmg * (1 - near / w.radius * 0.7);
 }
 // STATIC GRENADE flight (solo, co-op prediction and server): gravity (lighter in THE DEEP), bounces off floor, props, walls and
 // ceiling, loses speed on every bounce. g: {x,y,z,vx,vy,vz,t}. Returns true when it bounced this step.
@@ -321,7 +349,7 @@ function shotSeed(pid, seq, salt) { return (Math.imul(pid + 1, 0x9e3779b1) ^ Mat
 function switchTo(i) { wSwitch(WP, i); }
 function startReload() { wReload(WP, WFX); }
 const WFX = { reload(cur, dur) { AUDIO.reload(cur, dur); }, swap() { AUDIO.swap(); }, empty() { AUDIO.empty(); }, fire(w, wi) { fireWeapon(WEAPONS[wi]); },
-  charge(on) { railChargeSnd(on); }, gren(w) { grenThrowSP(); }, railOut() { hudFeed(LOC.used.railOut, "#5af2ff"); } };
+  charge(on) { railChargeSnd(on); }, gren(w) { grenThrowSP(); }, railOut() { hudFeed(LOC.used.railOut, "#5af2ff"); }, rocketOut() { hudFeed(LOC.used.bazookaOut, PAL.amb); } };
 // rail charge hum (solo + co-op prediction): one looping voice while charging
 let _railSnd = null;
 function railChargeSnd(on) { if (_railSnd) { try { _railSnd.stop(); } catch (e) {} _railSnd = null; } if (on) _railSnd = AUDIO.railCharge(WEAPONS[2].charge); }
@@ -339,9 +367,9 @@ function updateWeapons(dt) {
   wpnStep(WP, b, dt, 1, !P.dead, WFX);
   weaponVisuals(dt);
 }
-// 1 / 2 / 3 = pistol / shotgun / NEON RAIL, Q = last weapon, wheel = next / previous owned weapon, G = STATIC GRENADE, R = reload
+// 1 / 2 / 3 / 4 = pistol / shotgun / NEON RAIL / BAZOOKA, Q = last weapon, wheel = next / previous owned weapon, G = STATIC GRENADE, R = reload
 function weaponKeys() {
-  let b = 0; if (kh("Digit1")) b |= IB.W0; if (kh("Digit2")) b |= IB.W1; if (kh("Digit3")) b |= IB.W2; if (kh("KeyQ")) b |= IB.WQ;
+  let b = 0; if (kh("Digit1")) b |= IB.W0; if (kh("Digit2")) b |= IB.W1; if (kh("Digit3")) b |= IB.W2; if (kh("Digit4")) b |= IB.W3; if (kh("KeyQ")) b |= IB.WQ;
   if (IN.wheel > 0) b |= IB.WN; else if (IN.wheel < 0) b |= IB.WPV; if (kh("KeyG")) b |= IB.GREN; if (kh("KeyR")) b |= IB.RL; return b;
 }
 function weaponVisuals(dt) {
@@ -349,7 +377,7 @@ function weaponVisuals(dt) {
   for (let i = WP.flashes.length - 1; i >= 0; i--) { WP.flashes[i].t -= dt; if (WP.flashes[i].t <= 0) WP.flashes.splice(i, 1); }
 }
 // view-model local matrix (camera space); recoil push-back / kick per weapon
-const VM_RECOIL = [[0.045, 0.09], [0.09, 0.2], [0.11, 0.16]];
+const VM_RECOIL = [[0.045, 0.09], [0.09, 0.2], [0.11, 0.16], [0.12, 0.18]];
 function vmMatrix(out) {
   const w = R.weapons[WP.cur], t = S.time; const bob = P.bobAmp, ph = P.bob;
   const rk = VM_RECOIL[WP.cur], ch = WP.cur === 2 ? WP.chg : 0, jit = ch > 0 ? (Math.random() - 0.5) * 0.004 * ch : 0;
@@ -371,6 +399,7 @@ function muzzleWorld(out) {
 const _mw = [0, 0, 0, 0, 0, 0];
 function fireWeapon(w) {
   if (w.rail) { railFireSP(w); return; }
+  if (w.rocket) { rocketFireSP(); return; }
   WP.lastShot = S.time; WP.shots++;
   camBasis(CB); muzzleWorld(_mw);
   const ex = P.x, ey = P.cy + P.eyeCur, ez = P.z; const pal = S.pal[0];

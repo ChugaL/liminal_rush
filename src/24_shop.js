@@ -51,6 +51,7 @@ function shopBought(k, mine) {
   if (s) { for (let i = 0; i < 18; i++) spawnSpark(s.x + rand(-0.4, 0.4), 1.1, s.z + rand(-0.3, 0.3), rand(-1.5, 1.5), rand(1, 3.5), rand(-1.5, 1.5), i % 2 ? [1, 0.85, 0.3] : [1, 1, 0.8], 0.5, 0.028);
     addLight(s.x, 1.4, s.z, 1, 0.8, 0.35, 2.2, 4, 0.35); }
   if (k === "rail" && WP.cur !== 2 && !NET.run) wSwitch(WP, 2);
+  if (k === "bazooka" && WP.cur !== 3 && !NET.run) wSwitch(WP, 3);
 }
 function shopBuy(slot) {
   const k = BALANCE.shopSlots[slot], it = k && shopItem(k); if (!it) return shopDeny("item");

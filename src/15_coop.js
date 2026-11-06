@@ -110,6 +110,7 @@ function coopKeyframe(m) {
   if (m.defeat) CR.defeat = Object.assign({ loop: m.loop }, m.defeat);
   TAPE.on = false; if (m.tape) tapeSet(m.tape[0], m.tape[1] / 100, m.tape[2] / 100, m.tape[3] / 100); CR.frz = m.frz || 0;
   for (const g of m.gr || []) S.grens.push({ id: g[0], p: g[1], g: g[2], x: g[3] / 100, y: g[4] / 100, z: g[5] / 100, vx: g[6] / 100, vy: g[7] / 100, vz: g[8] / 100, t: g[9] / 1000, b: 0 });
+  for (const g of m.rk || []) S.rockets.push({ id: g[0], p: g[1], s: g[2], x: g[3] / 100, y: g[4] / 100, z: g[5] / 100, vx: g[6] / 100, vy: g[7] / 100, vz: g[8] / 100, t: g[9] / 1000 });
   CR.sp = m.sp ? [m.sp[0], m.sp[1]] : 0; CR.shopN = m.sp ? m.sp[2] | 0 : 0; S.coins = coinClean(m.cn || 0); railChargeSnd(false); SHOP.aim = null;
   if (CR.sp && !resume) shopEnterFx(CR.shopN); // joined / restarted straight into LEVEL SHOP
   const sub = UI.scr === "settings" || UI.scr === "controls" || UI.scr === "net";
@@ -131,7 +132,8 @@ function coopEndRun() {
 function coopApplyMe(me, w) {
   if (w) { WP.cur = w[0]; WP.next = w[1]; WP.sw = w[2]; WP.cd = w[3]; WP.mags[0] = w[4]; WP.mags[1] = w[5]; WP.rel = w[6]; WP.relDur = w[7]; WP.heat = w[8];
     if (w.length > 9) { WP.mags[2] = w[9]; WP.own[2] = w[10]; WP.chg = w[11]; WP.gren = w[12]; WP.gcd = w[13]; WP.prev = w[14]; WP.gn = w[15]; }
-    if (w.length > 16) { WP.rres = w[16]; WP.water = w[17]; WP.armor = w[18]; WP.take = w[19]; } } // LEVEL SHOP items (server-owned)
+    if (w.length > 16) { WP.rres = w[16]; WP.water = w[17]; WP.armor = w[18]; WP.take = w[19]; }
+    if (w.length > 20) { WP.mags[3] = w[20]; WP.own[3] = w[21]; } } // BAZOOKA ammo / owned (server-owned shop item)
   if (!me) { CR.spec = true; CR.downed = false; CR.dead = false; return false; }
   const fl = me[15]; CR.downed = !!(fl & 1); CR.dead = !!(fl & 2); CR.spec = !!(fl & 4); CR.bleed = me[16]; P.hp = me[13]; P.inv = me[14]; P.dead = false;
   if (CR.dead || CR.spec) return false;
@@ -222,7 +224,7 @@ function coopFlushCmds() {
 }
 // ---------- shots (local prediction FX + remote tracers) ----------
 function coopFireFx(wi, heat) {
-  const w = WEAPONS[wi], c = CR.curCmd; if (w.rail) { railFxCoop(w, c); return; } WP.lastShot = S.time; WP.shots++;
+  const w = WEAPONS[wi], c = CR.curCmd; if (w.rail) { railFxCoop(w, c); return; } if (w.rocket) { rocketLaunch(c); return; } WP.lastShot = S.time; WP.shots++;
   const n = pelletDirs(c.yaw, c.pitch, wi, heat, shotSeed(NET.id, c.s, CR.salt), DIRS_C);
   muzzleWorld(_mw); const ex = P.x, ey = P.y + (P.slideT > 0 ? 0.86 : 1.62), ez = P.z, pal = S.pal[0];
   for (let k = 0; k < n; k++) {
@@ -404,7 +406,8 @@ function coopEvent(e, st) {
     case "rv": { const q = me ? P : CR.rp.get(e.p); if (q) coopReviveFx(q.x, q.y, q.z, pcol(e.by)); AUDIO.revive();
       if (me) { CR.downed = false; S.healT = 0.6; S.flash = 0.45; S.flashCol = [0.4, 1, 0.6]; hudFeed("✚ НА НОГАХ! · " + pname(e.by), PAL.grn); }
       else hudFeed(pname(e.by) + " ✚ " + pname(e.p), PAL.grn); break; }
-    case "bo": { const q = me ? P : CR.rp.get(e.p); if (me) { coinsReset(); wClearItems(WP); hudFeed(LOC.coins.lost, PAL.red); } // death: this player's coins + items are gone if (q) for (let i = 0; i < 30; i++) addVoxel(q.x + rand(-0.3, 0.3), q.y + rand(0, 0.5), q.z + rand(-0.3, 0.3), rand(-2, 2), rand(1, 4), rand(-2, 2), rand(0.05, 0.12), 0.2, 0.2, 0.22, 0, rand(2, 4));
+    case "bo": { S.rockets = S.rockets.filter((g) => g.p !== e.p); const q = me ? P : CR.rp.get(e.p); if (me) { coinsReset(); wClearItems(WP); hudFeed(LOC.coins.lost, PAL.red); } // death: this player's coins + items are gone
+      if (q) for (let i = 0; i < 30; i++) addVoxel(q.x + rand(-0.3, 0.3), q.y + rand(0, 0.5), q.z + rand(-0.3, 0.3), rand(-2, 2), rand(1, 4), rand(-2, 2), rand(0.05, 0.12), 0.2, 0.2, 0.22, 0, rand(2, 4));
       if (!me) hudFeed("☠ " + pname(e.p) + ": ВНЕ ИГРЫ ДО SHIFT", PAL.red); AUDIO.crash(0.35); break; }
     case "rsp": if (me) { S.flash = 0.4; S.flashCol = [0.6, 1, 0.8]; hudFeed("СНОВА В ИГРЕ", PAL.grn); } else hudFeed("↑ " + pname(e.p) + " СНОВА В ИГРЕ", PAL.grn); break;
     case "zc": if (CR.nextL) { freeLevel(CR.nextL); CR.nextL = null; } CR.pend = { ti: e.ti, at: e.at, k: e.k }; CR.beepN = 0; break;
@@ -430,13 +433,18 @@ function coopEvent(e, st) {
     case "pkx": { const i = S.picks.findIndex((p) => p.id === e.i); if (i >= 0) S.picks.splice(i, 1); break; }
     case "ru": CR.ru = [0, e.u]; AUDIO.rushOn(); S.banner = { t: 0, a: "RUSH!", b: "ЗАПУСК: " + pname(e.by), pri: 50, col: PAL.amb }; S.flash = 0.6; S.flashCol = pcol(e.by).slice(); S.gPulse = 1; addTrauma(0.3); break;
     case "pi": CR.pings = CR.pings.filter((q) => q.p !== e.p); CR.pings.push({ p: e.p, x: e.x / 100, y: e.y / 100, z: e.z / 100, k: e.k, t: performance.now() }); AUDIO.ping(e.x / 100, e.z / 100, me); break;
-    case "res": CR.results = { loop: e.loop, u: e.u, st: e.st, ts: e.ts }; CR.votes.clear(); AUDIO.setZone("victory", coopNextBar()); S.banner = null; break;
+    case "res": S.rockets.length = 0; CR.results = { loop: e.loop, u: e.u, st: e.st, ts: e.ts }; CR.votes.clear(); AUDIO.setZone("victory", coopNextBar()); S.banner = null; break;
     case "nx": CR.results = null; CR.votes.clear(); CR.loop = e.loop; S.loop = e.loop; if (S.boss) coopBossGone(); AUDIO.setZone(ZONE_KEYS[S.L.ti], coopNextBar()); S.banner = { t: 0, a: "ЦИКЛ " + (e.loop + 1), b: "СЛОЖНЕЕ. БЫСТРЕЕ. ВМЕСТЕ.", pri: 45 }; tapeReset(); S.gPulse = 1; break;
-    case "def": CR.defeat = { loop: e.loop, u: e.u, st: e.st, ts: e.ts }; CR.votes.clear(); coopLaserOff(S.boss); S.flash = 0.6; S.flashCol = [0.6, 0, 0]; AUDIO.crash(0.6); S.banner = null; break;
+    case "def": S.rockets.length = 0; CR.defeat = { loop: e.loop, u: e.u, st: e.st, ts: e.ts }; CR.votes.clear(); coopLaserOff(S.boss); S.flash = 0.6; S.flashCol = [0.6, 0, 0]; AUDIO.crash(0.6); S.banner = null; break;
     case "vt": CR.votes.add(e.p); break;
-    case "pl-": CR.rp.delete(e.p); break;
+    case "pl-": S.rockets = S.rockets.filter((g) => g.p !== e.p); CR.rp.delete(e.p); break;
     case "tp": case "tg": case "tx": tapeEvent(e); break;
     case "msg": if (!aboutMe(e.k, e.n)) hudFeed(localizeMsg(e.k, e.n, e.txt)); break;
+    case "rn": { const own = me ? S.rockets.find((g) => !g.id && g.s === e.s && g.p === e.p) : null;
+      if (own) own.id = e.i; else if (!S.rockets.some((g) => g.id === e.i)) S.rockets.push({ id: e.i, p: e.p, s: e.s, x: e.x / 100, y: e.y / 100, z: e.z / 100, vx: e.vx / 100, vy: e.vy / 100, vz: e.vz / 100, t: 0 });
+      if (!me) { AUDIO.rocketFire(e.x / 100, e.z / 100); const r = CR.rp.get(e.p); if (r) r.flashT = 0.08; } break; }
+    case "rx": { const i = S.rockets.findIndex((g) => g.id === e.i || (!g.id && g.p === e.p && g.s === e.s)); if (i >= 0) S.rockets.splice(i, 1);
+      coopExplodeFx(e.x / 100, e.y / 100, e.z / 100); break; }
     case "gn": { // STATIC GRENADE thrown (own throws were predicted: attach the server id by throw counter)
       const own = me ? S.grens.find((g) => !g.id && g.p === e.p && g.g === e.g) : null;
       if (own) own.id = e.i; else if (!me || !S.grens.some((g) => g.id === e.i)) { S.grens.push({ id: e.i, p: e.p, g: e.g, x: e.x / 100, y: e.y / 100, z: e.z / 100, vx: e.vx / 100, vy: e.vy / 100, vz: e.vz / 100, t: 0, b: 0 }); if (!me) AUDIO.grenThrow(e.x / 100, e.z / 100); }
@@ -523,7 +531,7 @@ function netTick(rdt) {
   // world (remote entities in the past, projectiles ahead)
   const rt = CR.rt, ft = now + CR.age; CR.rtv = rt;
   coopRemotes(rdt, wdt); coopEnemies(rdt, rt); coopBoss(rdt, rt); coopProjectiles(rdt, ft); coopPicks(rdt); coopZone(rdt);
-  updateGrens(rdt); updateVoxels(rdt); updateParts(rdt); updateTracers(rdt); itemsFrame(rdt); updateLights(rdt);
+  updateGrens(rdt); updateRockets(rdt); updateVoxels(rdt); updateParts(rdt); updateTracers(rdt); itemsFrame(rdt); updateLights(rdt);
   if (L.ti === 6) updateFauna(rdt);
   if (L.ti === 7) { updateRain(rdt); const bi = Math.floor(S.steps / 16); if (bi !== CR.ltBar) { CR.ltBar = bi; const h = hash2(bi, CR.loop, 917); CR.ltAt = h < 0.7 ? bi * 16 + 2 + Math.floor(h * 17) : -1; }
     if (CR.ltAt > 0 && S.steps >= CR.ltAt) { CR.ltAt = -1; S.lt = 1; S.flash = Math.max(S.flash, 0.45); S.flashCol = [0.85, 0.9, 1]; AUDIO.thunder(); if (hash2(bi, 3, 5) < 0.5) S.lt2 = 0.14; } }

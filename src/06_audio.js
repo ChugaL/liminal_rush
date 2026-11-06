@@ -197,7 +197,10 @@ class AudioBase { // engine core + music (sfx: 06b_audio_sfx.js; split so no sou
   stopMusic() { this.playing = false; if (this.timer) clearInterval(this.timer); this.timer = null; }
   songPos() { if (!this.ctx || !this.playing) return (performance.now() / 1000) / this.stepDurF(); return (this.ctx.currentTime - this.t0) / this.stepDur; }
   stepDurF() { return 60 / 140 / 4; }
-  tick() { if (!this.playing) return; while (this.nextStep < this.ctx.currentTime + 0.15) { this.schedule(this.step, this.nextStep); this.step++; this.nextStep += this.stepDur; } }
+  tick() { if (!this.playing) return; const now = this.ctx.currentTime;
+    // a background/throttled tab (or a long frame hitch) must drop missed steps, not schedule the whole backlog at once
+    if (this.nextStep < now - 0.25) { const skip = Math.ceil((now - this.nextStep) / this.stepDur); this.step += skip; this.nextStep += skip * this.stepDur; }
+    while (this.nextStep < now + 0.15) { this.schedule(this.step, this.nextStep); this.step++; this.nextStep += this.stepDur; } }
   kickEnv() { const n = this.now; let best = -1; for (const k of this.kicks) if (k <= n && k > best) best = k; if (this.kicks.length > 12) this.kicks.splice(0, this.kicks.length - 12); return best < 0 ? 0 : Math.exp(-(n - best) * 7); }
   // ---- helpers
   osc(type, f, t) { const o = this.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); return o; }

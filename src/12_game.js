@@ -2,6 +2,7 @@
 const S = { mode: "menu", L: null, ti: 0, time: 0, real: 0, steps: 0, score: 0, kills: 0, combo: 0, comboT: 0, maxCombo: 0, trans: [], trauma: 0, flash: 0, flashCol: [1, 1, 1], glitch: 0, gPulse: 0,
   hurt: 0, flood: 0, floodY: 0, pal: [[1, 0.9, 0.2], [1, 0.5, 0.1]], palT: null, hitT: 0, killT: 0, healT: 0, hurtDirs: [], timeScale: 1, slowT: 0, god: false, loop: 0, shotsFired: 0, banner: null, warn: null,
   cyc: null, wave: null, bossSeq: null, boss: null, bossLight: null, spawnCd: 0, ffT: 0, diff: 1, picks: [], fbs: [], rings: [], pops: [], schools: [], sharks: [], rays: [], ltCd: 3, lt: 0, ltK: 0, deadT: 0,
+  rockets: [],
   hist: [], bossKills: 0, fps: 60, best: 0, lightsOut: 0, bossHitT: 0, lastHurtFx: -9, grens: [], coins: 0, runCoins: 0, coinT: 0, shop: null, armT: 0, takeT: 0 };
 S.muzzle = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, i: 0, range: 1, life: 0, max: 1 };
 function addTrauma(a) { S.trauma = Math.min(1, S.trauma + a); }
@@ -33,6 +34,7 @@ function startGame() {
   AUDIO.init(); applyVolumes(); IN.keys.clear(); IN.mouse = false; tapeReset(); f11Arm("sp"); bossLaserOff(); // a laser of the previous run must not keep humming
   EN.length = 0; clearFX(); Object.assign(S, { score: 0, kills: 0, combo: 0, comboT: 0, maxCombo: 0, time: 0, steps: 0, loop: 0, shotsFired: 0, picks: [], fbs: [], rings: [], pops: [], hurtDirs: [], boss: null, bossSeq: null, wave: null, bossLight: null,
     trauma: 0, flash: 0, hurt: 0, flood: 0, floodY: 0, slowT: 0, timeScale: 1, deadT: 0, banner: null, warn: null, bossKills: 0, diff: 1, spawnCd: 1.5, hist: [], victory: null, over: null, freezeT: 0, tapeMsg: null });
+  S.rockets.length = 0;
   S.cyc = { next: 6, count: 0, waveAt: randi(3, 4), bossAt: 8, whoosh: false, shopIn: BALANCE.shop.first, shops: 0 };
   S.trans.length = 0; S.trans.push(S.muzzle);
   resetPlayer(28, 28, Math.random() * TAU); resetWeapons(); S.ti = -1; railChargeSnd(false);
@@ -54,7 +56,7 @@ function doShift() {
 // LEVEL SHOP (solo): safe boundary - every enemy, projectile, pickup and the cassette are gone, the player stands at the entrance
 function shopEnterSP(at) {
   const c = S.cyc; c.shopIn = randi(BALANCE.shop.every[0], BALANCE.shop.every[1]); c.shops++;
-  EN.length = 0; S.picks = []; S.fbs = []; S.rings = []; S.grens = []; S.freezeT = 0; tapeReset(); bossLaserOff();
+  EN.length = 0; S.picks = []; S.fbs = []; S.rings = []; S.grens = []; S.rockets = []; S.freezeT = 0; tapeReset(); bossLaserOff();
   const sp = shopSpawnPos(0, 1); Object.assign(P, { x: sp.x, z: sp.z, y: 0, cy: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, slideT: 0, inv: Math.max(P.inv, 1) });
   changeLevel(SHOP_TI, { at, keep: sp, quiet: true }); S.shop = { at, end: at + BALANCE.shop.steps, n: c.shops };
   shopEnterFx(c.shops);
@@ -110,14 +112,15 @@ function updateBossSeq(dt) {
 }
 function onBossDead() {
   const q = S.bossSeq; if (q) { q.phase = 2; q.endAt = (bar() + 4) * 16; }
+  S.rockets.length = 0;
   S.banner = null; S.victory = { at: S.real, loop: S.loop + 1 }; AUDIO.setZone("victory", (bar() + 1) * 16);
   coinAdd(BALANCE.coins.boss, "b"); // victory: the run goes on (next loop) - coins and LEVEL SHOP items are kept until the run ends
 }
 // BONE ARCHON below half HP: the music adds its rage layer (switches on bar lines)
 function bossRage() { const b = S.boss; return !!(b && b.enraged && !b.gone && b.state !== "dying" && b.state !== "descend"); }
-function playerDie() { bossLaserOff(); P.dead = true; S.deadT = 0; S.slowT = 1.4; AUDIO.crash(0.6); S.flash = 0.5; S.flashCol = [0.6, 0, 0]; IN.mouse = false; }
+function playerDie() { bossLaserOff(); P.dead = true; S.rockets.length = 0; S.deadT = 0; S.slowT = 1.4; AUDIO.crash(0.6); S.flash = 0.5; S.flashCol = [0.6, 0, 0]; IN.mouse = false; }
 function gameOver() {
-  const runCoins = S.runCoins | 0; S.mode = "over"; if (document.pointerLockElement) document.exitPointerLock(); tapeReset(); wClearItems(WP); railChargeSnd(false); S.grens = []; S.shop = null; bossLaserOff(); coinsReset(); // death ends the run: coins + items are gone
+  const runCoins = S.runCoins | 0; S.mode = "over"; S.rockets.length = 0; if (document.pointerLockElement) document.exitPointerLock(); tapeReset(); wClearItems(WP); railChargeSnd(false); S.grens = []; S.shop = null; bossLaserOff(); coinsReset(); // death ends the run: coins + items are gone
   let best = 0; try { best = +(localStorage.getItem("lr_best") || 0); } catch (e) {} const nb = S.score > best; if (nb) try { localStorage.setItem("lr_best", S.score); } catch (e) {}
   S.over = { score: S.score, kills: S.kills, time: S.time, maxCombo: S.maxCombo, bossKills: S.bossKills, best: Math.max(best, S.score), nb, loop: S.loop, coins: runCoins };
   uiGo("over"); AUDIO.intensity = 0;
@@ -152,7 +155,7 @@ function tickGame(rdt) {
     if (!P.dead) playerInputBuffers();
     const n = dt > 1 / 45 ? 2 : 1; for (let i = 0; i < n; i++) { if (!P.dead) updatePlayer(dt / n); else { P.vx *= 0.9; P.vz *= 0.9; } }
     if (P.dead) { S.deadT += rdt; if (S.deadT > 1.7) gameOver(); }
-    updateWeapons(dt); updateGrens(dt);
+    updateWeapons(dt); updateGrens(dt); updateRockets(dt);
     shopFrame(); if (kh("KeyE")) usePress(); // aim + [E]: LEVEL SHOP goods, LOST TAPE
     S.ffT -= dt; if (S.ffT <= 0) { S.ffT = 0.15; buildFlowField(); }
     tapeUpdate(dt);

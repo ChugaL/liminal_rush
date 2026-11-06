@@ -35,6 +35,7 @@ function wIcon(c, x, y, wi, col) { // 13x5 pixel weapon icons
   c.fillStyle = col;
   if (wi === 1) { c.fillRect(x, y + 1, 13, 2); c.fillRect(x + 8, y + 3, 3, 2); c.fillRect(x + 1, y + 3, 2, 2); c.fillRect(x + 4, y + 3, 3, 1); }
   else if (wi === 2) { c.fillRect(x, y + 2, 13, 1); c.fillRect(x + 5, y + 1, 6, 3); c.fillRect(x + 9, y + 3, 2, 2); for (const xx of [1, 3, 5]) c.fillRect(x + xx, y, 1, 5); }
+  else if (wi === 3) { c.fillRect(x, y + 1, 13, 3); c.fillRect(x + 10, y + 4, 3, 1); c.fillRect(x + 2, y + 4, 2, 1); c.fillRect(x + 5, y + 4, 2, 1); }
   else { c.fillRect(x + 4, y, 8, 2); c.fillRect(x + 4, y + 2, 3, 3); c.fillRect(x + 7, y + 2, 1, 1); }
 }
 function grenIcon(c, x, y, col) { c.fillStyle = col; c.fillRect(x + 1, y + 1, 5, 5); c.fillRect(x, y + 2, 7, 3); c.fillRect(x + 2, y, 3, 1); c.fillStyle = PAL.ink; c.fillRect(x + 2, y + 3, 3, 1); }

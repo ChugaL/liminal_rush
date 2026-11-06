@@ -26,6 +26,9 @@ class AudioEngine extends AudioBase {
       this.click(t + dur - 0.06, 2600, 0.7); return; }
     if (kind === 1) { const n = 4; for (let i = 0; i < n; i++) this.click(t + 0.12 + i * (dur - 0.45) / n, 3100 - i * 120, 0.45); this.click(t + dur - 0.25, 2200, 0.7); this.click(t + dur - 0.13, 1500, 0.8); }
     else { this.click(t + 0.05, 1200, 0.5); this.click(t + dur * 0.55, 900, 0.7); this.click(t + dur - 0.12, 2400, 0.55); this.click(t + dur - 0.05, 1700, 0.5); } }
+  rocketFire(x, z) { this.note("rocket"); if (!this.ok()) return; const t = this.now, o = this.out(0.8, x, z, 0.35);
+    const n = this.noise(t, 0.55), bp = this.filt("bandpass", 450, 0.7, t), g = this.gain(0.0001, t); bp.frequency.exponentialRampToValueAtTime(2200, t + 0.12); bp.frequency.exponentialRampToValueAtTime(180, t + 0.5); this.env(g, t, 0.008, 1, 0.5); n.connect(bp).connect(this.shaper()).connect(g).connect(o);
+    const s = this.osc("sine", 110, t), gs = this.gain(0.9, t); s.frequency.exponentialRampToValueAtTime(35, t + 0.25); gs.gain.exponentialRampToValueAtTime(0.001, t + 0.3); s.connect(gs).connect(o); s.start(t); s.stop(t + 0.32); }
   empty() { this.click(this.now, 3500, 0.3); }
   swap() { this.click(this.now, 1400, 0.35); this.click(this.now + 0.08, 900, 0.35); }
   hit(kill) { if (!this.ok()) return; const t = this.now, o = this.out(kill ? 0.25 : 0.14); const s = this.osc("sine", kill ? 1300 : 2000, t), g = this.gain(0, t); this.env(g, t, 0.001, 1, kill ? 0.12 : 0.04); s.connect(g).connect(o); s.start(t); s.stop(t + 0.15); }
@@ -129,7 +132,7 @@ class AudioEngine extends AudioBase {
       const b = this.osc("square", 1760, t + 0.65), gb = this.gain(0, t + 0.65); this.env(gb, t + 0.65, 0.002, 0.08, 0.2); b.connect(gb).connect(o); b.start(t + 0.65); b.stop(t + 0.9); }
     else if (kind === "vh") { const k = this.osc("square", 210, t), g = this.gain(0, t), lp = this.filt("lowpass", 900, 2, t); k.frequency.exponentialRampToValueAtTime(120, t + 0.08); this.env(g, t, 0.001, 0.25, 0.08); k.connect(lp).connect(g).connect(o); k.start(t); k.stop(t + 0.12); }
     else if (kind === "vx") { const n = this.noise(t, 0.4), hp = this.filt("bandpass", 1500, 0.6, t), g = this.gain(0, t); this.env(g, t, 0.002, 0.5, 0.35); n.connect(hp).connect(g).connect(o); this.click(t + 0.05, 600, 0.8); }
-    else if (kind === "rail" || kind === "gren") { const f0 = kind === "rail" ? 330 : 520, s1 = this.osc("sawtooth", f0, t), lp = this.filt("lowpass", 1200, 6, t), g = this.gain(0, t); s1.frequency.exponentialRampToValueAtTime(f0 * 3, t + 0.3); lp.frequency.exponentialRampToValueAtTime(5000, t + 0.3); this.env(g, t, 0.01, 0.18, 0.35); s1.connect(lp).connect(g).connect(o); s1.start(t); s1.stop(t + 0.42); } }
+    else if (kind === "rail" || kind === "gren" || kind === "bazooka") { const f0 = kind === "rail" ? 330 : kind === "bazooka" ? 180 : 520, s1 = this.osc("sawtooth", f0, t), lp = this.filt("lowpass", 1200, 6, t), g = this.gain(0, t); s1.frequency.exponentialRampToValueAtTime(f0 * 3, t + 0.3); lp.frequency.exponentialRampToValueAtTime(5000, t + 0.3); this.env(g, t, 0.01, 0.18, 0.35); s1.connect(lp).connect(g).connect(o); s1.start(t); s1.stop(t + 0.42); } }
   setUnderwater(on) { this.uw = !!on; this.applyLP(); }
   setAmbience(type) {
     if (!this.ctx || type === this.ambType) return; this.ambType = type; const t = this.now;
