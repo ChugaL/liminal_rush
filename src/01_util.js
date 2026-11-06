@@ -122,22 +122,39 @@ const FONT = {};
   for (const k in alias) g[k] = g[alias[k]];
   for (const k in g) FONT[k] = g[k].split(" ").map((r) => parseInt(r, 2));
 })();
-// draw text into a 2D context (pixel rects). align: 0 left, 0.5 center, 1 right
+// Draw cached pixel-font bitmaps. align: 0 left, 0.5 center, 1 right
 // TXT.on: every drawn string records its box (used by the layout/overlap checker)
 const TXT = { on: false, boxes: [], tag: "" };
+// HUD text is mostly unchanged between frames. Keep each colour pass separate so
+// fading labels blend their shadow and foreground exactly as before.
+const TEXT_BITMAPS = new Map(), TEXT_BITMAP_LIMIT = 256;
+function textBitmap(str, s, color) {
+  const key = JSON.stringify([str, s, color]);
+  let cv = TEXT_BITMAPS.get(key);
+  if (cv) return cv;
+  cv = document.createElement("canvas");
+  cv.width = str.length * 6 * s - s; cv.height = 7 * s;
+  const c = cv.getContext("2d"); c.fillStyle = color;
+  for (let i = 0; i < str.length; i++) {
+    const gl = FONT[str[i]] || FONT["?"], gx = i * 6 * s;
+    for (let r = 0; r < 7; r++) {
+      const row = gl[r]; if (!row) continue;
+      for (let k = 0; k < 5; k++) if (row & (16 >> k)) c.fillRect(gx + k * s, r * s, s, s);
+    }
+  }
+  if (TEXT_BITMAPS.size >= TEXT_BITMAP_LIMIT) TEXT_BITMAPS.delete(TEXT_BITMAPS.keys().next().value);
+  TEXT_BITMAPS.set(key, cv);
+  return cv;
+}
 function drawText(ctx, str, x, y, s, color, align = 0, shadow = true) {
   str = String(str).toUpperCase();
   const w = str.length * 6 * s - s;
   x = Math.round(x - w * align); y = Math.round(y);
   if (TXT.on && str.trim()) TXT.boxes.push({ x, y, w, h: 7 * s, t: str, g: TXT.tag });
-  const pass = (ox, oy, col) => {
-    ctx.fillStyle = col;
-    for (let i = 0; i < str.length; i++) {
-      const gl = FONT[str[i]] || FONT["?"]; const gx = x + i * 6 * s + ox;
-      for (let r = 0; r < 7; r++) { const row = gl[r]; if (!row) continue; for (let c = 0; c < 5; c++) if (row & (16 >> c)) ctx.fillRect(gx + c * s, y + r * s + oy, s, s); }
-    }
-  };
-  if (shadow) pass(s, s, "rgba(0,0,0,0.85)");
-  pass(0, 0, color);
+  if (/[^ ]/.test(str)) {
+    if (shadow) ctx.drawImage(textBitmap(str, s, "rgba(0,0,0,0.85)"), x + s, y + s);
+    ctx.drawImage(textBitmap(str, s, color), x, y);
+  }
+  ctx.fillStyle = color;
   return w;
 }

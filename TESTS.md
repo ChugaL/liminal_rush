@@ -2,6 +2,7 @@
 
 Для тестов сервер нужно запускать с `LR_DEBUG=1`.
 ```bash
+node --test tests/upgrade-session.cjs tests/text-render.cjs  # session upgrades and pixel-exact cached HUD text
 PORT=8099 LR_DEBUG=1 node server.js &
 PORT=8099 SOAK_MIN=10 node tests/bots.mjs  # 5 ботов: лобби, 6-й отклонён, READY, миграция хоста, реконнект,
                                            # грейс 15 с, наблюдатель, все 7 зон + волна, босс, ярость, победа,
