@@ -52,7 +52,7 @@ const BALANCE = {
     take: { price: 65, cap: 1, hp: 40, inv: 1.5 },           // ВТОРОЙ ДУБЛЬ: one-time save from a lethal hit / DOWNED
     gren: { price: 35, n: 3, cap: 6 },                       // STATIC GRENADE: weak static blast, slows regular enemies
     water: { price: 30, n: 1, cap: 2, at: 35, heal: 40 },    // МИНДАЛЬНАЯ ВОДА: drunk automatically below `at` HP
-    bazooka: { price: 80, n: 3, cap: 6 },                    // БАЗУКА: 3 rockets per purchase, the launcher is gone when empty
+    bazooka: { price: 80, mag: 1, add: 6, more: 12, cap: 18 }, // БАЗУКА: 1 loaded + 6 reserve, each later purchase adds 12 reserve (cap 18)
   },
   shopSlots: ["rail", "vest", "take", "gren", "water", "bazooka"],
   // BONE ARCHON eye lasers (solo + co-op): damage per second per beam hit, beam time (normal / enraged), pause before the next
@@ -66,6 +66,15 @@ function coopScale(players) {
     dmg: 1 + B.enemyDamagePerPlayer * k1 + B.enemyDamagePerPlayerExtra * k2,
     boss: 1 + B.bossHealthPerPlayer * k, spawn: 1 + B.spawnRatePerPlayer * k, summon: Math.floor(B.summonPerPlayer * k) };
 }
+// ---- permanent progression: one +4% pick from three offers after every lost run ----
+const UPGRADE_STEP = 0.04, UPGRADE_MAX = 10; // each level is +4%; 10 levels cap (= +40% damage / speed / rate, ~29% damage taken)
+const UPGRADE_KEYS = ["dmg", "spd", "resist", "rate", "regen", "jump", "luck", "med"];
+function upClean(u) {
+  u = u && typeof u === "object" ? u : {}; const o = {};
+  for (const k of UPGRADE_KEYS) { const v = +u[k]; o[k] = Number.isFinite(v) ? Math.max(0, Math.min(UPGRADE_MAX, Math.floor(v))) : 0; }
+  return o;
+}
+function upMul(u, k) { const v = u && u[k]; return 1 + UPGRADE_STEP * (Number.isFinite(+v) ? Math.max(0, Math.min(UPGRADE_MAX, Math.floor(+v))) : 0); }
 // ---- player looks: glow colour (= `c`, unique per room) + body colour + head variant ----
 // Glow/eye colours: a limited PS1/VHS palette. Picked so every pair is far apart (OKLab dE >= 0.14) and none of them
 // collides with enemy eye colours, the DOWNED red or the medkit green (see lookDist / tests/look.mjs).

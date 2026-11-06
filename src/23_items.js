@@ -50,14 +50,14 @@ function railTrace(ox, oy, oz, dx, dy, dz, pierce, maxD, fat) {
 // one rail shot from the local player. apply = solo (deal damage); in co-op the server resolves hits, this only draws
 function railShot(w, ex, ey, ez, dx, dy, dz, apply) {
   WP.lastShot = S.time; WP.shots++; muzzleWorld(_mw); camBasis(CB);
-  const r = railTrace(ex, ey, ez, dx, dy, dz, w.pierce, 90, w.fat); let anyHit = false, anyKill = false;
+  const r = railTrace(ex, ey, ez, dx, dy, dz, w.pierce, 90, w.fat); let anyHit = false, anyKill = false; const dm = upMul(UPG, "dmg");
   for (const h of r.hits) { const hx = ex + dx * h.t, hy = ey + dy * h.t, hz = ez + dz * h.t; anyHit = true;
     railSliceFX(hx, hy, hz, dx, dy, dz, h.head);
     if (!apply) continue;
-    if (h.k === 1) { if (hitEnemy(h.e, w.dmg * (h.head ? w.headMul : 1), dx, dz, w.kb, h.head, hx, hy, hz)) anyKill = true; } else hitFish(h.e, w.dmg, dx, dy, dz, hx, hy, hz); }
+    if (h.k === 1) { if (hitEnemy(h.e, w.dmg * dm * (h.head ? w.headMul : 1), dx, dz, w.kb, h.head, hx, hy, hz)) anyKill = true; } else hitFish(h.e, w.dmg * dm, dx, dy, dz, hx, hy, hz); }
   const end = r.end, hx = ex + dx * end, hy = ey + dy * end, hz = ez + dz * end;
   if (r.boss) { anyHit = true; for (let i = 0; i < 6; i++) spawnSpark(hx, hy, hz, rand(-4, 4), rand(0, 4), rand(-4, 4), i % 2 ? RAIL_COL : [1, 0.7, 0.4], 0.35, 0.03);
-    if (apply) hitBoss(w.dmg * w.bossMul * (r.boss.head ? w.headMul : 1), hx, hy, hz, r.boss.head); }
+    if (apply) hitBoss(w.dmg * dm * w.bossMul * (r.boss.head ? w.headMul : 1), hx, hy, hz, r.boss.head); }
   else if (r.wall) { impactFX(hx, hy, hz, r.nx, r.ny, r.nz, true); for (let i = 0; i < 8; i++) spawnSpark(hx + r.nx * 0.03, hy + r.ny * 0.03, hz + r.nz * 0.03, r.nx * rand(2, 5) + rand(-2, 2), r.ny * rand(2, 5) + rand(-1, 2), r.nz * rand(2, 5) + rand(-2, 2), RAIL_COL, 0.4, 0.025);
     addLight(hx + r.nx * 0.3, hy + r.ny * 0.3, hz + r.nz * 0.3, RAIL_COL[0], RAIL_COL[1], RAIL_COL[2], 2.5, 4, 0.25); }
   addBeam(_mw[0], _mw[1], _mw[2], hx, hy, hz, RAIL_COL, 1, true);
@@ -97,15 +97,15 @@ function updateRockets(dt) {
   }
 }
 function rocketBlastSP(g) {
-  const w = WEAPONS[3], L = S.L; let hit = false, kill = false;
-  for (const e of EN.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = rocketDamage(L, g, e.x, y, e.z, 0.35); if (!dmg) continue;
+  const w = WEAPONS[3], L = S.L, dm = upMul(UPG, "dmg"); let hit = false, kill = false;
+  for (const e of EN.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = rocketDamage(L, g, e.x, y, e.z, 0.35) * dm; if (!dmg) continue;
     const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hit = true;
     if (hitEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, w.kb, false, e.x, y, e.z)) kill = true; }
   const b = S.boss; let best = null, dmg = 0;
   if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) { const n = rocketDamage(L, g, sp.x, sp.y, sp.z, sp.r); if (n > dmg) { dmg = n; best = sp; } }
-    if (best) { hit = true; hitBoss(dmg * w.bossMul, best.x, best.y, best.z, false); } }
+    if (best) { hit = true; hitBoss(dmg * dm * w.bossMul, best.x, best.y, best.z, false); } }
   if (L.ti === 6) for (const s of S.sharks.slice()) { if (s.dead) continue; const n = rocketDamage(L, g, s.x, s.y, s.z, 0.8); if (!n) continue;
-    const d = Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) || 1; hit = true; hitFish(s, n, (s.x - g.x) / d, (s.y - g.y) / d, (s.z - g.z) / d, s.x, s.y, s.z); }
+    const d = Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) || 1; hit = true; hitFish(s, n * dm, (s.x - g.x) / d, (s.y - g.y) / d, (s.z - g.z) / d, s.x, s.y, s.z); }
   if (hit) { S.hitT = 0.12; if (!kill) AUDIO.hit(false); } if (kill) S.killT = 0.18;
   coopExplodeFx(g.x, g.y, g.z);
 }
@@ -135,16 +135,16 @@ function updateGrens(dt) {
 }
 // solo blast: small damage + slow for regular enemies in radius with line of sight; BONE ARCHON: much less of both
 function grenBlastSP(g) {
-  const G = BALANCE.grenade, L = S.L, tg = [];
+  const G = BALANCE.grenade, L = S.L, tg = [], dm = upMul(UPG, "dmg");
   for (const e of EN.slice()) {
     if (e.dead) continue; const ex = e.x - g.x, ey = e.y + 1 - g.y, ez = e.z - g.z, d = Math.hypot(ex, ey, ez); if (d > G.radius) continue;
     const dl = d || 1; if (d > 0.4 && rayLevel(L, g.x, g.y, g.z, ex / dl, ey / dl, ez / dl, d) < d - 0.3) continue;
     e.slowT = G.slow; tg.push([e.hx, e.hy - 0.4, e.hz]);
-    hitEnemy(e, G.dmg * (1 - (d / G.radius) * 0.5), ex / dl, ez / dl, 0.4, false, e.x, e.y + 1, e.z);
+    hitEnemy(e, G.dmg * dm * (1 - (d / G.radius) * 0.5), ex / dl, ez / dl, 0.4, false, e.x, e.y + 1, e.z);
   }
   const b = S.boss;
   if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { let md = 1e9, mp = null; for (const sp of b.sph) { const d = Math.hypot(sp.x - g.x, sp.y - g.y, sp.z - g.z) - sp.r; if (d < md) { md = d; mp = sp; } }
-    if (mp && md < G.radius) { hitBoss(G.dmg * G.bossMul, mp.x, mp.y, mp.z, false); b.slowT = G.bossSlow; tg.push([mp.x, mp.y, mp.z]); } }
+    if (mp && md < G.radius) { hitBoss(G.dmg * dm * G.bossMul, mp.x, mp.y, mp.z, false); b.slowT = G.bossSlow; tg.push([mp.x, mp.y, mp.z]); } }
   if (tg.length) { S.hitT = 0.12; AUDIO.hit(false); }
   staticBlastFX(g.x, g.y, g.z, tg);
 }

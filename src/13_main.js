@@ -151,6 +151,15 @@ function frame(now) {
   tick(rdt); if (!TRACE.noRender) render();
   if (TRACE.on) traceFrame(now, f0);
 }
+const BUILD = (document.querySelector('meta[name="lr-build"]') || {}).content || "";
+let buildChecked = -1e9;
+function checkBuild(force) {
+  if (!BUILD || NET.run || S.mode === "play" || S.mode === "pause") return;
+  const now = performance.now(); if (!force && now - buildChecked < 60000) return; buildChecked = now;
+  fetch("version?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).then((v) => {
+    v = (v || "").trim(); if (v && v !== BUILD) { const u = new URL(location.href); u.searchParams.set("v", v); location.replace(u.href); }
+  }).catch(() => {});
+}
 function boot() {
   window.__TEST = /[?&]test/.test(location.search);
   loadSettings(); lookLoad(); initGL(); buildTextures(); initRenderer();
@@ -159,7 +168,10 @@ function boot() {
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); S.pal = S.palT.map((c) => c.slice()); S.menuShift = 0;
   const qs = /[?&]room=([A-Za-z0-9]{5,6})/.exec(location.search); if (qs) { UI.f.code = qs[1].toUpperCase(); uiGo("join"); } else uiGo("main");
   requestAnimationFrame(frame);
+  console.log("LIMINAL//RUSH build", BUILD || "dev");
+  setInterval(checkBuild, 60000); checkBuild();
   window.G = { S, P, EN, WP, R, ENV, THEMES, AUDIO, LOC, BALANCE, FEED, SHOP, PAL, feed: (t, col) => hudFeed(t, col), menu: () => toMenu(), cy: () => uiCY(), start: () => startGame(), setLevel: (ti) => changeLevel(ti), wave: () => startWave(), boss: () => { S.cyc.count = S.cyc.bossAt - 1; doShift(); },
+    build: BUILD, checkBuild: () => checkBuild(true),
     step: (sec, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) tick(dt); render(); return G.info(); },
     ticks: (sec, fn, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { tick(dt); if (fn) fn(i); } }, // no render: long simulations
     renderNow: () => { render(); }, auto: () => { S.manual = false; },
@@ -194,8 +206,9 @@ function boot() {
       msg: () => SHOP.aim, intro: () => !!shopIntroMsg(), S: SHOP },
     coins: { get: () => coinsGet(), set: (v) => { S.coins = coinClean(v); return S.coins; }, run: () => S.runCoins, reset: () => coinsReset(), ls: () => Object.keys(localStorage).filter((k) => /coin|wallet|shop/i.test(k)) },
     give: (k) => wGive(WP, k),
+    up: () => Object.assign({}, UPG), upOpen: () => upOpen(),
     hurt: (a) => { const inv = P.inv; P.inv = 0; damagePlayer(a, P.x + 1, P.z, false); if (!P.dead && P.inv <= 0) P.inv = inv; return { hp: +P.hp.toFixed(1), dead: P.dead, armor: +(WP.armor || 0).toFixed(2), water: WP.water, take: WP.take, inv: +(P.inv || 0).toFixed(2) }; },
-    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
+    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, rres3: WP.rres3, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
       slowed: EN.filter((e) => e.slowT > 0).length, bslow: S.boss ? +(S.boss.slowT || 0).toFixed(2) : 0 }),
     wheel: (d) => { IN.wheel += d; },
     tracers: () => TR.map((t) => [t.ax + t.dx * t.len, t.ay + t.dy * t.len, t.az + t.dz * t.len]), lasers: () => AUDIO.lasers || 0,

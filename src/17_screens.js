@@ -267,6 +267,48 @@ SCREENS.net = {
   },
   back() { UI.showCode = false; uiGo("pause"); },
 };
+// ---------- permanent progression: one +4% pick from three after a lost run ----------
+const UP_ICONS = {
+  dmg: ["0010100", "0011100", "1111111", "0111110", "0011100", "0010100", "0100010"],
+  spd: ["0001100", "0011000", "0111110", "0001100", "0011000", "0110000", "0100000"],
+  resist: ["1111111", "1000001", "1011101", "1011101", "0111110", "0011100", "0001000"],
+  rate: ["1001001", "0100100", "0010010", "1111111", "0010010", "0100100", "1001001"],
+  regen: ["0011100", "0100010", "1001001", "1011101", "1001001", "0100010", "0011100"],
+  jump: ["0001000", "0011100", "0111110", "0001000", "0001000", "1001001", "1111111"],
+  luck: ["0110110", "1111111", "0111110", "0011100", "0111110", "1111111", "0110110"],
+  med: ["0011100", "0011100", "1111111", "1111111", "1111111", "0011100", "0011100"],
+};
+SCREENS.upgrade = {
+  draw(c) {
+    const W = UI.W, o = S.upOffer; if (!o || !o.picks.length) return;
+    c.fillStyle = "rgba(4,6,8,0.88)"; c.fillRect(0, 0, W, UI.H);
+    const A = osd(c, "stop", "←→ ВЫБОР · ENTER ОК"), n = o.picks.length, gap = W >= 450 ? 10 : 6;
+    const cw = Math.floor((Math.min(W - 2 * U_M - 6, 540) - gap * (n - 1)) / n), ch = Math.min(174, A.bot - A.top - 43);
+    const x0 = Math.floor((W - n * cw - (n - 1) * gap) / 2), y = Math.round(A.top + (A.bot - A.top - ch - 43) / 2), cy = y + 29;
+    txt(c, "СТАНЬ СИЛЬНЕЕ", W / 2, y, PAL.wht, { al: 0.5, s: ch >= 150 ? 2 : 1 });
+    txt(c, "ОДНО УЛУЧШЕНИЕ · НАВСЕГДА", W / 2, y + (ch >= 150 ? 18 : 12), PAL.gry, { al: 0.5 });
+    o.picks.forEach((k, i) => {
+      const u = LOC.upg[k], lv = UPG[k] | 0, x = x0 + i * (cw + gap), mid = x + cw / 2;
+      const col = ["#f2d43a", "#71d9d0", "#c1a0ed"][i], id = "up_" + k;
+      const foc = item({ id, x, y: cy, w: cw, h: ch, kind: "btn", label: u.n, act: () => pickUpgrade(k) });
+      panel(c, x, cy, cw, ch, "", { accent: foc ? col : PAL.edge, bg: foc ? "#20262a" : "#101519" });
+      hline(c, x + 6, cy + 3, cw - 12, col);
+      txt(c, "0" + (i + 1), x + 7, cy + 9, foc ? col : PAL.gryD);
+      c.fillStyle = col;
+      UP_ICONS[k].forEach((row, r) => { for (let j = 0; j < row.length; j++) if (row[j] === "1") c.fillRect(Math.round(mid - 7) + j * 2, cy + 9 + r * 2, 2, 2); });
+      // Split the longest name rather than shrinking or truncating the pixel font.
+      const name = k === "rate" && tw(u.n) > cw - 12 ? ["СКОРО", "СТРЕЛЬНОСТЬ"] : wrapStr(u.n, cw - 12);
+      name.forEach((line, j) => txt(c, line, mid, cy + 29 + j * 9, PAL.wht, { al: 0.5 }));
+      txt(c, "+4%", mid, cy + 49, col, { al: 0.5, s: 2 });
+      wrapStr(u.d, cw - 12).forEach((line, j) => txt(c, line, mid, cy + 67 + j * 9, PAL.gryL, { al: 0.5 }));
+      txt(c, "УР. " + lv + " → " + (lv + 1), mid, cy + ch - 29, col, { al: 0.5 });
+      const sw = (cw - 16) / UPGRADE_MAX;
+      for (let j = 0; j < UPGRADE_MAX; j++) { c.fillStyle = j < lv ? col : j === lv ? PAL.wht : "#30383b"; c.fillRect(Math.round(x + 8 + j * sw), cy + ch - 18, Math.max(1, Math.floor(sw) - 1), 3); }
+      txt(c, foc ? "[ ВЫБРАТЬ ]" : "ВЫБРАТЬ", mid, cy + ch - 11, foc ? PAL.wht : PAL.gryD, { al: 0.5 });
+    });
+    txt(c, "СОХРАНЯЕТСЯ МЕЖДУ ЗАБЕГАМИ", W / 2, cy + ch + 7, PAL.gry, { al: 0.5 });
+  },
+};
 // ---------- solo death screen ----------
 SCREENS.over = {
   draw(c) {

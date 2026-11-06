@@ -90,6 +90,8 @@ function buildRPG() {
   A.box(-0.095, 0.17, -0.3, -0.065, 0.183, -0.22, O("white", { em: 2 }));
   for (const z of [-0.57, -0.49]) A.box(-0.07, -0.03, z, 0.07, 0.11, z + 0.022, O("white", { em: 1.5 }));
   B.box(0.066, 0.025, -0.4, 0.07, 0.045, 0.15, O("white", { em: 2.2 }));
+  B.box(-0.014, 0.106, -0.3, 0.014, 0.112, 0.04, O("white", { em: 2.2 })); // top strip
+  B.box(-0.094, -0.054, 0.22, 0.094, 0.134, 0.238, O("white", { em: 1.8 })); // rear collar
   SL.box(-0.06, -0.18, 0.1, 0.06, -0.08, 0.46, O("grain", { col: [0.6, 0.6, 0.6] }));
   B.box(-0.062, -0.15, 0.11, 0.062, -0.138, 0.14, O("white", { em: 2 }));
   return { parts: [{ m: makeMesh(base.data()), t: 0 }, { m: makeMesh(A.data()), t: 1 }, { m: makeMesh(B.data()), t: 2 }, { m: makeMesh(SL.data()), t: 3 }], off: [0.2, -0.18, -0.3], muzzle: [0, 0.04, -0.71] };

@@ -5,6 +5,31 @@ const S = { mode: "menu", L: null, ti: 0, time: 0, real: 0, steps: 0, score: 0, 
   rockets: [],
   hist: [], bossKills: 0, fps: 60, best: 0, lightsOut: 0, bossHitT: 0, lastHurtFx: -9, grens: [], coins: 0, runCoins: 0, coinT: 0, shop: null, armT: 0, takeT: 0 };
 S.muzzle = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, i: 0, range: 1, life: 0, max: 1 };
+// permanent progression (localStorage): levels of the four +4% upgrades shown after a lost run
+const UPG = (() => { try { return upClean(JSON.parse(localStorage.getItem("lr_upgrades") || "{}")); } catch (e) { return upClean({}); } })();
+function upSave() { try { localStorage.setItem("lr_upgrades", JSON.stringify(UPG)); } catch (e) {} }
+function upChoices() {
+  const pool = UPGRADE_KEYS.filter((k) => (UPG[k] | 0) < UPGRADE_MAX);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const q = pool[i]; pool[i] = pool[j]; pool[j] = q; }
+  return pool.slice(0, 3);
+}
+function pickUpgrade(k) {
+  if (!UPGRADE_KEYS.includes(k) || (UPG[k] | 0) >= UPGRADE_MAX) return;
+  UPG[k] = (UPG[k] | 0) + 1; upSave();
+  if (NET.run) netSend({ t: "up", u: UPG });
+  finishUpgrade();
+  if (NET.run) lockPointer(); // back to the defeat screen without a cursor: the next run must keep mouse-look
+}
+function upOpen() {
+  const picks = upChoices();
+  if (!picks.length) { finishUpgrade(); return; }
+  S.upOffer = { picks }; uiGo("upgrade"); IN.mouse = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function finishUpgrade() {
+  S.upOffer = null;
+  if (NET.run) { if (document.pointerLockElement) document.exitPointerLock(); uiGo(null); } else uiGo("over");
+}
 function addTrauma(a) { S.trauma = Math.min(1, S.trauma + a); }
 const bar = () => Math.floor(S.steps / 16);
 function nextTheme() { const c = [0, 1, 2, 3, 4, 5].filter((t) => t !== S.ti && t !== S.hist[S.hist.length - 2]); return pick(c); }
@@ -123,7 +148,7 @@ function gameOver() {
   const runCoins = S.runCoins | 0; S.mode = "over"; S.rockets.length = 0; if (document.pointerLockElement) document.exitPointerLock(); tapeReset(); wClearItems(WP); railChargeSnd(false); S.grens = []; S.shop = null; bossLaserOff(); coinsReset(); // death ends the run: coins + items are gone
   let best = 0; try { best = +(localStorage.getItem("lr_best") || 0); } catch (e) {} const nb = S.score > best; if (nb) try { localStorage.setItem("lr_best", S.score); } catch (e) {}
   S.over = { score: S.score, kills: S.kills, time: S.time, maxCombo: S.maxCombo, bossKills: S.bossKills, best: Math.max(best, S.score), nb, loop: S.loop, coins: runCoins };
-  uiGo("over"); AUDIO.intensity = 0;
+  AUDIO.intensity = 0; upOpen();
 }
 function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s; }
 function updateSpawning(dt) {

@@ -11,7 +11,7 @@ function crReset() {
   Object.assign(CR, { t0: 0, loop: 0, salt: 0, cmdQ: [], outQ: [], outS: 0, outVt: 0, acc: 0, lastSend: 0, hb: 0, curCmd: null, kick: 0, err: 0,
     downed: false, dead: false, spec: false, bleed: 0, tp: -1, ms: [0, 0, 0, 0, 0, 0, 0, 0, 0], rv: 0, ru: [0, 0], sf: [0, 0], ts: 0, ne: 0, tb: null, myPl: null,
     rp: new Map(), em: new Map(), fb: new Map(), rings: [], pend: null, nextL: null, bseq: null, results: null, defeat: null, votes: new Set(), kills: new Map(),
-    pings: [], bbuf: [], age: 60, snapN: 0, specId: 0, pingCd: 0, laserSnd: null, laserLt: null, whooshAt: -1, beepN: 0, mPrev: false, ltBar: -1, ltAt: -1, gridT: 0, why: "", swaps: 0, frz: 0, sp: 0, shopN: 0,
+    pings: [], bbuf: [], age: 60, snapN: 0, specId: 0, pingCd: 0, laserSnd: null, laserLt: null, whooshAt: -1, beepN: 0, mPrev: false, ltBar: -1, ltAt: -1, gridT: 0, why: "", swaps: 0, frz: 0, sp: 0, shopN: 0, upPicked: false,
     // smooth playout: monotonic render clock for server entities (rt), adaptive delay (dly), per-snapshot age ring, link stats
     rt: 0, rtOk: false, rtv: 0, dly: NETCFG.interpDelay * 1000, ages: new Float32Array(32), ageN: 0, jit: 0, lastK: -1, gaps: 0, dups: 0, corr: 0, recon: 0,
     // local render interpolation between the last two fixed 60 Hz command steps
@@ -119,6 +119,7 @@ function coopKeyframe(m) {
   AUDIO.init(); applyVolumes(); AUDIO.stopMusic(); AUDIO.rush = false;
   const n = NET.room ? NET.room.pl.filter((p) => !p.sp).length : 1;
   if (!resume && !CR.sp) S.banner = { t: 0, a: m.why === "restart" ? "ПОВТОР" : CR.spec ? "НАБЛЮДЕНИЕ" : "ЦИКЛ " + (m.loop + 1), b: CR.spec ? "ВХОД НА СЛЕДУЮЩЕМ SHIFT" : "КООП · ИГРОКОВ " + n, pri: 45 };
+  if (m.defeat && !CR.upPicked) { CR.upPicked = true; upOpen(); } // reconnect / join during the defeat screen: offer the progression pick
 }
 function coopEndRun() {
   NET.run = false; tapeReset(); CR.frz = 0; CR.sp = 0; railChargeSnd(false); clearItemsFX(); coinsReset(); wClearItems(WP); SHOP.aim = null; SHOP.wasIn = false; // run-only coins / items if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {} CR.laserSnd = null;
@@ -133,7 +134,7 @@ function coopApplyMe(me, w) {
   if (w) { WP.cur = w[0]; WP.next = w[1]; WP.sw = w[2]; WP.cd = w[3]; WP.mags[0] = w[4]; WP.mags[1] = w[5]; WP.rel = w[6]; WP.relDur = w[7]; WP.heat = w[8];
     if (w.length > 9) { WP.mags[2] = w[9]; WP.own[2] = w[10]; WP.chg = w[11]; WP.gren = w[12]; WP.gcd = w[13]; WP.prev = w[14]; WP.gn = w[15]; }
     if (w.length > 16) { WP.rres = w[16]; WP.water = w[17]; WP.armor = w[18]; WP.take = w[19]; }
-    if (w.length > 20) { WP.mags[3] = w[20]; WP.own[3] = w[21]; } } // BAZOOKA ammo / owned (server-owned shop item)
+    if (w.length > 20) { WP.mags[3] = w[20]; WP.own[3] = w[21]; if (w.length > 22) WP.rres3 = w[22]; } } // BAZOOKA ammo / owned / reserve (server-owned shop item)
   if (!me) { CR.spec = true; CR.downed = false; CR.dead = false; return false; }
   const fl = me[15]; CR.downed = !!(fl & 1); CR.dead = !!(fl & 2); CR.spec = !!(fl & 4); CR.bleed = me[16]; P.hp = me[13]; P.inv = me[14]; P.dead = false;
   if (CR.dead || CR.spec) return false;
@@ -204,7 +205,7 @@ const CR_FX = { slide: MOVEFX.slide, jump: MOVEFX.jump, land: MOVEFX.land,
 function coopCmd(held) {
   const b = held | CR.hb; CR.hb = 0;
   const yaw = Math.round(P.yaw * 1e4) / 1e4, pitch = Math.round(clamp(P.pitch, -1.53, 1.53) * 1e4) / 1e4, ru = rushOn();
-  const mods = { spd: ru ? BALANCE.rush.moveSpeed : 1, rate: ru ? BALANCE.rush.fireRate : 1, crawl: CR.downed, canFire: S.steps >= 0 };
+  const mods = { spd: (ru ? BALANCE.rush.moveSpeed : 1) * upMul(UPG, "spd"), rate: (ru ? BALANCE.rush.fireRate : 1) * upMul(UPG, "rate"), jump: upMul(UPG, "jump"), crawl: CR.downed, canFire: S.steps >= 0 };
   if (bossSolid(S.boss)) { mods.bx = S.boss.x; mods.bz = S.boss.z; } // solid boss body (the server does the same)
   const c = { s: CR.seq++, b, yaw, pitch, mods };
   if (!CR.dead && !CR.spec && !CR.defeat && S.L) {
@@ -434,8 +435,9 @@ function coopEvent(e, st) {
     case "ru": CR.ru = [0, e.u]; AUDIO.rushOn(); S.banner = { t: 0, a: "RUSH!", b: "ЗАПУСК: " + pname(e.by), pri: 50, col: PAL.amb }; S.flash = 0.6; S.flashCol = pcol(e.by).slice(); S.gPulse = 1; addTrauma(0.3); break;
     case "pi": CR.pings = CR.pings.filter((q) => q.p !== e.p); CR.pings.push({ p: e.p, x: e.x / 100, y: e.y / 100, z: e.z / 100, k: e.k, t: performance.now() }); AUDIO.ping(e.x / 100, e.z / 100, me); break;
     case "res": S.rockets.length = 0; CR.results = { loop: e.loop, u: e.u, st: e.st, ts: e.ts }; CR.votes.clear(); AUDIO.setZone("victory", coopNextBar()); S.banner = null; break;
-    case "nx": CR.results = null; CR.votes.clear(); CR.loop = e.loop; S.loop = e.loop; if (S.boss) coopBossGone(); AUDIO.setZone(ZONE_KEYS[S.L.ti], coopNextBar()); S.banner = { t: 0, a: "ЦИКЛ " + (e.loop + 1), b: "СЛОЖНЕЕ. БЫСТРЕЕ. ВМЕСТЕ.", pri: 45 }; tapeReset(); S.gPulse = 1; break;
-    case "def": S.rockets.length = 0; CR.defeat = { loop: e.loop, u: e.u, st: e.st, ts: e.ts }; CR.votes.clear(); coopLaserOff(S.boss); S.flash = 0.6; S.flashCol = [0.6, 0, 0]; AUDIO.crash(0.6); S.banner = null; break;
+    case "nx": CR.results = null; CR.votes.clear(); CR.upPicked = false; if (UI.scr === "upgrade") { S.upOffer = null; uiGo(null); } CR.loop = e.loop; S.loop = e.loop; if (S.boss) coopBossGone(); AUDIO.setZone(ZONE_KEYS[S.L.ti], coopNextBar()); S.banner = { t: 0, a: "ЦИКЛ " + (e.loop + 1), b: "СЛОЖНЕЕ. БЫСТРЕЕ. ВМЕСТЕ.", pri: 45 }; tapeReset(); S.gPulse = 1; break;
+    case "def": S.rockets.length = 0; CR.defeat = { loop: e.loop, u: e.u, st: e.st, ts: e.ts }; CR.votes.clear(); coopLaserOff(S.boss); S.flash = 0.6; S.flashCol = [0.6, 0, 0]; AUDIO.crash(0.6); S.banner = null;
+      if (!CR.upPicked) { CR.upPicked = true; upOpen(); } break;
     case "vt": CR.votes.add(e.p); break;
     case "pl-": S.rockets = S.rockets.filter((g) => g.p !== e.p); CR.rp.delete(e.p); break;
     case "tp": case "tg": case "tx": tapeEvent(e); break;

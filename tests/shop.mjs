@@ -329,8 +329,10 @@ if (ONLY.includes("C")) {
     ok(pz, "P opens the pause"); await sleep(300); await noShopUI("pause");
     await pressWhen(page, "pResume"); for (let i = 0; i < 30 && (await ev("G.S.mode")) !== "play"; i++) await sleep(100); const rs = [await ev("G.ui.scr"), await ev("G.S.mode")]; ok(rs[0] !== "pause" && rs[1] === "play", "ПРОДОЛЖИТЬ resumes (" + rs.join("/") + ")"); }
   // ---- death: coins + items gone, over screen without a shop, the next run starts from 0
-  { await ev("G.step(0.05); G.god(false); G.WP.take = 0; G.P.inv = 0"); const hd = await ev("JSON.stringify(G.hurt(999))"); await ev("G.step(3); G.auto()"); const ov = await waitScr(page, "over", 8000); await sleep(400); it = await I();
-    ok(hd.dead && ov, "lethal hit without ВТОРОЙ ДУБЛЬ -> game over");
+  { await ev("G.step(0.05); G.god(false); G.WP.take = 0; G.P.inv = 0"); const hd = await ev("JSON.stringify(G.hurt(999))"); await ev("G.step(3); G.auto()"); const upg = await waitScr(page, "upgrade", 8000);
+    if (upg) { const picks = await ev("JSON.stringify(G.ui.items().filter(i=>/^up_/.test(i.id)))"); if (picks.length) await pressWhen(page, picks[0].id); }
+    const ov = await waitScr(page, "over", 8000); await sleep(400); it = await I();
+    ok(hd.dead && upg && ov, "lethal hit without ВТОРОЙ ДУБЛЬ -> upgrade pick -> game over");
     ok((await coins()) === 0 && it.armor === 0 && it.rres === 0 && it.own[2] === 0 && it.gren === 0 && it.water === 0, "death: coins 0, every shop item gone");
     const ids = await noShopUI("game over"); ok(ids.includes("bAgain") && ids.includes("bMenu"), "game over: ЕЩЁ РАЗ + МЕНЮ");
     await pressWhen(page, "bAgain"); await sleep(800); ok((await coins()) === 0 && (await info()).shopIn === B.shop.first, "ЕЩЁ РАЗ: new run from 0 coins, shop counter reset"); }

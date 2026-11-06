@@ -95,7 +95,7 @@ function moveCore(p, fi, si, jumpHeld, dt, L, mods, fx) {
   const sliding = p.slideT > 0;
   // jump
   if (p.jbuf > 0 && (p.ground || p.coyote > 0)) {
-    p.vy = under ? 6.2 : 7.4; p.ground = false; p.coyote = 0; p.jbuf = 0; p.y += 0.01;
+    p.vy = (under ? 6.2 : 7.4) * (mods && mods.jump ? mods.jump : 1); p.ground = false; p.coyote = 0; p.jbuf = 0; p.y += 0.01;
     if (sliding) { p.slideT = 0; p.vx *= 1.06; p.vz *= 1.06; }
     if (fx && fx.jump) fx.jump(p, under);
   }
@@ -157,13 +157,14 @@ function updatePlayer(dt) {
   const L = S.L;
   const fi = (kd("KeyW") || kd("ArrowUp") ? 1 : 0) - (kd("KeyS") || kd("ArrowDown") ? 1 : 0), si = (kd("KeyD") || kd("ArrowRight") ? 1 : 0) - (kd("KeyA") || kd("ArrowLeft") ? 1 : 0);
   P.inv -= dt;
-  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, bossSolid(S.boss) ? { bx: S.boss.x, bz: S.boss.z } : null, MOVEFX);
+  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, Object.assign({ spd: upMul(UPG, "spd"), jump: upMul(UPG, "jump") }, bossSolid(S.boss) ? { bx: S.boss.x, bz: S.boss.z } : {}), MOVEFX);
   playerVisuals(P, dt, si, sliding, L);
   // regen
-  P.regenT -= dt; if (P.regenT <= 0 && P.hp < 100 && !P.dead) P.hp = Math.min(100, P.hp + 6 * dt);
+  P.regenT -= dt; if (P.regenT <= 0 && P.hp < 100 && !P.dead) P.hp = Math.min(100, P.hp + 6 * upMul(UPG, "regen") * dt);
 }
 function damagePlayer(amount, sx, sz, cont) {
   if (P.dead || P.inv > 0 || S.god || S.mode !== "play") return;
+  amount /= upMul(UPG, "resist"); // meta progression: -4% damage taken per level
   const raw = amount, a0 = WP.armor; amount = armorAbsorb(WP, amount); if (a0 > 0) itemFx(WP.armor > 0 ? "vh" : "vx", raw);
   P.hp -= amount; P.regenT = 4.5; S.hurt = Math.min(1, S.hurt + amount / 28);
   const fresh = !cont || S.time - (S.lastHurtFx || -9) > 0.22;
@@ -182,29 +183,29 @@ const WEAPONS = [
   // v1.3: 210 dmg, 0.6 s charge, 0.9 s cooldown, thin ray (pierce 6), boss x0.6, no reload.
   { name: "NEON RAIL", rate: 0.55, mag: BALANCE.items.rail.mag, reload: 1.6, dmg: 250, pellets: 1, spread: 0, heat: 0, kb: 2.8, shake: 0.45, recoil: 1.35, light: 11, range: 16, tw: 0.05,
     charge: 0.42, rail: true, pierce: 10, fat: 0.3, headMul: 1.5, bossMul: 0.35 },
-  // БАЗУКА (LEVEL SHOP item, current run only): 3 rockets per purchase, 6 max. No reload: the launcher is gone when empty.
-  { name: "BAZOOKA", rate: 0.8, mag: BALANCE.items.bazooka.cap, reload: 0, dmg: 180, pellets: 1, spread: 0, heat: 0, kb: 3, shake: 0.4, recoil: 1.2, light: 8, range: 12, tw: 0.04,
+  // БАЗУКА (LEVEL SHOP item, current run only): 1 rocket loaded + reserve (BALANCE.items.bazooka), normal reload; gone when empty.
+  { name: "BAZOOKA", rate: 0.8, mag: 1, reload: 2.1, dmg: 180, pellets: 1, spread: 0, heat: 0, kb: 3, shake: 0.4, recoil: 1.2, light: 8, range: 12, tw: 0.04,
     rocket: true, speed: 24, life: 4.5, radius: 4.5, bossMul: 0.6 },
 ];
 // weapon state (solo WP, client prediction, server p.w): own = weapons in the inventory (pistol + shotgun always, rail / bazooka when
 // bought), rres = rail reserve, gren = STATIC GRENADE charges, chg = rail charge 0..1, prev = previous weapon (Q),
 // gn = grenades thrown (sequence). LEVEL SHOP items: water = МИНДАЛЬНАЯ ВОДА bottles, armor = БРОНЕЖИЛЕТ points, take = ВТОРОЙ ДУБЛЬ
 function newWeapons() { return { cur: 1, next: -1, sw: 0, cd: 0, mags: [WEAPONS[0].mag, WEAPONS[1].mag, 0, 0], own: [1, 1, 0, 0], rel: 0, relDur: 0, heat: 0, shotHeat: 0, chg: 0, gren: 0, gcd: 0, prev: 0, gn: 0,
-  rres: 0, water: 0, armor: 0, take: 0 }; }
+  rres: 0, rres3: 0, water: 0, armor: 0, take: 0 }; }
 const WP = Object.assign(newWeapons(), { recoil: 0, swayX: 0, swayY: 0, lastShot: -9, flashes: [], shots: 0 });
 function resetWeapons() { Object.assign(WP, newWeapons(), { recoil: 0, lastShot: -9, flashes: [] }); }
 // LEVEL SHOP items (run only). wFull: nothing more of `k` can be carried. wGive: one purchase; returns false at the cap.
 // NEON RAIL: the first one comes with a full magazine + `add` reserve, every further one adds `add` reserve (up to `cap`).
 function wFull(w, k) {
   const I = BALANCE.items[k]; if (!I || !w) return true;
-  switch (k) { case "rail": return !!w.own[2] && (w.rres | 0) >= I.cap; case "bazooka": return !!w.own[3] && (w.mags[3] | 0) >= I.cap; case "gren": return (w.gren | 0) >= I.cap; case "water": return (w.water | 0) >= I.cap;
+  switch (k) { case "rail": return !!w.own[2] && (w.rres | 0) >= I.cap; case "bazooka": return !!w.own[3] && (w.rres3 | 0) >= I.cap; case "gren": return (w.gren | 0) >= I.cap; case "water": return (w.water | 0) >= I.cap;
     case "vest": return (w.armor || 0) >= I.cap - 0.5; case "take": return (w.take | 0) >= I.cap; } return true;
 }
 function wGive(w, k) {
   if (wFull(w, k)) return false; const I = BALANCE.items[k];
   switch (k) {
     case "rail": if (!w.own[2]) { w.own[2] = 1; w.mags[2] = I.mag; w.rres = Math.min(I.cap, I.add); } else w.rres = Math.min(I.cap, (w.rres | 0) + I.add); return true;
-    case "bazooka": if (!w.own[3]) { w.own[3] = 1; w.mags[3] = Math.min(I.cap, I.n); } else w.mags[3] = Math.min(I.cap, (w.mags[3] | 0) + I.n); return true;
+    case "bazooka": if (!w.own[3]) { w.own[3] = 1; w.mags[3] = I.mag; w.rres3 = Math.min(I.cap, I.add); } else w.rres3 = Math.min(I.cap, (w.rres3 | 0) + I.more); return true;
     case "gren": w.gren = Math.min(I.cap, (w.gren | 0) + I.n); return true;
     case "water": w.water = Math.min(I.cap, (w.water | 0) + I.n); return true;
     case "vest": w.armor = Math.min(I.cap, (w.armor || 0) + I.n); return true;
@@ -215,7 +216,7 @@ function wGive(w, k) {
 function wGiveRail(w) { return wGive(w, "rail"); }
 function wGiveGren(w) { return wGive(w, "gren"); }
 // end of run (death / wipe / new run / lobby): temporary equipment is gone
-function wClearItems(w) { w.own[2] = 0; w.mags[2] = 0; w.own[3] = 0; w.mags[3] = 0; w.rres = 0; w.chg = 0; w.gren = 0; w.gcd = 0; w.water = 0; w.armor = 0; w.take = 0;
+function wClearItems(w) { w.own[2] = 0; w.mags[2] = 0; w.own[3] = 0; w.mags[3] = 0; w.rres = 0; w.rres3 = 0; w.chg = 0; w.gren = 0; w.gcd = 0; w.water = 0; w.armor = 0; w.take = 0;
   if (w.cur === 2 || w.cur === 3) { w.cur = 1; w.sw = 0; w.rel = 0; } if (w.next === 2 || w.next === 3) w.next = -1; if (w.prev === 2 || w.prev === 3) w.prev = 0; }
 // БРОНЕЖИЛЕТ (solo + server): the vest takes `absorb` of every hit until its points are gone; returns the damage left for HP
 function armorAbsorb(w, amount) {
@@ -232,7 +233,7 @@ function itemsAfterHit(w, o) {
 }
 // ---- shared weapon state machine (solo, client prediction and server use the same rules) ----
 function wSwitch(w, i) { if (!w.own[i]) return; if (i === w.cur && w.next < 0) return; if (w.next === i) return; w.next = i; w.rel = 0; w.chg = 0; }
-function wReload(w, fx) { const d = WEAPONS[w.cur]; if (w.rel > 0 || w.mags[w.cur] >= d.mag || w.next >= 0 || d.rocket || (d.rail && !(w.rres > 0))) return; w.rel = w.relDur = d.reload; w.chg = 0; if (fx && fx.reload) fx.reload(w.cur, d.reload); }
+function wReload(w, fx) { const d = WEAPONS[w.cur]; if (w.rel > 0 || w.mags[w.cur] >= d.mag || w.next >= 0 || (d.rail && !(w.rres > 0)) || (d.rocket && !(w.rres3 > 0))) return; w.rel = w.relDur = d.reload; w.chg = 0; if (fx && fx.reload) fx.reload(w.cur, d.reload); }
 // b: IB bits for this step. returns index of the weapon that fired, or -1. A thrown grenade bumps w.gn and calls fx.gren(w).
 function wpnStep(w, b, dt, rateMul, canFire, fx) {
   const chg0 = w.chg;
@@ -245,7 +246,7 @@ function wpnStep(w, b, dt, rateMul, canFire, fx) {
   if (w.next >= 0) { w.sw += dt / 0.15; if (w.sw >= 1) { w.sw = 1; if (w.next !== w.cur) w.prev = w.cur; w.cur = w.next; w.next = -1; if (fx && fx.swap) fx.swap(); w.cd = Math.max(w.cd, 0.05); } }
   else if (w.sw > 0) w.sw = Math.max(0, w.sw - dt / 0.15);
   if (w.rel > 0) { w.rel -= dt; if (w.rel <= 0) { w.rel = 0; const dm = WEAPONS[w.cur];
-    if (dm.rail) { const n = Math.max(0, Math.min(dm.mag - w.mags[2], w.rres | 0)); w.mags[2] += n; w.rres -= n; } else w.mags[w.cur] = dm.mag; } }
+    if (dm.rail) { const n = Math.max(0, Math.min(dm.mag - w.mags[2], w.rres | 0)); w.mags[2] += n; w.rres -= n; } else if (dm.rocket) { const n = Math.max(0, Math.min(dm.mag - w.mags[3], w.rres3 | 0)); w.mags[3] += n; w.rres3 -= n; } else w.mags[w.cur] = dm.mag; } }
   const d = WEAPONS[w.cur]; let fired = -1;
   const ready = canFire && w.cd <= 0 && w.rel <= 0 && w.next < 0 && w.sw < 0.3;
   if (d.rail) { // hold to charge, the beam leaves automatically at full charge; releasing early cancels
@@ -263,10 +264,10 @@ function wpnStep(w, b, dt, rateMul, canFire, fx) {
       w.mags[w.cur]--; w.cd = d.rate / (rateMul || 1); w.shotHeat = w.heat; fired = w.cur;
       w.heat = Math.min(0.03, w.heat + d.heat); if (w.mags[w.cur] === 0) w.cd = Math.max(w.cd, 0.12);
       if (fx && fx.fire) fx.fire(w, fired);
-      if (d.rocket && w.mags[3] <= 0) { w.own[3] = 0; w.next = w.own[w.prev] && w.prev !== 3 ? w.prev : 1; w.rel = 0; if (fx && fx.rocketOut) fx.rocketOut(); } // last rocket: the launcher is gone
+      if (d.rocket && w.mags[3] <= 0 && !(w.rres3 > 0)) { w.own[3] = 0; w.next = w.own[w.prev] && w.prev !== 3 ? w.prev : 1; w.rel = 0; if (fx && fx.rocketOut) fx.rocketOut(); } // last rocket: the launcher is gone
     }
   }
-  if (w.mags[w.cur] <= 0 && w.rel <= 0 && w.next < 0 && w.cd <= 0 && (!d.rail || w.rres > 0)) wReload(w, fx);
+  if (w.mags[w.cur] <= 0 && w.rel <= 0 && w.next < 0 && w.cd <= 0 && (!d.rail || w.rres > 0) && (!d.rocket || w.rres3 > 0)) wReload(w, fx);
   if ((chg0 > 0) !== (w.chg > 0) && fx && fx.charge) fx.charge(w.chg > 0);
   // STATIC GRENADE: own key, works with any weapon (also while reloading / switching), not while DOWNED
   if ((b & IB.GREN) && w.gren > 0 && w.gcd <= 0 && canFire) { w.gren--; w.gcd = BALANCE.grenade.cooldown; w.gn = (w.gn + 1) | 0; if (fx && fx.gren) fx.gren(w); }
@@ -364,7 +365,7 @@ function updateWeapons(dt) {
   b |= weaponKeys(); IN.wheel = 0;
   if (IN.mouse && !P.dead) b |= IB.FIRE;
   WP.recoil *= Math.exp(-dt * 11);
-  wpnStep(WP, b, dt, 1, !P.dead, WFX);
+  wpnStep(WP, b, dt, upMul(UPG, "rate"), !P.dead, WFX);
   weaponVisuals(dt);
 }
 // 1 / 2 / 3 / 4 = pistol / shotgun / NEON RAIL / BAZOOKA, Q = last weapon, wheel = next / previous owned weapon, G = STATIC GRENADE, R = reload
@@ -402,7 +403,7 @@ function fireWeapon(w) {
   if (w.rocket) { rocketFireSP(); return; }
   WP.lastShot = S.time; WP.shots++;
   camBasis(CB); muzzleWorld(_mw);
-  const ex = P.x, ey = P.cy + P.eyeCur, ez = P.z; const pal = S.pal[0];
+  const ex = P.x, ey = P.cy + P.eyeCur, ez = P.z; const pal = S.pal[0], dm = upMul(UPG, "dmg");
   let anyHit = false, anyKill = false; const n = w.pellets, pr = n > 1 ? mulberry32((Math.random() * 4294967296) | 0) : null, rot = pr ? pr() * TAU : 0;
   for (let k = 0; k < n; k++) {
     const sp = w.spread + WP.shotHeat; let gx, gy; if (pr) { pelletXY(k, n, sp, pr, rot, _pxy); gx = _pxy[0]; gy = _pxy[1]; } else { gx = gaussR() * sp; gy = gaussR() * sp; }
@@ -410,9 +411,9 @@ function fireWeapon(w) {
     const h = traceShot(ex, ey, ez, dx, dy, dz, 90);
     const hx = ex + dx * h.t, hy = ey + dy * h.t, hz = ez + dz * h.t;
     addTracer(_mw[0], _mw[1], _mw[2], hx, hy, hz, w.tw, k === 0 ? 1 : 0.7);
-    if (h.kind === 1) { const r = hitEnemy(h.ent, w.dmg * (h.head ? 2.2 : 1), dx, dz, w.kb, h.head, hx, hy, hz); anyHit = true; if (r) anyKill = true; }
-    else if (h.kind === 2) { hitBoss(w.dmg * (h.head ? 2.5 : 1), hx, hy, hz, h.head); anyHit = true; }
-    else if (h.kind === 3) { hitFish(h.ent, w.dmg, dx, dy, dz, hx, hy, hz); anyHit = true; }
+    if (h.kind === 1) { const r = hitEnemy(h.ent, w.dmg * dm * (h.head ? 2.2 : 1), dx, dz, w.kb, h.head, hx, hy, hz); anyHit = true; if (r) anyKill = true; }
+    else if (h.kind === 2) { hitBoss(w.dmg * dm * (h.head ? 2.5 : 1), hx, hy, hz, h.head); anyHit = true; }
+    else if (h.kind === 3) { hitFish(h.ent, w.dmg * dm, dx, dy, dz, hx, hy, hz); anyHit = true; }
     else if (h.t < 89) impactFX(hx, hy, hz, RAYHIT_SAVE.nx, RAYHIT_SAVE.ny, RAYHIT_SAVE.nz, k === 0 || Math.random() < 0.4);
   }
   if (anyHit) { S.hitT = 0.12; if (!anyKill) AUDIO.hit(false); }

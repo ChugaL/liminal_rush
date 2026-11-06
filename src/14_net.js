@@ -25,8 +25,8 @@ function netOpen(url, onOpen) {
   ws.onclose = (ev) => { clearTimeout(to); if (NET.ws !== ws) return; NET.ws = null; netClosed(ev.code); };
   ws.onerror = () => {};
 }
-function netCreate() { netStart({ t: "create", v: NET_PROTO, name: netName(), look: lookWant() }); }
-function netJoin(code) { code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (code.length < 5) { netStatus("ВВЕДИТЕ КОД КОМНАТЫ (5 СИМВОЛОВ)", true); return; } netStart({ t: "join", v: NET_PROTO, code, name: netName(), look: lookWant() }); }
+function netCreate() { netStart({ t: "create", v: NET_PROTO, name: netName(), look: lookWant(), up: UPG }); }
+function netJoin(code) { code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (code.length < 5) { netStatus("ВВЕДИТЕ КОД КОМНАТЫ (5 СИМВОЛОВ)", true); return; } netStart({ t: "join", v: NET_PROTO, code, name: netName(), look: lookWant(), up: UPG }); }
 function netName() { const n = String(UI.f.name || "").toUpperCase().replace(/[^A-Z0-9_\-А-ЯЁ]/g, "").slice(0, NETCFG.nameMax) || "PLAYER" + ((Math.random() * 90 + 10) | 0); UI.f.name = n; try { localStorage.setItem("lr_name", n); } catch (e) {} return n; }
 function netStart(hello) {
   if (NET.ws) return; AUDIO.init(); const addr = String(UI.f.server || "").trim(); try { localStorage.setItem("lr_server", addr); } catch (e) {}
@@ -36,7 +36,7 @@ function netStart(hello) {
 function netResume() {
   let s = null; try { s = JSON.parse(sessionStorage.getItem("lr_session") || "null"); } catch (e) {}
   if (!s) return; AUDIO.init(); NET.leaving = false; NET.code = s.code; NET.token = s.token; NET.state = "connecting"; netStatus("ВОССТАНОВЛЕНИЕ СЕССИИ…");
-  netOpen(s.url, () => netSend({ t: "resume", v: NET_PROTO, code: s.code, token: s.token }));
+  netOpen(s.url, () => netSend({ t: "resume", v: NET_PROTO, code: s.code, token: s.token, up: UPG }));
 }
 function netFail(txt) { NET.state = "off"; NET.on = false; netStatus(txt + " — ОДИНОЧНАЯ ИГРА ДОСТУПНА", true); }
 const ERRK = { full: "КОМНАТА ЗАПОЛНЕНА", nf: "КОМНАТА НЕ НАЙДЕНА", ver: "НЕСОВМЕСТИМАЯ ВЕРСИЯ СЕРВЕРА", resume: "СЕССИЯ ИСТЕКЛА", run: "ЗАБЕГ УЖЕ ИДЁТ", name: "НЕВЕРНОЕ ИМЯ" };
@@ -83,7 +83,7 @@ function netUpdate() {
   if (NET.ws && NET.ws.readyState === 1 && t - NET.pingT > (NET.pingN < 6 ? 300 : 1000)) netPing();
   if (NET.recon && !NET.ws) {
     if (t > NET.recon.until) { NET.recon = null; netLeave(true); netFail("СОЕДИНЕНИЕ ПОТЕРЯНО"); toMenu(); return; }
-    if (t > NET.recon.next) { NET.recon.next = t + 1000; netOpen(NET.url, () => netSend({ t: "resume", v: NET_PROTO, code: NET.code, token: NET.token })); }
+    if (t > NET.recon.next) { NET.recon.next = t + 1000; netOpen(NET.url, () => netSend({ t: "resume", v: NET_PROTO, code: NET.code, token: NET.token, up: UPG })); }
   }
   if (t - NET.kbT > 1000) { NET.kbIn = NET.recvB / 1024 / ((t - NET.kbT) / 1000 || 1); NET.recvB = 0; NET.kbT = t; }
 }

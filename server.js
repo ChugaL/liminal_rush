@@ -20,6 +20,11 @@ function clientStale() {
   catch (e) { return false; } // packaged build without sources
 }
 if (clientStale()) { try { require("./build.js").build(); } catch (e) { console.error("[liminal] build failed:", e.message); } }
+let buildStamp = "", buildStampMtime = -1;
+function currentBuild() {
+  try { const mt = fs.statSync(INDEX).mtimeMs; if (mt !== buildStampMtime) { const m = /name="lr-build" content="([0-9a-z]+)"/.exec(fs.readFileSync(INDEX, "utf8")); buildStamp = m ? m[1] : "dev"; buildStampMtime = mt; } return buildStamp; }
+  catch (e) { return "dev"; }
+}
 const log = (...a) => { if (!QUIET) console.log(new Date().toISOString().slice(11, 19), ...a); };
 const STATS = { started: Date.now(), ticks: 0, tickMs: 0, tickMax: 0, msgsIn: 0, msgsOut: 0, bytesOut: 0, dropped: 0, errors: 0, lastError: "", rejectedFull: 0, joins: 0, resumes: 0 };
 
@@ -32,10 +37,10 @@ class Room {
   list() { return this.arr; }
   byId(id) { return this.players.get(id); }
   refresh() { this.arr = [...this.players.values()]; }
-  addPlayer(ws, name, look) {
+  addPlayer(ws, name, look, up) {
     let n = cleanName(name), base = n, k = 2; const names = new Set(this.arr.map((p) => p.name)); while (names.has(n)) n = (base.slice(0, NETCFG.nameMax - 1) + k++).slice(0, NETCFG.nameMax);
     const want = G.lookClean(look), lk = G.lookAssign(want, this.arr.map((q) => q.look));
-    const p = { id: this.nextId++, look: lk, name: n, token: crypto.randomBytes(12).toString("hex"), ws, conn: true, ready: false, spec: this.state === "run", ping: 0, ev: [], q: [], budget: 0, ack: -1, lastSeq: -1,
+    const p = { id: this.nextId++, look: lk, name: n, token: crypto.randomBytes(12).toString("hex"), ws, conn: true, ready: false, spec: this.state === "run", ping: 0, ev: [], q: [], budget: 0, ack: -1, lastSeq: -1, up: G.upClean(up),
       body: null, w: null, stats: newStats(), hp: 100, inv: 0, downed: false, dead: false, bleed: 0, tp: 0, revive: null, rvBy: 0, rvT: 0, dcAt: 0, pingT: 0, voted: false, kfSent: false, joined: now(), god: false,
       coins: 0 }; // run-only coins (LEVEL SHOP): earned and spent inside one run, never stored
     p.lkNote = want.g >= 0 && want.g !== lk.g ? [want.g, lk.g] : null;
@@ -107,7 +112,11 @@ function err(ws, code, msg) { sendWs(ws, { t: "err", code, msg }); }
 const server = http.createServer((req, res) => {
   const url = (req.url || "/").split("?")[0];
   if (url === "/" || url === "/index.html") {
-    fs.readFile(INDEX, (e, data) => { if (e) { res.writeHead(500); res.end("index.html missing"); return; } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(data); });
+    fs.readFile(INDEX, (e, data) => { if (e) { res.writeHead(500); res.end("index.html missing"); return; }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0", "X-LR-Build": currentBuild() });
+      res.end(data); });
+  } else if (url === "/version") {
+    res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" }); res.end(currentBuild());
   } else if (url === "/stats" || url === "/health") {
     const rs = [...rooms.values()].map((r) => ({ code: r.code, state: r.state, players: r.arr.map((p) => ({ id: p.id, name: p.name, conn: p.conn, spec: p.spec, ping: p.ping | 0, hp: Math.round(p.hp), downed: p.downed, dead: p.dead, kills: p.stats.kills, coins: p.coins | 0,
       inv: p.w ? { rail: p.w.own[2] ? p.w.mags[2] : 0, rres: p.w.rres | 0, gren: p.w.gren | 0, water: p.w.water | 0, armor: Math.ceil(p.w.armor || 0), take: p.w.take | 0 } : null, pos: p.body ? [Math.round(p.body.x * 100) / 100, Math.round(p.body.z * 100) / 100] : null })),
@@ -149,17 +158,17 @@ function handle(ws, msg) {
     case "create": case "join": case "resume": {
       if (msg.v !== NET_PROTO) return err(ws, "ver", "PROTOCOL MISMATCH (SERVER v" + NET_PROTO + ")");
       if (room) return;
-      if (msg.t === "create") { const r = new Room(makeCode()); rooms.set(r.code, r); const np = r.addPlayer(ws, msg.name, msg.look); attach(ws, r, np); STATS.joins++; log(`[${r.code}] created by ${np.name}`); r.sendRoom(); return; }
+      if (msg.t === "create") { const r = new Room(makeCode()); rooms.set(r.code, r); const np = r.addPlayer(ws, msg.name, msg.look, msg.up); attach(ws, r, np); STATS.joins++; log(`[${r.code}] created by ${np.name}`); r.sendRoom(); return; }
       const code = String(msg.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6); const r = rooms.get(code);
       if (!r) return err(ws, "nf", "ROOM " + (code || "?") + " NOT FOUND");
       if (msg.t === "resume") {
         const q = r.arr.find((x) => x.token === msg.token);
         if (!q) return err(ws, "resume", "SESSION EXPIRED");
         if (q.ws && q.ws !== ws) { try { q.ws._meta.p = null; q.ws.close(4001, "replaced"); } catch (e) {} }
-        attach(ws, r, q); STATS.resumes++; log(`[${r.code}] ${q.name} reconnected`); r.broadcastMsg(q.name + " RECONNECTED", "recon", q.name); r.sendRoom(); if (r.run) r.sendKeyframe(q, "resume"); return;
+        attach(ws, r, q); STATS.resumes++; log(`[${r.code}] ${q.name} reconnected`); if (msg.up) q.up = G.upClean(msg.up); r.broadcastMsg(q.name + " RECONNECTED", "recon", q.name); r.sendRoom(); if (r.run) r.sendKeyframe(q, "resume"); return;
       }
       if (r.arr.length >= NETCFG.maxPlayers) { STATS.rejectedFull++; return err(ws, "full", "ROOM " + code + " IS FULL (" + r.arr.length + "/" + NETCFG.maxPlayers + ")"); }
-      const np = r.addPlayer(ws, msg.name, msg.look); attach(ws, r, np); STATS.joins++; log(`[${r.code}] ${np.name} joined${np.spec ? " as spectator" : ""}`);
+      const np = r.addPlayer(ws, msg.name, msg.look, msg.up); attach(ws, r, np); STATS.joins++; log(`[${r.code}] ${np.name} joined${np.spec ? " as spectator" : ""}`);
       r.broadcastMsg(np.name + (np.spec ? " JOINED (SPECTATING UNTIL NEXT SHIFT)" : " JOINED"), np.spec ? "joinsp" : "join", np.name); r.sendRoom(); r.lookNote(np); if (r.run) r.sendKeyframe(np, "join"); return;
     }
   }
@@ -168,6 +177,7 @@ function handle(ws, msg) {
   switch (msg.t) {
     case "ready": if (room.state !== "lobby") return; p.ready = !!msg.on; room.sendRoom(); if (room.allReady()) room.startAt = now() + 700; else room.startAt = 0; return;
     case "look": if (room.state !== "lobby") return; if (room.setLook(p, msg)) room.sendRoom(); else send(p, room.roomMsg(p)); room.lookNote(p); return;
+    case "up": p.up = G.upClean(msg.u); return; // permanent progression: client reports the pick, applied by the next run
     case "start": if (isHost && room.state === "lobby") room.startRun(p.name); return;
     case "leave": { const r = room; meta.room = null; meta.p = null; p.ws = null; p.conn = false; r.removePlayer(p, "leave"); return; }
     case "lobby": if (isHost && room.state === "run") room.toLobby(); return;
