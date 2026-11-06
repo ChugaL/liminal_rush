@@ -20,6 +20,11 @@ function clientStale() {
   catch (e) { return false; } // packaged build without sources
 }
 if (clientStale()) { try { require("./build.js").build(); } catch (e) { console.error("[liminal] build failed:", e.message); } }
+let buildStamp = "", buildStampMtime = -1;
+function currentBuild() {
+  try { const mt = fs.statSync(INDEX).mtimeMs; if (mt !== buildStampMtime) { const m = /name="lr-build" content="([0-9a-z]+)"/.exec(fs.readFileSync(INDEX, "utf8")); buildStamp = m ? m[1] : "dev"; buildStampMtime = mt; } return buildStamp; }
+  catch (e) { return "dev"; }
+}
 const log = (...a) => { if (!QUIET) console.log(new Date().toISOString().slice(11, 19), ...a); };
 const STATS = { started: Date.now(), ticks: 0, tickMs: 0, tickMax: 0, msgsIn: 0, msgsOut: 0, bytesOut: 0, dropped: 0, errors: 0, lastError: "", rejectedFull: 0, joins: 0, resumes: 0 };
 
@@ -107,7 +112,11 @@ function err(ws, code, msg) { sendWs(ws, { t: "err", code, msg }); }
 const server = http.createServer((req, res) => {
   const url = (req.url || "/").split("?")[0];
   if (url === "/" || url === "/index.html") {
-    fs.readFile(INDEX, (e, data) => { if (e) { res.writeHead(500); res.end("index.html missing"); return; } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(data); });
+    fs.readFile(INDEX, (e, data) => { if (e) { res.writeHead(500); res.end("index.html missing"); return; }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0", "X-LR-Build": currentBuild() });
+      res.end(data); });
+  } else if (url === "/version") {
+    res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" }); res.end(currentBuild());
   } else if (url === "/stats" || url === "/health") {
     const rs = [...rooms.values()].map((r) => ({ code: r.code, state: r.state, players: r.arr.map((p) => ({ id: p.id, name: p.name, conn: p.conn, spec: p.spec, ping: p.ping | 0, hp: Math.round(p.hp), downed: p.downed, dead: p.dead, kills: p.stats.kills, coins: p.coins | 0,
       inv: p.w ? { rail: p.w.own[2] ? p.w.mags[2] : 0, rres: p.w.rres | 0, gren: p.w.gren | 0, water: p.w.water | 0, armor: Math.ceil(p.w.armor || 0), take: p.w.take | 0 } : null, pos: p.body ? [Math.round(p.body.x * 100) / 100, Math.round(p.body.z * 100) / 100] : null })),

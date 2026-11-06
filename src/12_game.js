@@ -18,6 +18,7 @@ function pickUpgrade(k) {
   UPG[k] = (UPG[k] | 0) + 1; upSave();
   if (NET.run) netSend({ t: "up", u: UPG });
   finishUpgrade();
+  if (NET.run) lockPointer(); // back to the defeat screen without a cursor: the next run must keep mouse-look
 }
 function upOpen() {
   const picks = upChoices();

@@ -102,6 +102,12 @@ function hudBoss(c) {
   c.fillStyle = "rgba(0,0,0,0.5)"; for (let x = bx + 8; x < bx + bw; x += 8) c.fillRect(x, m + 10, 1, 4);
   reserve(bx - 2, m - 1, bw + 4, 17);
 }
+function hudUpgrades(c, x, y) {
+  if (S.hideVM || !UPGRADE_KEYS.some((k) => (UPG[k] | 0) > 0)) return false;
+  UPGRADE_KEYS.forEach((k, i) => { const n = UPG[k] | 0;
+    txt(c, LOC.upg[k].s + " " + n, x + (i % 2) * 70, y + Math.floor(i / 2) * 9, n ? PAL.grnL : PAL.gryD, { maxW: 66 }); });
+  return true;
+}
 function hudBL(c) {
   const m = U_M, H = UI.H, y = H - m - 8, hp = clamp(P.hp, 0, 100), low = hp < 30, bl = S.real % 0.5 < 0.25;
   const col = low ? (bl ? PAL.red : "#ff8a6a") : S.healT > 0 ? PAL.grnL : PAL.yel;
@@ -115,7 +121,8 @@ function hudBL(c) {
     top = ry;
   }
   const iy = top - 11; if (hudItems(c, m, iy)) top = iy;
-  reserve(m - 1, top - 1, 112, H - m - top + 1);
+  const uy = top - 38, hasUp = hudUpgrades(c, m, uy); if (hasUp) top = uy - 1;
+  reserve(m - 1, top - 1, hasUp ? 148 : 112, H - m - top + 1);
 }
 // LEVEL SHOP items carried this run: vest points, almond water bottles, second take (bottom-left, above HP / RUSH)
 function waterIcon(c, x, y, col) { c.fillStyle = col; c.fillRect(x + 1, y, 3, 1); c.fillRect(x, y + 2, 5, 5); c.fillRect(x + 1, y + 1, 3, 1); c.fillStyle = PAL.ink; c.fillRect(x + 1, y + 4, 3, 1); }

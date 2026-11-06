@@ -366,12 +366,15 @@ function buildShopItem(mb, k, x, y, z) {
       mb.box(bx - 0.052, y + 0.06, z - 0.052, bx + 0.052, y + 0.16, z + 0.052, O("almond"));
       mb.box(bx - 0.025, y + 0.26, z - 0.025, bx + 0.025, y + 0.31, z + 0.025, O("white", { col: [0.9, 0.85, 0.7] })); }
   } else if (k === "bazooka") {
-    const tube = O("gunmetal", { col: [0.32, 0.4, 0.19], gloss: 0.35 }), dk = O("gunmetal", { col: [0.16, 0.17, 0.14] });
+    const tube = O("gunmetal", { col: [0.32, 0.4, 0.19], gloss: 0.35 }), dk = O("gunmetal", { col: [0.16, 0.17, 0.14] }), glow = O("white", { em: 2.2, col: [0.35, 0.95, 1] });
     mb.box(x - 0.6, y, z - 0.16, x + 0.6, y + 0.03, z + 0.16, O("grain", { col: [0.1, 0.1, 0.12] }));
     mb.box(x - 0.52, y + 0.04, z - 0.07, x + 0.38, y + 0.15, z + 0.07, tube);
     for (const xx of [-0.52, 0.38]) mb.box(x + xx - 0.03, y + 0.02, z - 0.1, x + xx + 0.09, y + 0.17, z + 0.1, dk);
     mb.box(x - 0.08, y + 0.15, z - 0.03, x + 0.1, y + 0.21, z + 0.03, dk);
     mb.box(x - 0.2, y + 0.08, z + 0.07, x + 0.02, y + 0.16, z + 0.1, O("glove"));
+    mb.box(x - 0.46, y + 0.05, z + 0.071, x + 0.3, y + 0.14, z + 0.075, glow); // player-colour strip like the held model
+    mb.box(x - 0.46, y + 0.05, z - 0.075, x + 0.3, y + 0.14, z - 0.071, glow);
+    mb.box(x + 0.02, y + 0.155, z - 0.018, x + 0.065, y + 0.19, z + 0.018, O("white", { em: 2.6 }));
   }
 }
 GEN.shop = (L, r) => {

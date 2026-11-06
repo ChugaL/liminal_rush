@@ -230,7 +230,7 @@ function uiBind() {
   });
   addEventListener("paste", (e) => { if (!UI.scr) return; const t = (e.clipboardData || window.clipboardData).getData("text"); if (t) UI.q.push({ t: "paste", text: t.trim() }); e.preventDefault(); });
   canvas.addEventListener("click", () => { if (S.mode === "play" && !IN.locked && !UI.scr) lockPointer(); });
-  document.addEventListener("pointerlockchange", () => { IN.locked = document.pointerLockElement === canvas; if (!IN.locked) UI.lockLost = performance.now(); if (!IN.locked && S.mode === "play" && !window.__TEST && !f11EatUnlock()) pauseGame(); });
+  document.addEventListener("pointerlockchange", () => { IN.locked = document.pointerLockElement === canvas; if (!IN.locked) UI.lockLost = performance.now(); if (!IN.locked && S.mode === "play" && !window.__TEST && UI.scr !== "upgrade" && !f11EatUnlock()) pauseGame(); });
 }
 // ---------- layout checks (used by tests and the in-game debug view) ----------
 function uiCheck() {

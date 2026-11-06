@@ -151,6 +151,15 @@ function frame(now) {
   tick(rdt); if (!TRACE.noRender) render();
   if (TRACE.on) traceFrame(now, f0);
 }
+const BUILD = (document.querySelector('meta[name="lr-build"]') || {}).content || "";
+let buildChecked = -1e9;
+function checkBuild(force) {
+  if (!BUILD || NET.run || S.mode === "play" || S.mode === "pause") return;
+  const now = performance.now(); if (!force && now - buildChecked < 60000) return; buildChecked = now;
+  fetch("version?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).then((v) => {
+    v = (v || "").trim(); if (v && v !== BUILD) { const u = new URL(location.href); u.searchParams.set("v", v); location.replace(u.href); }
+  }).catch(() => {});
+}
 function boot() {
   window.__TEST = /[?&]test/.test(location.search);
   loadSettings(); lookLoad(); initGL(); buildTextures(); initRenderer();
@@ -159,7 +168,10 @@ function boot() {
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); S.pal = S.palT.map((c) => c.slice()); S.menuShift = 0;
   const qs = /[?&]room=([A-Za-z0-9]{5,6})/.exec(location.search); if (qs) { UI.f.code = qs[1].toUpperCase(); uiGo("join"); } else uiGo("main");
   requestAnimationFrame(frame);
+  console.log("LIMINAL//RUSH build", BUILD || "dev");
+  setInterval(checkBuild, 60000); checkBuild();
   window.G = { S, P, EN, WP, R, ENV, THEMES, AUDIO, LOC, BALANCE, FEED, SHOP, PAL, feed: (t, col) => hudFeed(t, col), menu: () => toMenu(), cy: () => uiCY(), start: () => startGame(), setLevel: (ti) => changeLevel(ti), wave: () => startWave(), boss: () => { S.cyc.count = S.cyc.bossAt - 1; doShift(); },
+    build: BUILD, checkBuild: () => checkBuild(true),
     step: (sec, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) tick(dt); render(); return G.info(); },
     ticks: (sec, fn, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { tick(dt); if (fn) fn(i); } }, // no render: long simulations
     renderNow: () => { render(); }, auto: () => { S.manual = false; },
