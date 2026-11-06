@@ -240,11 +240,13 @@ const FAUNA_TOP = 10.2; // below the water surface (11)
 // integrate o (x,y,z,vx,vy,vz) with per-axis sliding: blocked horizontal moves bounce and lift the body (it swims over low rocks)
 function faunaMove(L, o, dt, r, yMin) {
   if (faunaSolid(L, o.x, o.y, o.z, r)) { // stuck inside (spawned / pushed in): rise out of it, no horizontal blocking
-    o.vy = Math.max(o.vy, 3); o.x += o.vx * dt; o.z += o.vz * dt; o.y = Math.min(FAUNA_TOP, o.y + o.vy * dt); return; }
-  const nx = o.x + o.vx * dt; if (!faunaSolid(L, nx, o.y, o.z, r)) o.x = nx; else { o.vx *= -0.3; if (faunaTop(L, nx, o.z, r) < FAUNA_TOP - r - 0.3) o.vy = Math.max(o.vy, 2.2); }
-  const nz = o.z + o.vz * dt; if (!faunaSolid(L, o.x, o.y, nz, r)) o.z = nz; else { o.vz *= -0.3; if (faunaTop(L, o.x, nz, r) < FAUNA_TOP - r - 0.3) o.vy = Math.max(o.vy, 2.2); }
+    o.vy = Math.max(o.vy, 3); o.x += o.vx * dt; o.z += o.vz * dt; o.y = Math.min(FAUNA_TOP, o.y + o.vy * dt); return 4; }
+  let blocked = 0;
+  const nx = o.x + o.vx * dt; if (!faunaSolid(L, nx, o.y, o.z, r)) o.x = nx; else { blocked |= 1; o.vx *= -0.3; if (faunaTop(L, nx, o.z, r) < FAUNA_TOP - r - 0.3) o.vy = Math.max(o.vy, 2.2); }
+  const nz = o.z + o.vz * dt; if (!faunaSolid(L, o.x, o.y, nz, r)) o.z = nz; else { blocked |= 2; o.vz *= -0.3; if (faunaTop(L, o.x, nz, r) < FAUNA_TOP - r - 0.3) o.vy = Math.max(o.vy, 2.2); }
   const ny = clamp(o.y + o.vy * dt, yMin, FAUNA_TOP), fl = Math.min(FAUNA_TOP, faunaTop(L, o.x, o.z, r) + r + 0.05);
   if (ny < fl) { o.y = Math.max(o.y, fl); o.vy = Math.max(0, o.vy); } else o.y = ny;
+  return blocked;
 }
 // target point usable by fauna: inside the map, above the rock under it, never inside a border wall
 function faunaTarget(L, x, z, y, r, fx, fz) {
@@ -270,6 +272,19 @@ function sharkTarget(L, s) {
   for (let k = 1.5; k <= s.rad; k += 0.5) { const h = faunaTop(L, P.x + ca * k, P.z + sa * k, r + 0.5); if (h >= FAUNA_TOP - 1.4) break; ty = Math.max(ty, h + r + 0.9); d = k; }
   return { x: P.x + ca * d, z: P.z + sa * d, y: Math.min(ty, FAUNA_TOP - r) };
 }
+// A shark can reach a valid orbit point with its long nose already against a wall.  A
+// small bounce is not enough there: the target keeps pulling it back into the wall on
+// the next frame.  Pick a free tangent/escape direction and hold it briefly so the
+// shark gets around the obstacle before steering back to its orbit.
+function sharkEscape(L, s) {
+  const tx = -Math.sin(s.ang) * (s.dir || 1), tz = Math.cos(s.ang) * (s.dir || 1); let best = null, score = -1e9;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU, dx = Math.cos(a), dz = Math.sin(a), x = s.x + dx * 1.5, z = s.z + dz * 1.5;
+    if (faunaSolid(L, x, s.y, z, 0.55) || faunaTop(L, x, z, 0.55) >= FAUNA_TOP - 1.4) continue;
+    const sc = dx * tx + dz * tz; if (sc > score) { score = sc; best = [dx, dz]; }
+  }
+  if (best) { s.avoidX = best[0]; s.avoidZ = best[1]; s.avoidT = 0.9; }
+}
 function updateFauna(dt) {
   const t = S.time, L = S.L;
   for (const sc of S.schools) {
@@ -287,14 +302,16 @@ function updateFauna(dt) {
     if (s.dead) continue; s.flash = Math.max(0, s.flash - dt); s.ph += dt;
     s.rad = 10 + Math.sin(t * 0.21 + s.ang) * 4; s.ang += (5 / s.rad) * dt * (s.dir || 1);
     const g = sharkTarget(L, s);
-    const a = Math.min(1, dt * 1.2); s.vx += ((g.x - s.x) - s.vx) * a; s.vy += ((g.y - s.y) - s.vy) * a; s.vz += ((g.z - s.z) - s.vz) * a;
+    s.avoidT = Math.max(0, (s.avoidT || 0) - dt); const a = Math.min(1, dt * 1.2), gx = s.avoidT > 0 ? s.x + s.avoidX * 6 : g.x, gz = s.avoidT > 0 ? s.z + s.avoidZ * 6 : g.z;
+    s.vx += ((gx - s.x) - s.vx) * a; s.vy += ((g.y - s.y) - s.vy) * a; s.vz += ((gz - s.z) - s.vz) * a;
     const sp = Math.hypot(s.vx, s.vz); if (sp > 7) { s.vx *= 7 / sp; s.vz *= 7 / sp; }
     // the body is ~4.5 m long: test the centre and the nose (2 m ahead); a nose against a wall turns the orbit around
     const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), nose = { x: s.x + fx * 2, y: s.y, z: s.z + fz * 2, vx: s.vx, vy: s.vy, vz: s.vz };
     if (faunaSolid(L, nose.x + s.vx * dt, s.y, nose.z + s.vz * dt, 0.4) && faunaTop(L, nose.x + s.vx * dt, nose.z + s.vz * dt, 0.4) >= FAUNA_TOP - 1.4) {
-      if (!(s.turnT > 0)) { s.dir = -(s.dir || 1); s.turnT = 1.5; } s.vx *= 0.5; s.vz *= 0.5; }
+      if (!(s.turnT > 0)) { s.dir = -(s.dir || 1); s.turnT = 1.5; sharkEscape(L, s); } s.vx *= 0.5; s.vz *= 0.5; }
     s.turnT = Math.max(0, (s.turnT || 0) - dt);
-    faunaMove(L, s, dt, 0.55, 1.0);
+    const blocked = faunaMove(L, s, dt, 0.55, 1.0);
+    if (blocked && !(s.turnT > 0)) { s.dir = -(s.dir || 1); s.turnT = 1.5; sharkEscape(L, s); }
     const ty2 = Math.atan2(-s.vx, -s.vz); let dyw = ty2 - s.yaw; dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw)); if (Math.hypot(s.vx, s.vz) > 0.2) s.yaw += dyw * Math.min(1, dt * 3);
   }
   for (const r of S.rays) { r.ph += dt * 0.5; if (Math.hypot(r.x - P.x, r.z - P.z) > 20) { r.x = P.x + rand(-16, 16); r.z = P.z + rand(-16, 16); } }
