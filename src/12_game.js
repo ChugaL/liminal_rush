@@ -165,7 +165,7 @@ function tickGame(rdt) {
     S.lt = Math.max(0, S.lt - dt * 3.2); S.ltK = S.lt * (0.6 + 0.4 * Math.random());
     updateCycle(dt);
     S.comboT -= dt; if (S.comboT <= 0) S.combo = 0;
-    S.hitT -= rdt; S.killT -= rdt; S.healT -= rdt; S.bossHitT -= rdt; S.armT -= rdt; S.takeT -= rdt; S.hurt = Math.max(0, S.hurt - rdt * 1.1); S.flash = Math.max(0, S.flash - rdt * 2.6); S.gPulse = Math.max(0, S.gPulse - rdt * 2.2); S.trauma = Math.max(0, S.trauma - rdt * 1.5);
+    S.hitT -= rdt; S.killT -= rdt; S.healT -= rdt; S.bossHitT -= rdt; S.armT -= rdt; S.takeT -= rdt; S.hurt = Math.max(0, S.hurt - rdt * 1.1); S.flash = Math.max(0, S.flash - rdt * 2.6); S.gPulse = Math.max(0, S.gPulse - rdt * 2.2);
     if (S.banner) { S.banner.t += rdt; if (S.banner.t > 2.6) S.banner = null; } if (S.warn) { S.warn.t -= rdt; if (S.warn.t <= 0) S.warn = null; }
     for (let i = S.pops.length - 1; i >= 0; i--) { S.pops[i].t -= rdt; S.pops[i].y += rdt * 0.8; if (S.pops[i].t <= 0) S.pops.splice(i, 1); }
     for (let i = S.hurtDirs.length - 1; i >= 0; i--) { S.hurtDirs[i].t -= rdt; if (S.hurtDirs[i].t <= 0) S.hurtDirs.splice(i, 1); }
@@ -178,5 +178,6 @@ function tickGame(rdt) {
     if (S.real - (S.menuShift || 0) > 9) { S.menuShift = S.real; changeLevel(pick([0, 1, 2, 3, 4, 5].filter((t) => t !== S.ti)), { keep: { x: 28, z: 28 }, quiet: true }); S.palT = S.L.th.palRGB; S.gPulse = 1; }
     if (S.palT) for (let k = 0; k < 2; k++) for (let j = 0; j < 3; j++) S.pal[k][j] += (S.palT[k][j] - S.pal[k][j]) * Math.min(1, rdt * 5);
   }
+  S.trauma = Math.max(0, S.trauma - rdt * 1.5); // shake fades in every mode: death/over/lobby/pause must not keep a boss hit's trauma
   IN.hit.clear(); IN.dx = 0; IN.dy = 0; IN.wheel = 0;
 }
