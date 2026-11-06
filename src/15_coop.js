@@ -203,6 +203,7 @@ function coopCmd(held) {
   const b = held | CR.hb; CR.hb = 0;
   const yaw = Math.round(P.yaw * 1e4) / 1e4, pitch = Math.round(clamp(P.pitch, -1.53, 1.53) * 1e4) / 1e4, ru = rushOn();
   const mods = { spd: ru ? BALANCE.rush.moveSpeed : 1, rate: ru ? BALANCE.rush.fireRate : 1, crawl: CR.downed, canFire: S.steps >= 0 };
+  if (bossSolid(S.boss)) { mods.bx = S.boss.x; mods.bz = S.boss.z; } // solid boss body (the server does the same)
   const c = { s: CR.seq++, b, yaw, pitch, mods };
   if (!CR.dead && !CR.spec && !CR.defeat && S.L) {
     const ly = P.yaw, lp = P.pitch; P.yaw = yaw; P.pitch = pitch; CR.curCmd = c;
