@@ -40,7 +40,7 @@ const BALANCE = {
   tape: { chance: 0.45, delay: [1.6, 3.6], minDist: 8, maxDist: 19, radius: 1.35, freeze: 3, score: 150 },
   // coins: personal, earned during ONE run only (kill reward by enemy kind STALKER / RUNNER / BRUTE). Never saved: a new run,
   // solo death, leaving to the lobby or a co-op wipe start again from 0. In co-op every player has an own balance on the server.
-  coins: { kill: [2, 2, 5], assist: 1, tape: 15, zone: 8, boss: 40, max: 9999 },
+  coins: { kill: [2, 2, 5, 12], assist: 1, tape: 15, zone: 8, boss: 40, max: 9999 },
   // LEVEL SHOP: an in-run shop zone that replaces a normal zone change roughly every 5 changes (first after `first`, then
   // every `every[0]..every[1]`), never instead of a wave / boss. Lasts `steps` music steps (280 * STEP_DUR = 30 s), then the
   // run continues with the next zone. `useDist`: aim + E range for goods and the LOST TAPE.
@@ -52,7 +52,7 @@ const BALANCE = {
     take: { price: 65, cap: 1, hp: 40, inv: 1.5 },           // ВТОРОЙ ДУБЛЬ: one-time save from a lethal hit / DOWNED
     gren: { price: 35, n: 3, cap: 6 },                       // STATIC GRENADE: weak static blast, slows regular enemies
     water: { price: 30, n: 1, cap: 2, at: 35, heal: 40 },    // МИНДАЛЬНАЯ ВОДА: drunk automatically below `at` HP
-    bazooka: { price: 80, n: 3, cap: 6 },                    // БАЗУКА: 3 rockets per purchase, the launcher is gone when empty
+    bazooka: { price: 80, mag: 1, add: 6, more: 12, cap: 18 }, // БАЗУКА: 1 loaded + 6 reserve, each later purchase adds 12 reserve (cap 18)
   },
   shopSlots: ["rail", "vest", "take", "gren", "water", "bazooka"],
   // BONE ARCHON eye lasers (solo + co-op): damage per second per beam hit, beam time (normal / enraged), pause before the next

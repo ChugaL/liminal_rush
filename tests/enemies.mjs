@@ -8,7 +8,8 @@ const res = []; const ok = (c, m) => { res.push(!!c); console.log((c ? "PASS " :
 const J = (v) => JSON.stringify(v), DIR = "/data/liminal_rush/shots/enemies";
 execFileSync("mkdir", ["-p", DIR]);
 // ---- gameplay data untouched (balance, hitbox sizes) ----
-ok(J(SH.KINDS) === J([{ h: 2.15, hp: 34, spd: 4.7, score: 100, w: 1, dmg: 10 }, { h: 1.95, hp: 22, spd: 7.1, score: 130, w: 0.8, dmg: 8 }, { h: 2.95, hp: 120, spd: 3.5, score: 300, w: 1.35, dmg: 18 }]), "KINDS (hp / speed / damage / hitbox height & width) unchanged");
+ok(J(SH.KINDS.slice(0, 3)) === J([{ h: 2.15, hp: 34, spd: 4.7, score: 100, w: 1, dmg: 10 }, { h: 1.95, hp: 22, spd: 7.1, score: 130, w: 0.8, dmg: 8 }, { h: 2.95, hp: 120, spd: 3.5, score: 300, w: 1.35, dmg: 18 }]), "first three KINDS unchanged");
+ok(SH.KINDS.length === 4 && SH.KINDS[3].hp === 85 && SH.KINDS[3].w === 1.05, "rare WOLF MODE kind added");
 const browser = await launch(); const errs = [];
 const page = await mkPage(browser, "file:///data/liminal_rush/index.html?test", { width: 960, height: 540 }, "en", errs);
 const ev = async (c) => { const r = await page.evaluate(c); return typeof r === "string" && /^[\[{]/.test(r) ? JSON.parse(r) : r; };

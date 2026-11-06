@@ -134,7 +134,7 @@ function coopApplyMe(me, w) {
   if (w) { WP.cur = w[0]; WP.next = w[1]; WP.sw = w[2]; WP.cd = w[3]; WP.mags[0] = w[4]; WP.mags[1] = w[5]; WP.rel = w[6]; WP.relDur = w[7]; WP.heat = w[8];
     if (w.length > 9) { WP.mags[2] = w[9]; WP.own[2] = w[10]; WP.chg = w[11]; WP.gren = w[12]; WP.gcd = w[13]; WP.prev = w[14]; WP.gn = w[15]; }
     if (w.length > 16) { WP.rres = w[16]; WP.water = w[17]; WP.armor = w[18]; WP.take = w[19]; }
-    if (w.length > 20) { WP.mags[3] = w[20]; WP.own[3] = w[21]; } } // BAZOOKA ammo / owned (server-owned shop item)
+    if (w.length > 20) { WP.mags[3] = w[20]; WP.own[3] = w[21]; if (w.length > 22) WP.rres3 = w[22]; } } // BAZOOKA ammo / owned / reserve (server-owned shop item)
   if (!me) { CR.spec = true; CR.downed = false; CR.dead = false; return false; }
   const fl = me[15]; CR.downed = !!(fl & 1); CR.dead = !!(fl & 2); CR.spec = !!(fl & 4); CR.bleed = me[16]; P.hp = me[13]; P.inv = me[14]; P.dead = false;
   if (CR.dead || CR.spec) return false;

@@ -479,7 +479,9 @@ class Run {
   }
   spawnRandomEnemy() {
     const c = this.pickSpawnCell(BALANCE.spawnMinDist, BALANCE.spawnMaxDist); if (!c) return;
-    const r = Math.random(); let kind = 0; if (this.diff > 1.25 && r < 0.27) kind = 1; else if (this.diff > 1.7 && r > 0.92) kind = 2;
+    const r = Math.random(); let kind = 0;
+    if (this.diff > 1.1 && Math.random() < 0.025) kind = 3; // rare WOLF MODE
+    else if (this.diff > 1.25 && r < 0.27) kind = 1; else if (this.diff > 1.7 && r > 0.92) kind = 2;
     this.spawnEnemy(kind, c.x + 0.5, c.z + 0.5, true);
   }
   enemyTarget(spawnBase) {
@@ -736,7 +738,7 @@ class Run {
     return [r4(b.x), r4(b.y), r4(b.z), r4(b.vx), r4(b.vy), r4(b.vz), b.ground ? 1 : 0, r4(b.coyote), r4(b.jbuf), r4(b.slideT), r4(b.slideCd), r4(b.sbuf), r4(b.airT), Math.round(p.hp * 10) / 10, p.inv > 0 ? r4(p.inv) : 0,
       (p.downed ? 1 : 0) | (p.dead ? 2 : 0) | (p.spec ? 4 : 0), r4(p.bleed), p.tp];
   }
-  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0, w.mags[3] | 0, w.own[3] | 0]; }
+  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0, w.mags[3] | 0, w.own[3] | 0, w.rres3 | 0]; }
   statsArr(p) { const s = p.stats || (p.stats = newStats()); return [s.kills, s.assists, Math.round(s.bossDmg), s.revives, s.combo, s.score, r4(Math.max(0, s.comboT)), s.maxCombo, s.downs]; }
   sharedSnap() {
     const t = this.snapT || now(); const si = this.shiftInfo();
