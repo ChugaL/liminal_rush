@@ -123,8 +123,21 @@ void main(){
   vec3 wp = (u_model * vec4(p, 1.0)).xyz; vec3 wn = normalize(mat3(u_model) * n);
 #endif
 #ifdef WAVE
-  // parked cars (sp 7) stay under the tidal wave: once the front has passed, nothing of them pokes out of the flood
-  if (sp > 6.5 && sp < 7.5 && u_wv2.z > 0.5) { float wd; float wh = wvH(wp.xz, wd); float k = smoothstep(0.0, 1.2, wd); wp.y = mix(wp.y, min(wp.y, max(0.03, wh - 0.22)), k); }
+  // parked cars (sp = 7 + encoded centre cell): when the tidal front reaches a car it is lifted, tipped over along the
+  // travel direction, spun and shoved, then sinks out of sight under the floor (it used to stay parked under the flood)
+  if (sp > 6.5 && sp < 7.5 && u_wv2.z > 0.5) {
+    float code = floor((sp - 7.0) * 10000.0 + 0.5) - 1.0;
+    if (code >= 0.0) {
+      vec2 cc = vec2(floor(code / 64.0), code - floor(code / 64.0) * 64.0); float wd; wvH(cc, wd);
+      float hs = fract(sin(dot(cc, vec2(12.9898, 78.233))) * 43758.5453), k = smoothstep(-0.5, 2.4, wd), ks = smoothstep(2.0, 11.0, wd);
+      vec3 dir = vec3(u_wv.x, 0.0, u_wv.y), ax = vec3(dir.z, 0.0, -dir.x), pv = vec3(cc.x, 0.7, cc.y);
+      float th = k * (0.45 + 0.6 * hs) + ks * 0.9, ps = (hs > 0.5 ? 1.0 : -1.0) * (0.3 + 0.7 * hs) * smoothstep(0.0, 6.0, wd);
+      float c1 = cos(ps), s1 = sin(ps), c2 = cos(th), s2 = sin(th);
+      vec3 q = wp - pv; q = vec3(c1 * q.x + s1 * q.z, q.y, -s1 * q.x + c1 * q.z); q = q * c2 + cross(ax, q) * s2 + ax * dot(ax, q) * (1.0 - c2);
+      vec3 m = vec3(c1 * wn.x + s1 * wn.z, wn.y, -s1 * wn.x + c1 * wn.z); wn = normalize(m * c2 + cross(ax, m) * s2 + ax * dot(ax, m) * (1.0 - c2));
+      wp = pv + q + dir * (1.3 * smoothstep(0.0, 5.0, wd)) + vec3(0.0, 0.8 * k * (1.0 - ks) - 3.4 * ks, 0.0);
+    }
+  }
 #endif
   float em = col.a;
   if (sp > 0.5 && sp < 4.5) { em *= u_flick[int(sp + 0.5) - 1]; }

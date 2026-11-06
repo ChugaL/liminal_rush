@@ -13,7 +13,7 @@ const code = FILES.map((f) => fs.readFileSync(path.join(SRC, f), "utf8")).join("
 vm.runInContext(code, ctx, { filename: "shared-src.js" });
 const EXPORTS = ["NET_PROTO", "STEP_DUR", "NETCFG", "BALANCE", "coopScale", "PCOLORS", "PCOLOR_NAMES", "BODY_COLORS", "HEAD_NAMES", "DANGER_COLORS", "lookDist", "lookClean", "lookAssign", "IB", "IB_ALL", "coinClean", "ROOM_ALPHABET", "TAU", "clamp", "lerp", "mulberry32", "hash2",
   "THEMES", "LEVEL_N", "buildGrid", "gridHash", "losCells", "rayLevel", "RAYHIT", "cellH", "pushOut", "groundH", "_push", "PR", "STEP", "moveCore", "wpnStep", "netStep", "pelletDirs", "shotSeed", "grenStep", "newWeapons", "wGiveRail", "wGiveGren", "wClearItems", "wFull", "wGive", "armorAbsorb", "itemsAfterHit", "SHOP_TI", "SHOP_ROOM", "SHOP_SLOTS", "SHOP_BOX", "shopSpawnPos",
-  "WEAPONS", "KINDS", "ENEMY_CAP", "raySphere", "rayCylY", "enemyRayT", "RHEAD", "grenNew", "segDist", "poseBoss", "relocateBody"];
+  "WEAPONS", "KINDS", "ENEMY_CAP", "raySphere", "rayCylY", "enemyRayT", "RHEAD", "grenNew", "segDist", "poseBoss", "relocateBody", "bossSolid", "BOSS_R"];
 const G = vm.runInContext("({" + EXPORTS.join(",") + "})", ctx);
 G.ctx = ctx; G.S = ctx.S;
 module.exports = G;
