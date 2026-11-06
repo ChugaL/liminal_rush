@@ -246,6 +246,7 @@ class Run {
     const b = p.body; b.yaw = c.yaw; b.pitch = c.pitch;
     const crawl = p.downed, rush = this.rushOn();
     const mods = { spd: rush ? BALANCE.rush.moveSpeed : 1, rate: rush ? BALANCE.rush.fireRate : 1, crawl, canFire: !crawl && this.steps >= 0 };
+    if (G.bossSolid(this.boss)) { mods.bx = this.boss.x; mods.bz = this.boss.z; } // the landed boss is solid (client prediction does the same)
     this.curCmd = c; this.curP = p;
     G.netStep(b, p.w, c.b, CMD_DT, this.L, mods, this.fireFx);
     if (!isFinite(b.x) || !isFinite(b.y) || !isFinite(b.z)) { Object.assign(b, newBody(28, 28, b.yaw)); relocBody(this, p); p.tp++; }
