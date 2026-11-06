@@ -66,6 +66,15 @@ function coopScale(players) {
     dmg: 1 + B.enemyDamagePerPlayer * k1 + B.enemyDamagePerPlayerExtra * k2,
     boss: 1 + B.bossHealthPerPlayer * k, spawn: 1 + B.spawnRatePerPlayer * k, summon: Math.floor(B.summonPerPlayer * k) };
 }
+// ---- permanent progression: one +4% pick from three offers after every lost run ----
+const UPGRADE_STEP = 0.04, UPGRADE_MAX = 25; // each level is +4%; 25 levels cap (= +100% damage / speed / rate, ~50% damage taken)
+const UPGRADE_KEYS = ["dmg", "spd", "resist", "rate"];
+function upClean(u) {
+  u = u && typeof u === "object" ? u : {}; const o = {};
+  for (const k of UPGRADE_KEYS) { const v = +u[k]; o[k] = Number.isFinite(v) ? Math.max(0, Math.min(UPGRADE_MAX, Math.floor(v))) : 0; }
+  return o;
+}
+function upMul(u, k) { const v = u && u[k]; return 1 + UPGRADE_STEP * (Number.isFinite(+v) ? Math.max(0, Math.min(UPGRADE_MAX, Math.floor(+v))) : 0); }
 // ---- player looks: glow colour (= `c`, unique per room) + body colour + head variant ----
 // Glow/eye colours: a limited PS1/VHS palette. Picked so every pair is far apart (OKLab dE >= 0.14) and none of them
 // collides with enemy eye colours, the DOWNED red or the medkit green (see lookDist / tests/look.mjs).

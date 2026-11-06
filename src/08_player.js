@@ -157,13 +157,14 @@ function updatePlayer(dt) {
   const L = S.L;
   const fi = (kd("KeyW") || kd("ArrowUp") ? 1 : 0) - (kd("KeyS") || kd("ArrowDown") ? 1 : 0), si = (kd("KeyD") || kd("ArrowRight") ? 1 : 0) - (kd("KeyA") || kd("ArrowLeft") ? 1 : 0);
   P.inv -= dt;
-  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, bossSolid(S.boss) ? { bx: S.boss.x, bz: S.boss.z } : null, MOVEFX);
+  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, Object.assign({ spd: upMul(UPG, "spd") }, bossSolid(S.boss) ? { bx: S.boss.x, bz: S.boss.z } : null), MOVEFX);
   playerVisuals(P, dt, si, sliding, L);
   // regen
   P.regenT -= dt; if (P.regenT <= 0 && P.hp < 100 && !P.dead) P.hp = Math.min(100, P.hp + 6 * dt);
 }
 function damagePlayer(amount, sx, sz, cont) {
   if (P.dead || P.inv > 0 || S.god || S.mode !== "play") return;
+  amount /= upMul(UPG, "resist"); // meta progression: -4% damage taken per level
   const raw = amount, a0 = WP.armor; amount = armorAbsorb(WP, amount); if (a0 > 0) itemFx(WP.armor > 0 ? "vh" : "vx", raw);
   P.hp -= amount; P.regenT = 4.5; S.hurt = Math.min(1, S.hurt + amount / 28);
   const fresh = !cont || S.time - (S.lastHurtFx || -9) > 0.22;
@@ -364,7 +365,7 @@ function updateWeapons(dt) {
   b |= weaponKeys(); IN.wheel = 0;
   if (IN.mouse && !P.dead) b |= IB.FIRE;
   WP.recoil *= Math.exp(-dt * 11);
-  wpnStep(WP, b, dt, 1, !P.dead, WFX);
+  wpnStep(WP, b, dt, upMul(UPG, "rate"), !P.dead, WFX);
   weaponVisuals(dt);
 }
 // 1 / 2 / 3 / 4 = pistol / shotgun / NEON RAIL / BAZOOKA, Q = last weapon, wheel = next / previous owned weapon, G = STATIC GRENADE, R = reload
@@ -402,7 +403,7 @@ function fireWeapon(w) {
   if (w.rocket) { rocketFireSP(); return; }
   WP.lastShot = S.time; WP.shots++;
   camBasis(CB); muzzleWorld(_mw);
-  const ex = P.x, ey = P.cy + P.eyeCur, ez = P.z; const pal = S.pal[0];
+  const ex = P.x, ey = P.cy + P.eyeCur, ez = P.z; const pal = S.pal[0], dm = upMul(UPG, "dmg");
   let anyHit = false, anyKill = false; const n = w.pellets, pr = n > 1 ? mulberry32((Math.random() * 4294967296) | 0) : null, rot = pr ? pr() * TAU : 0;
   for (let k = 0; k < n; k++) {
     const sp = w.spread + WP.shotHeat; let gx, gy; if (pr) { pelletXY(k, n, sp, pr, rot, _pxy); gx = _pxy[0]; gy = _pxy[1]; } else { gx = gaussR() * sp; gy = gaussR() * sp; }
@@ -410,9 +411,9 @@ function fireWeapon(w) {
     const h = traceShot(ex, ey, ez, dx, dy, dz, 90);
     const hx = ex + dx * h.t, hy = ey + dy * h.t, hz = ez + dz * h.t;
     addTracer(_mw[0], _mw[1], _mw[2], hx, hy, hz, w.tw, k === 0 ? 1 : 0.7);
-    if (h.kind === 1) { const r = hitEnemy(h.ent, w.dmg * (h.head ? 2.2 : 1), dx, dz, w.kb, h.head, hx, hy, hz); anyHit = true; if (r) anyKill = true; }
-    else if (h.kind === 2) { hitBoss(w.dmg * (h.head ? 2.5 : 1), hx, hy, hz, h.head); anyHit = true; }
-    else if (h.kind === 3) { hitFish(h.ent, w.dmg, dx, dy, dz, hx, hy, hz); anyHit = true; }
+    if (h.kind === 1) { const r = hitEnemy(h.ent, w.dmg * dm * (h.head ? 2.2 : 1), dx, dz, w.kb, h.head, hx, hy, hz); anyHit = true; if (r) anyKill = true; }
+    else if (h.kind === 2) { hitBoss(w.dmg * dm * (h.head ? 2.5 : 1), hx, hy, hz, h.head); anyHit = true; }
+    else if (h.kind === 3) { hitFish(h.ent, w.dmg * dm, dx, dy, dz, hx, hy, hz); anyHit = true; }
     else if (h.t < 89) impactFX(hx, hy, hz, RAYHIT_SAVE.nx, RAYHIT_SAVE.ny, RAYHIT_SAVE.nz, k === 0 || Math.random() < 0.4);
   }
   if (anyHit) { S.hitT = 0.12; if (!anyKill) AUDIO.hit(false); }

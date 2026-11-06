@@ -267,6 +267,17 @@ SCREENS.net = {
   },
   back() { UI.showCode = false; uiGo("pause"); },
 };
+// ---------- permanent progression: one +4% pick from three after a lost run ----------
+SCREENS.upgrade = {
+  draw(c) {
+    const W = UI.W, A = osd(c, "stop", HINT_NAV), o = S.upOffer; if (!o || !o.picks.length) return;
+    const pw = Math.round(Math.min(W - 2 * U_M - 6, 320)), n = o.picks.length, bm = buttonPanelM(n, LOC.upg.title, A.bot - A.top);
+    const ph = Math.min(A.bot - A.top, 22 + 10 + n * (bm.bh + bm.gap) - bm.gap + 6), y = Math.round(A.top + (A.bot - A.top - ph) / 2);
+    const p = panel(c, (W - pw) / 2, y, pw, ph, LOC.upg.title, { accent: PAL.yel });
+    txt(c, LOC.upg.hint, W / 2, p.y, PAL.gryL, { al: 0.5, maxW: p.w }); let yy = p.y + 11;
+    for (const k of o.picks) { const u = LOC.upg[k]; btn(c, "up_" + k, p.x, yy, p.w, u.n + " +4% · " + u.d, () => pickUpgrade(k), { h: bm.bh }); yy += bm.bh + bm.gap; }
+  },
+};
 // ---------- solo death screen ----------
 SCREENS.over = {
   draw(c) {

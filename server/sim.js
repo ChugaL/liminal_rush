@@ -246,7 +246,7 @@ class Run {
     if (p.spec || p.dead || !p.body || this.defeat) return;
     const b = p.body; b.yaw = c.yaw; b.pitch = c.pitch;
     const crawl = p.downed, rush = this.rushOn();
-    const mods = { spd: rush ? BALANCE.rush.moveSpeed : 1, rate: rush ? BALANCE.rush.fireRate : 1, crawl, canFire: !crawl && this.steps >= 0 };
+    const mods = { spd: (rush ? BALANCE.rush.moveSpeed : 1) * G.upMul(p.up, "spd"), rate: (rush ? BALANCE.rush.fireRate : 1) * G.upMul(p.up, "rate"), crawl, canFire: !crawl && this.steps >= 0 };
     if (G.bossSolid(this.boss)) { mods.bx = this.boss.x; mods.bz = this.boss.z; } // the landed boss is solid (client prediction does the same)
     this.curCmd = c; this.curP = p;
     G.netStep(b, p.w, c.b, CMD_DT, this.L, mods, this.fireFx);
@@ -279,6 +279,7 @@ class Run {
   }
   damagePlayer(p, amount, sx, sz, cont) {
     if (!this.alive(p) || !p.conn || p.inv > 0 || p.god || this.steps < 0) return false;
+    amount /= G.upMul(p.up, "resist"); // permanent progression: -4% damage taken per level
     const a0 = p.w ? p.w.armor : 0; amount = G.armorAbsorb(p.w, amount); // БРОНЕЖИЛЕТ takes its share first
     if (a0 > 0) { const gone = !(p.w.armor > 0); if (gone || now() - (p.vhT || 0) > 350) { p.vhT = now(); this.personal(p, { e: "it", k: gone ? "vx" : "vh", p: p.id }); } }
     p.hp -= amount; p.regenT = 4.5; this.personal(p, { e: "dm", a: Math.round(amount * 10) / 10, x: cm(sx), z: cm(sz), c: cont ? 1 : 0 });
@@ -324,14 +325,15 @@ class Run {
     const b = p.body, n = G.pelletDirs(b.yaw, b.pitch, wi, heat, G.shotSeed(p.id, c.seq, this.salt), DIRS);
     const ex = b.x, ey = b.y + (b.slideT > 0 ? 0.86 : 1.62), ez = b.z; const rw = this.rewind(c.vt);
     const ends = [], hitE = new Map(); let mask = 0, kills = 0, head = false, bossHit = false; p.stats.shots++;
+    const dmul = G.upMul(p.up, "dmg");
     for (let k = 0; k < n; k++) {
       const dx = DIRS[k * 3], dy = DIRS[k * 3 + 1], dz = DIRS[k * 3 + 2]; const h = this.trace(ex, ey, ez, dx, dy, dz, rw);
       const hx = ex + dx * h.t, hy = ey + dy * h.t, hz = ez + dz * h.t; ends.push(cm(hx), cm(hy), cm(hz));
       if (h.kind === 1) {
         mask |= 1 << k; const e = h.ent; if (h.head) head = true;
         if (!hitE.has(e.id)) hitE.set(e.id, [cm(hx), cm(hy), cm(hz)]);
-        if (this.damageEnemy(e, wd.dmg * (h.head ? 2.2 : 1), dx, dz, wd.kb, h.head, p)) kills++;
-      } else if (h.kind === 2) { mask |= 1 << k; bossHit = true; this.hitBoss(wd.dmg * (h.head ? 2.5 : 1), p, h.head, hx, hy, hz); }
+        if (this.damageEnemy(e, wd.dmg * dmul * (h.head ? 2.2 : 1), dx, dz, wd.kb, h.head, p)) kills++;
+      } else if (h.kind === 2) { mask |= 1 << k; bossHit = true; this.hitBoss(wd.dmg * dmul * (h.head ? 2.5 : 1), p, h.head, hx, hy, hz); }
     }
     if (mask) p.stats.hits++;
     for (const [id, pos] of hitE) this.bc({ e: "ed", i: id, x: pos[0], y: pos[1], z: pos[2], p: p.id });
@@ -349,11 +351,11 @@ class Run {
     const hits = [];
     for (const e of this.en) { if (e.dead) continue; const t = this.enemyT(e, rw, ex, ey, ez, dx, dy, dz, wd.fat); if (t < end) hits.push({ e, t, head: G.RHEAD.v }); }
     hits.sort((a, q) => a.t - q.t); if (hits.length >= wd.pierce) { hits.length = wd.pierce; end = hits[wd.pierce - 1].t; bossT = Infinity; }
-    let kills = 0, head = false;
+    let kills = 0, head = false; const dmul = G.upMul(p.up, "dmg");
     for (const h of hits) { const hx = ex + dx * h.t, hy = ey + dy * h.t, hz = ez + dz * h.t; if (h.head) head = true;
       this.bc({ e: "ed", i: h.e.id, x: cm(hx), y: cm(hy), z: cm(hz), p: p.id });
-      if (this.damageEnemy(h.e, wd.dmg * (h.head ? wd.headMul : 1), dx, dz, wd.kb, h.head, p)) kills++; }
-    if (bossT < Infinity) this.hitBoss(wd.dmg * wd.bossMul * (bossHead ? wd.headMul : 1), p, bossHead);
+      if (this.damageEnemy(h.e, wd.dmg * dmul * (h.head ? wd.headMul : 1), dx, dz, wd.kb, h.head, p)) kills++; }
+    if (bossT < Infinity) this.hitBoss(wd.dmg * dmul * wd.bossMul * (bossHead ? wd.headMul : 1), p, bossHead);
     const any = hits.length > 0 || bossT < Infinity; if (any) p.stats.hits++;
     this.bc({ e: "sh", p: p.id, w: 2, s: c.seq, o: [cm(ex), cm(ey), cm(ez)], d: [cm(ex + dx * end), cm(ey + dy * end), cm(ez + dz * end)], m: any ? 1 : 0 });
     if (any) this.personal(p, { e: "hc", k: kills, hd: head ? 1 : 0, b: bossT < Infinity ? 1 : 0 });
@@ -369,14 +371,14 @@ class Run {
       if (G.rocketStep(g, dt, this.L, this.en, this.boss)) { this.rockets.splice(i, 1); this.rocketBlast(g); } }
   }
   rocketBlast(g) {
-    const p = this.room.byId(g.p) || null, wd = WEAPONS[3]; let hits = 0, kills = 0, bh = 0;
+    const p = this.room.byId(g.p) || null, wd = WEAPONS[3], dmul = p ? G.upMul(p.up, "dmg") : 1; let hits = 0, kills = 0, bh = 0;
     this.bc({ e: "rx", i: g.id, p: g.p, s: g.s, x: cm(g.x), y: cm(g.y), z: cm(g.z) });
-    for (const e of this.en.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = G.rocketDamage(this.L, g, e.x, y, e.z, 0.35); if (!dmg) continue;
+    for (const e of this.en.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = G.rocketDamage(this.L, g, e.x, y, e.z, 0.35) * dmul; if (!dmg) continue;
       const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hits++;
       this.bc({ e: "ed", i: e.id, p: g.p, x: cm(e.x), y: cm(y), z: cm(e.z) });
       if (this.damageEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, wd.kb, false, p)) kills++; }
     const b = this.boss;
-    if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) bh = Math.max(bh, G.rocketDamage(this.L, g, sp.x, sp.y, sp.z, sp.r)); if (bh) this.hitBoss(bh * wd.bossMul, p, false); }
+    if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) bh = Math.max(bh, G.rocketDamage(this.L, g, sp.x, sp.y, sp.z, sp.r)); if (bh) this.hitBoss(bh * dmul * wd.bossMul, p, false); }
     if (p && (hits || bh)) { p.stats.hits++; this.personal(p, { e: "hc", k: kills, hd: 0, b: bh ? 1 : 0 }); }
   }
   // enemy hit distance on the (optionally rewound) body, G.RHEAD.v = head
@@ -396,7 +398,7 @@ class Run {
     for (let i = this.grens.length - 1; i >= 0; i--) { const g = this.grens[i]; G.grenStep(g, dt, this.L); if (g.t >= fuse) { this.grens.splice(i, 1); this.grenBlast(g); } }
   }
   grenBlast(g) {
-    const B = BALANCE.grenade, L = this.L, p = this.room.byId(g.p) || null, tg = [], ids = [];
+    const B = BALANCE.grenade, L = this.L, p = this.room.byId(g.p) || null, tg = [], ids = [], dmul = p ? G.upMul(p.up, "dmg") : 1;
     for (const e of this.en) {
       if (e.dead) continue; const ex = e.x - g.x, ey = e.y + 1 - g.y, ez = e.z - g.z, d = Math.hypot(ex, ey, ez); if (d > B.radius) continue;
       const dl = d || 1; if (d > 0.4 && G.rayLevel(L, g.x, g.y, g.z, ex / dl, ey / dl, ez / dl, d) < d - 0.3) continue;
@@ -407,8 +409,8 @@ class Run {
       if (mp && md < B.radius) bh = [cm(mp.x), cm(mp.y), cm(mp.z)]; }
     this.bc({ e: "gx", i: g.id, p: g.p, x: cm(g.x), y: cm(g.y), z: cm(g.z), n: ids, b: bh }); // before the damage: clients draw arcs to enemies that die
     let kills = 0;
-    for (const [e, d, nx, nz] of tg) { e.slowT = B.slow; if (this.damageEnemy(e, B.dmg * (1 - (d / B.radius) * 0.5), nx, nz, 0.4, false, p)) kills++; }
-    if (bh) { this.hitBoss(B.dmg * B.bossMul, p, false); if (this.boss) this.boss.slowT = B.bossSlow; }
+    for (const [e, d, nx, nz] of tg) { e.slowT = B.slow; if (this.damageEnemy(e, B.dmg * dmul * (1 - (d / B.radius) * 0.5), nx, nz, 0.4, false, p)) kills++; }
+    if (bh) { this.hitBoss(B.dmg * dmul * B.bossMul, p, false); if (this.boss) this.boss.slowT = B.bossSlow; }
     if (p && (tg.length || bh)) this.personal(p, { e: "hc", k: kills, hd: 0, b: bh ? 1 : 0 });
   }
   // ---------- coins: personal, this run only (reset on a wipe / new run / lobby), never stored anywhere ----------
