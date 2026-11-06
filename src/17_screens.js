@@ -41,10 +41,14 @@ function osd(c, mode, hint) {
 }
 const HINT_NAV = "↑↓ ВЫБОР · ENTER ОК · ESC НАЗАД";
 // centred vertical stack of buttons in a panel; rows: [{id,label,act,o}]
-function buttonPanel(c, x, y, w, rows, title, maxH) {
-  const n = rows.length, th = title ? 16 : 0; let bh = 15, gap = 3;
+// panel metrics for n buttons inside maxH: buttons shrink 15 -> 11 px, then the gap 3 -> 2 (shared by layout code that centres a screen)
+function buttonPanelM(n, title, maxH) {
+  const th = title ? 16 : 0; let bh = 15, gap = 3;
   while (bh > 11 && th + 12 + n * (bh + gap) - gap > maxH) bh--; if (th + 12 + n * (bh + gap) - gap > maxH) gap = 2;
-  const h = th + 12 + n * (bh + gap) - gap, r = panel(c, x, y, w, h, title); let yy = r.y;
+  return { bh, gap, h: th + 12 + n * (bh + gap) - gap };
+}
+function buttonPanel(c, x, y, w, rows, title, maxH) {
+  const { bh, gap, h } = buttonPanelM(rows.length, title, maxH), r = panel(c, x, y, w, h, title); let yy = r.y;
   for (const b of rows) { btn(c, b.id, r.x, yy, r.w, b.label, b.act, Object.assign({ h: bh }, b.o || {})); yy += bh + gap; }
   return h;
 }
@@ -54,8 +58,6 @@ SCREENS.main = {
   draw(c) {
     const W = UI.W, A = osd(c, "play", "↑↓ / МЫШЬ ВЫБОР · ENTER ОК"), title = "LIMINAL//RUSH";
     const ts = Math.max(2, Math.min(fitScale(title, W - 2 * U_M - 12, 6), UI.H >= 330 ? 6 : UI.H >= 250 ? 4 : 3));
-    let y = A.top + 4; titleFX(c, title, W / 2, y, ts); y += 7 * ts + 5;
-    txt(c, "НАЙДЕННАЯ ЗАПИСЬ · КООП ДО 5 ИГРОКОВ", W / 2, y, PAL.amb, { al: 0.5, maxW: W - 2 * U_M - 8 }); y += 13;
     const s = sessionInfo(), rows = [
       { id: "mSolo", label: "ОДИНОЧНАЯ ИГРА", act: () => { setStatus(""); AUDIO.init(); startGame(); lockPointer(); } },
       { id: "mCreate", label: "СОЗДАТЬ КОМНАТУ", act: () => { setStatus(""); uiGo("create"); } },
@@ -63,7 +65,12 @@ SCREENS.main = {
     ];
     if (s) rows.push({ id: "mResume", label: "ВЕРНУТЬСЯ: " + s.code, act: () => netResume(), o: { hot: true, dis: NET.state === "connecting" } });
     rows.push({ id: "mLook", label: "ПЕРСОНАЖ", act: () => { setStatus(""); uiGo("look", { ret: "main" }); } }, { id: "mSet", label: "НАСТРОЙКИ", act: () => uiGo("settings", { ret: "main" }) }, { id: "mCtl", label: "УПРАВЛЕНИЕ", act: () => uiGo("controls", { ret: "main" }) });
-    const st = UI.status.txt ? wrapStr(UI.status.txt, Math.min(W - 24, 300)).slice(0, 2) : [], best = bestScore(), foot = 9 + st.length * 9;
+    const st = UI.status.txt ? wrapStr(UI.status.txt, Math.min(W - 24, 300)).slice(0, 2) : [], best = bestScore(), foot = (best ? 9 : 0) + st.length * 9;
+    // centre the whole stack (title, subtitle, buttons, status / record) in the content area — with the small UI size
+    // (more virtual pixels) it used to hang at the top with a big empty band below
+    const head = 7 * ts + 5 + 13, avail = A.bot - A.top, ph0 = buttonPanelM(rows.length, "", avail - 4 - head - foot - 6).h, total = head + ph0 + 6 + foot;
+    let y = A.top + Math.max(4, Math.round((avail - total) / 2)); titleFX(c, title, W / 2, y, ts); y += 7 * ts + 5;
+    txt(c, "НАЙДЕННАЯ ЗАПИСЬ · КООП ДО 5 ИГРОКОВ", W / 2, y, PAL.amb, { al: 0.5, maxW: W - 2 * U_M - 8 }); y += 13;
     const pw = Math.round(clamp(W * 0.46, 176, 230)), ph = buttonPanel(c, (W - pw) / 2, y, pw, rows, "", A.bot - y - foot - 6);
     y += ph + 6;
     st.forEach((l) => { txt(c, l, W / 2, y, UI.status.bad ? PAL.red : PAL.grnL, { al: 0.5 }); y += 9; });

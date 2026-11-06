@@ -74,6 +74,9 @@ function playerInputBuffers() {
 }
 // ---- shared movement core (identical on client prediction, solo and authoritative server) ----
 // p: body state; fi/si: forward/strafe intent (-1..1); mods: {spd, crawl}; fx: optional cosmetic callbacks
+// boss body radius for player movement (solo, co-op prediction and the server use the same value)
+const BOSS_R = 1.9;
+function bossSolid(b) { return !!b && !b.gone && b.y < (b.state === "descend" ? 3.2 : 4); } // feet reach the eye height near the end of the descent
 function moveCore(p, fi, si, jumpHeld, dt, L, mods, fx) {
   const under = L.ti === 6, crawl = !!(mods && mods.crawl), sm = mods && mods.spd ? mods.spd : 1;
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
@@ -116,6 +119,9 @@ function moveCore(p, fi, si, jumpHeld, dt, L, mods, fx) {
       const pl = Math.hypot(_push[0], _push[1]); if (pl > 1e-6) { const nx = _push[0] / pl, nz = _push[1] / pl, vn = p.vx * nx + p.vz * nz; if (vn < 0) { p.vx -= nx * vn; p.vz -= nz * vn; } }
     }
   }
+  // the landed boss is solid (mods.bx/bz): walking into it used to put the camera inside its bones
+  if (mods && mods.bx !== undefined) { const dx = p.x - mods.bx, dz = p.z - mods.bz, d = Math.hypot(dx, dz);
+    if (d < BOSS_R) { const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0, vn = p.vx * nx + p.vz * nz; p.x = mods.bx + nx * BOSS_R; p.z = mods.bz + nz * BOSS_R; if (vn < 0) { p.vx -= nx * vn; p.vz -= nz * vn; } pushOut(L, p, p.y, PR, p.ground ? STEP : 0.08); } }
   const prevY = p.y; p.y += p.vy * dt;
   const gh = groundH(L, p.x, p.z, PR * 0.85, Math.max(prevY, p.y), p.ground ? STEP : 0.12);
   const wasG = p.ground;
@@ -151,7 +157,7 @@ function updatePlayer(dt) {
   const L = S.L;
   const fi = (kd("KeyW") || kd("ArrowUp") ? 1 : 0) - (kd("KeyS") || kd("ArrowDown") ? 1 : 0), si = (kd("KeyD") || kd("ArrowRight") ? 1 : 0) - (kd("KeyA") || kd("ArrowLeft") ? 1 : 0);
   P.inv -= dt;
-  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, null, MOVEFX);
+  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, bossSolid(S.boss) ? { bx: S.boss.x, bz: S.boss.z } : null, MOVEFX);
   playerVisuals(P, dt, si, sliding, L);
   // regen
   P.regenT -= dt; if (P.regenT <= 0 && P.hp < 100 && !P.dead) P.hp = Math.min(100, P.hp + 6 * dt);
