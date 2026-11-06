@@ -343,6 +343,19 @@ function buildShopItem(mb, k, x, y, z) {
     for (const xx of [0.2, 0.3, 0.4]) mb.box(x + xx - 0.016, y + 0.03, z - 0.085, x + xx + 0.016, y + 0.16, z + 0.085, cy);
     mb.box(x - 0.55, y + 0.04, z - 0.05, x - 0.3, y + 0.13, z + 0.05, dark); mb.box(x - 0.12, y + 0.03, z + 0.02, x - 0.05, y + 0.03 + 0.02, z + 0.12, dark);
     for (let i = 0; i < 3; i++) mb.box(x - 0.2 + i * 0.13, y + 0.03, z + 0.17 - 0.12, x - 0.12 + i * 0.13, y + 0.1, z + 0.12, O("white", { col: SHOP_RAILC, em: 1.2 })); // spare cells
+  } else if (k === "bazooka") {
+    const tube = O("gunmetal", { col: [0.32, 0.4, 0.19], gloss: 0.35 });
+    mb.box(x - 0.7, y, z - 0.2, x + 0.7, y + 0.025, z + 0.2, dark);
+    mb.box(x - 0.56, y + 0.07, z - 0.08, x + 0.52, y + 0.23, z + 0.08, tube);
+    for (const xx of [-0.64, 0.5]) mb.box(x + xx, y + 0.04, z - 0.11, x + xx + 0.08, y + 0.26, z + 0.11, gm);
+    mb.box(x + 0.581, y + 0.07, z - 0.08, x + 0.586, y + 0.23, z + 0.08, dark);
+    mb.box(x - 0.16, y + 0.025, z - 0.04, x - 0.08, y + 0.07, z + 0.04, dark);
+    mb.box(x + 0.04, y + 0.23, z - 0.12, x + 0.18, y + 0.32, z - 0.07, gm);
+    mb.box(x + 0.06, y + 0.32, z - 0.115, x + 0.16, y + 0.327, z - 0.075, cy);
+    for (const xx of [0.32, 0.42]) mb.box(x + xx, y + 0.065, z - 0.085, x + xx + 0.025, y + 0.235, z + 0.085, cy);
+    mb.box(x - 0.46, y + 0.13, z + 0.081, x + 0.2, y + 0.155, z + 0.087, cy);
+    mb.box(x - 0.38, y + 0.231, z - 0.015, x + 0.05, y + 0.237, z + 0.015, cy);
+    mb.box(x - 0.61, y + 0.035, z - 0.115, x - 0.585, y + 0.265, z + 0.115, cy);
   } else if (k === "vest") {
     const ol = O("vestfab"); mb.box(x - 0.27, y, z - 0.3, x + 0.27, y + 0.08, z + 0.3, ol);
     mb.box(x - 0.2, y + 0.08, z - 0.22, x + 0.2, y + 0.11, z + 0.05, O("grain", { col: [0.3, 0.33, 0.2] }));
