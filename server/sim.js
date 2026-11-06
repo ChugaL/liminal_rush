@@ -479,9 +479,7 @@ class Run {
   }
   spawnRandomEnemy() {
     const c = this.pickSpawnCell(BALANCE.spawnMinDist, BALANCE.spawnMaxDist); if (!c) return;
-    const r = Math.random(); let kind = 0;
-    if (this.diff > 1.1 && Math.random() < 0.025) kind = 3; // rare WOLF MODE
-    else if (this.diff > 1.25 && r < 0.27) kind = 1; else if (this.diff > 1.7 && r > 0.92) kind = 2;
+    const r = Math.random(); let kind = 0; if (this.diff > 1.25 && r < 0.27) kind = 1; else if (this.diff > 1.7 && r > 0.92) kind = 2;
     this.spawnEnemy(kind, c.x + 0.5, c.z + 0.5, true);
   }
   enemyTarget(spawnBase) {

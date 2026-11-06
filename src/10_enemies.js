@@ -4,7 +4,6 @@ const KINDS = [
   { h: 2.15, hp: 34, spd: 4.7, score: 100, w: 1, dmg: 10 },
   { h: 1.95, hp: 22, spd: 7.1, score: 130, w: 0.8, dmg: 8 },
   { h: 2.95, hp: 120, spd: 3.5, score: 300, w: 1.35, dmg: 18 },
-  { h: 2.3, hp: 85, spd: 5.6, score: 650, w: 1.05, dmg: 15 }, // rare WOLF MODE: puffer jacket, mask, long claws
 ];
 let FF = null, FFQ = null;
 function buildFlowField() {
@@ -39,9 +38,7 @@ function pickSpawnCell(minD, maxD) {
 }
 function spawnRandomEnemy() {
   const c = pickSpawnCell(11, 30); if (!c) return;
-  const r = Math.random(); let kind = 0;
-  if (S.diff > 1.1 && Math.random() < 0.025) kind = 3; // rare WOLF MODE
-  else if (S.diff > 1.25 && r < 0.27) kind = 1; else if (S.diff > 1.7 && r > 0.92) kind = 2;
+  const r = Math.random(); let kind = 0; if (S.diff > 1.25 && r < 0.27) kind = 1; else if (S.diff > 1.7 && r > 0.92) kind = 2;
   spawnEnemy(kind, c.x + 0.5, c.z + 0.5, true);
 }
 function relocateEnemies() {
@@ -139,7 +136,7 @@ function drawEnemy(e) {
   const lr = _probe[0] * 0.8 + fl + sl * 0.25, lg = _probe[1] * 0.8 + fl + sl * 0.7, lb = _probe[2] * 0.8 + fl + sl;
   // dark zones (parking, arcade, unlit corners): the shadow body picks up a faint cold glow tinted by the zone's eye colour,
   // so the silhouette still separates from a black background; in lit zones they stay pitch-black figures
-  const eye = kd === 3 ? [0.8, 1, 1] : L.th.eyes, dk = clamp(1.15 - (_probe[0] + _probe[1] + _probe[2]) * 0.75, 0, 1) * (L.th.shade || 0), sem = dk * 2.2;
+  const eye = L.th.eyes, dk = clamp(1.15 - (_probe[0] + _probe[1] + _probe[2]) * 0.75, 0, 1) * (L.th.shade || 0), sem = dk * 2.2;
   const br = 0.055 + dk * (0.3 + eye[0] * 0.1), bg = 0.05 + dk * (0.3 + eye[1] * 0.1), bb = 0.065 + dk * (0.4 + eye[2] * 0.1), lay = T.skin, blr = lr * 0.9 + 0.08, blg = lg * 0.9 + 0.08, blb = lb * 0.9 + 0.08, bem = 0.04 + dk * 0.3;
   const em = e.state === 0 ? smoothstep(0, 0.8, e.t) : 1, tele = e.state === 2 ? Math.min(1, e.t / 0.2) : 0, strk = e.strike > 0 ? e.strike / 0.15 : 0, eyeEm = 5 + tele * 4;
   const baseY = e.y - (1 - em) * k.h * 1.02 + (L.ti === 6 ? Math.sin(S.time * 2 + e.bob) * 0.08 : 0) - (kd === 1 ? tele * 0.08 : 0);
@@ -148,9 +145,9 @@ function drawEnemy(e) {
   let aL = 0, aR = 0, elb = 0.35;
   if (kd === 1) { aL = aR = -1.0 * amp; elb = 0.2; }
   if (e.state === 2) {
-    if (kd === 0) { aR = 2.9 * tele; aL = -0.5 * tele; elb = 0.6; } else if (kd === 1) { aL = aR = lerp(-1.0 * amp, 1.25, tele); elb = 0.12; } else if (kd === 3) { aL = aR = 1.15 * tele; elb = 0.12; } else { aL = aR = 3.0 * tele; elb = 0.25; }
+    if (kd === 0) { aR = 2.9 * tele; aL = -0.5 * tele; elb = 0.6; } else if (kd === 1) { aL = aR = lerp(-1.0 * amp, 1.25, tele); elb = 0.12; } else { aL = aR = 3.0 * tele; elb = 0.25; }
   } else if (strk > 0) {
-    if (kd === 0) { aR = lerp(-0.2, 2.9, strk); aL = -0.3; elb = 0.25; } else if (kd === 1) { aL = aR = 1.5; elb = 0.1; } else if (kd === 3) { aL = aR = 1.8; elb = 0.08; } else { aL = aR = lerp(0.35, 3.0, strk); elb = 0.2; }
+    if (kd === 0) { aR = lerp(-0.2, 2.9, strk); aL = -0.3; elb = 0.25; } else if (kd === 1) { aL = aR = 1.5; elb = 0.1; } else { aL = aR = lerp(0.35, 3.0, strk); elb = 0.2; }
   }
   const M = MS.push(m4.fromTY(_eM, e.x, baseY, e.z, e.yaw)); m4.scale(M, s, s, s);
   const H = MS.push(M); m4.translate(H, 0, 1.0, 0); m4.rotY(H, Math.sin(ph) * 0.12 * amp);
@@ -163,21 +160,11 @@ function drawEnemy(e) {
   } else if (kd === 1) { // spine spikes, faint glowing tips
     for (let i = 0; i < 4; i++) { const S2 = MS.push(J); m4.translate(S2, 0, 0.18 + i * 0.17, 0.07); m4.rotX(S2, 0.75 + i * 0.08); const l = 0.16 + (i === 1 || i === 2 ? 0.07 : 0);
       pbox(S2, 0, l / 2, 0, 0.032, l, 0.032, br, bg, bb, sem, lr, lg, lb, lay); pbox(S2, 0, l + 0.01, 0, 0.026, 0.03, 0.026, eye[0], eye[1], eye[2], 1.4 * em, 0, 0, 0, T.white); MS.pop(); }
-  } else if (kd === 3) { // WOLF MODE: black puffer jacket, teal camo and pale anime patches
-    pbox(J, 0, 0.42, 0, 0.36 * w, 0.58, 0.21, 0.025, 0.03, 0.035, 0, lr, lg, lb, T.skin);
-    pbox(J, 0, 0.76, 0, 0.34, 0.14, 0.23, 0.02, 0.024, 0.03, 0, lr, lg, lb, T.skin);
-    pbox(J, -0.07, 0.52, -0.11, 0.12, 0.17, 0.012, 0.72, 0.75, 0.7, 0.35, lr, lg, lb, T.white);
-    pbox(J, 0.1, 0.52, -0.11, 0.1, 0.17, 0.012, 0.66, 0.7, 0.66, 0.3, lr, lg, lb, T.white);
-    for (const sx of [-1, 1]) { pbox(J, sx * 0.15, 0.55, -0.112, 0.055, 0.055, 0.01, 0.03, 0.55, 0.55, 0.8, 0, 0, 0, T.white); pbox(J, sx * 0.15, 0.4, -0.112, 0.045, 0.09, 0.01, 0.03, 0.42, 0.42, 0.6, 0, 0, 0, T.white); }
   }
   const N = MS.push(J); m4.translate(N, 0, 0.8, 0); m4.rotX(N, lean * 0.7 - 0.1); m4.rotZ(N, e.twA + (kd === 0 && e.twA ? Math.sin(S.time * 41 + e.bob) * 0.06 : 0)); m4.rotY(N, e.twA * 0.5);
   if (kd === 1) { // long snout + single slit
     pbox(N, 0, 0.16, -0.05, 0.17, 0.2, 0.33, br, bg, bb, sem, lr, lg, lb, lay); pbox(N, 0, 0.06, -0.1, 0.13, 0.06, 0.24, br, bg, bb, sem, lr, lg, lb, lay);
     if (em > 0.5) pbox(N, 0, 0.2, -0.218, 0.15, 0.024, 0.02, eye[0], eye[1], eye[2], eyeEm, 0, 0, 0, T.white);
-  } else if (kd === 3) { // hood + black mask, two pale rectangular eyes
-    pbox(N, 0, 0.17, -0.01, 0.25, 0.36, 0.23, 0.02, 0.022, 0.028, 0, lr, lg, lb, T.skin);
-    pbox(N, 0, 0.13, -0.14, 0.21, 0.17, 0.03, 0.012, 0.014, 0.018, 0, lr, lg, lb, T.skin);
-    if (em > 0.5) for (const sx of [-1, 1]) pbox(N, sx * 0.06, 0.21, -0.158, 0.052, 0.022, 0.012, 0.9, 1, 1, eyeEm, 0, 0, 0, T.white);
   } else {
     pbox(N, 0, 0.17, -0.01, kd === 2 ? 0.22 : 0.19, 0.31, 0.21, br, bg, bb, sem, lr, lg, lb, lay);
     if (kd === 2) { pbox(N, 0, 0.2, -0.118, 0.19, 0.22, 0.02, EBONE[0], EBONE[1], EBONE[2], bem, blr, blg, blb, T.bone); if (em > 0.5) for (const sx of [-1, 1]) for (const ey of [0.25, 0.17]) pbox(N, sx * (ey > 0.2 ? 0.042 : 0.062), ey, -0.132, 0.034, 0.028, 0.016, eye[0], eye[1], eye[2], eyeEm, 0, 0, 0, T.white); }
@@ -185,7 +172,7 @@ function drawEnemy(e) {
   }
   // eye shine: a soft additive halo in front of the face (stronger in the dark and while telegraphing) — enemies read as
   // glowing eyes in unlit zones without changing their silhouettes
-  if (em > 0.5) { xpt(N, 0, 0.2, kd === 1 ? -0.25 : kd === 3 ? -0.19 : -0.15, _eh, 0); m4.fromTY(_pm, _eh[0], _eh[1], _eh[2], e.yaw); const hs = (kd === 2 ? 0.5 : kd === 1 || kd === 3 ? 0.36 : 0.32) * s; m4.scale(_pm, hs, hs * 0.55, 0.02);
+  if (em > 0.5) { xpt(N, 0, 0.2, kd === 1 ? -0.25 : -0.15, _eh, 0); m4.fromTY(_pm, _eh[0], _eh[1], _eh[2], e.yaw); const hs = (kd === 2 ? 0.5 : kd === 1 ? 0.36 : 0.32) * s; m4.scale(_pm, hs, hs * 0.55, 0.02);
     R.add.push(_pm, eye[0], eye[1], eye[2], (0.12 + dk * 0.6) * (1 + tele * 1.5), 0, 0, 0, T.flash); }
   MS.pop();
   const aw = kd === 2 ? 1.45 : 1;
@@ -196,10 +183,6 @@ function drawEnemy(e) {
     pbox(A, 0, -0.33, 0, 0.065 * aw, 0.66, 0.065 * aw, br, bg, bb, sem, lr, lg, lb, lay);
     if (kd === 2) pbox(A, 0, -0.74, -0.01, 0.2, 0.2, 0.19, br, bg, bb, sem, lr, lg, lb, lay); // fist
     else pbox(A, 0, -0.72, -0.02, 0.11, 0.16, 0.045, br, bg, bb, sem, lr, lg, lb, lay);
-    if (kd === 3) { // teal sleeve patch + three long steel claws
-      pbox(A, 0, -0.34, -0.068, 0.05, 0.2, 0.012, 0.03, 0.5, 0.5, 0.7, 0, 0, 0, T.white);
-      for (let c = -1; c <= 1; c++) pbox(A, c * 0.032, -0.93 - (c ? 0 : 0.02), -0.03, 0.012, 0.34, 0.014, 0.75, 0.8, 0.82, 0.45, 0, 0, 0, T.white);
-    }
     if (kd === 0) for (let c = -1; c <= 1; c++) pbox(A, c * 0.036, -0.89 - (c ? 0 : 0.03), -0.03, 0.014, 0.24, 0.016, EBONE[0] * 0.7, EBONE[1] * 0.7, EBONE[2] * 0.7, bem, blr, blg, blb, T.bone); // claws
     MS.pop();
   }
@@ -218,11 +201,6 @@ function drawEnemy(e) {
 }
 // brute slam: dust ring + camera shake (client only)
 function enemyStrikeFx(e) {
-  if (e.kind === 3) { // WOLF MODE claw slash
-    const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw), x = e.x + fx * 1.1, z = e.z + fz * 1.1, y = e.y + 1.0;
-    for (let i = 0; i < 10; i++) spawnSpark(x + rand(-0.4, 0.4), y + rand(-0.4, 0.4), z + rand(-0.4, 0.4), fx * rand(1, 4), rand(0, 2), fz * rand(1, 4), i % 3 ? [0.75, 0.85, 0.9] : [0.1, 0.8, 0.8], 0.3, 0.03);
-    const d = Math.hypot(P.x - e.x, P.z - e.z); if (d < 5) addTrauma(0.12 * (1 - d / 5)); return;
-  }
   if (e.kind !== 2) return; const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw), x = e.x + fx * 1.0, z = e.z + fz * 1.0, y = e.y + 0.06;
   for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, v = rand(2, 4); spawnSpark(x, y, z, Math.cos(a) * v, rand(0.3, 1.6), Math.sin(a) * v, EBONE, 0.45, 0.045); }
   const d = Math.hypot(P.x - e.x, P.z - e.z); if (d < 7) addTrauma(0.2 * (1 - d / 7));

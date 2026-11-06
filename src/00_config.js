@@ -40,7 +40,7 @@ const BALANCE = {
   tape: { chance: 0.45, delay: [1.6, 3.6], minDist: 8, maxDist: 19, radius: 1.35, freeze: 3, score: 150 },
   // coins: personal, earned during ONE run only (kill reward by enemy kind STALKER / RUNNER / BRUTE). Never saved: a new run,
   // solo death, leaving to the lobby or a co-op wipe start again from 0. In co-op every player has an own balance on the server.
-  coins: { kill: [2, 2, 5, 12], assist: 1, tape: 15, zone: 8, boss: 40, max: 9999 },
+  coins: { kill: [2, 2, 5], assist: 1, tape: 15, zone: 8, boss: 40, max: 9999 },
   // LEVEL SHOP: an in-run shop zone that replaces a normal zone change roughly every 5 changes (first after `first`, then
   // every `every[0]..every[1]`), never instead of a wave / boss. Lasts `steps` music steps (280 * STEP_DUR = 30 s), then the
   // run continues with the next zone. `useDist`: aim + E range for goods and the LOST TAPE.
