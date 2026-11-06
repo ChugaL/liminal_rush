@@ -68,9 +68,8 @@ SCREENS.main = {
     const st = UI.status.txt ? wrapStr(UI.status.txt, Math.min(W - 24, 300)).slice(0, 2) : [], best = bestScore(), foot = (best ? 9 : 0) + st.length * 9;
     // centre the whole stack (title, subtitle, buttons, status / record) in the content area — with the small UI size
     // (more virtual pixels) it used to hang at the top with a big empty band below
-    const head = 7 * ts + 5 + 13, avail = A.bot - A.top, ph0 = buttonPanelM(rows.length, "", avail - 4 - head - foot - 6).h, total = head + ph0 + 6 + foot;
-    let y = A.top + Math.max(4, Math.round((avail - total) / 2)); titleFX(c, title, W / 2, y, ts); y += 7 * ts + 5;
-    txt(c, "НАЙДЕННАЯ ЗАПИСЬ · КООП ДО 5 ИГРОКОВ", W / 2, y, PAL.amb, { al: 0.5, maxW: W - 2 * U_M - 8 }); y += 13;
+    const head = 7 * ts + 5 + 17, avail = A.bot - A.top, ph0 = buttonPanelM(rows.length, "", avail - 4 - head - foot - 6).h, total = head + ph0 + 6 + foot;
+    let y = A.top + Math.max(4, Math.round((avail - total) / 2)); titleFX(c, title, W / 2, y, ts); y += 7 * ts + 5 + 17;
     const pw = Math.round(clamp(W * 0.46, 176, 230)), ph = buttonPanel(c, (W - pw) / 2, y, pw, rows, "", A.bot - y - foot - 6);
     y += ph + 6;
     st.forEach((l) => { txt(c, l, W / 2, y, UI.status.bad ? PAL.red : PAL.grnL, { al: 0.5 }); y += 9; });
