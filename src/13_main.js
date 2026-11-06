@@ -122,6 +122,7 @@ function pauseGame() { if (S.mode !== "play") return; S.mode = "pause"; IN.mouse
 function resumeGame() { if (S.mode !== "pause") return; AUDIO.pauseFx(false); S.mode = "play"; IN.keys.clear(); IN.mouse = false; uiGo(null); lockPointer(); }
 // back to the main menu (solo quit or leaving a co-op room)
 function toMenu() {
+  upReset();
   if (document.pointerLockElement) document.exitPointerLock();
   if (NET.run) coopEndRun(); else bossLaserOff(); railChargeSnd(false); S.mode = "menu"; EN.length = 0; S.boss = null; S.bossSeq = null; S.wave = null; S.flood = 0; S.floodY = 0; S.hideVM = false; S.lightsOut = 0; S.victory = null; tapeReset();
   coinsReset(); S.shop = null; wClearItems(WP); S.rockets.length = 0; SHOP.aim = null; SHOP.wasIn = false; // run-only economy: nothing survives the run

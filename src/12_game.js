@@ -5,9 +5,9 @@ const S = { mode: "menu", L: null, ti: 0, time: 0, real: 0, steps: 0, score: 0, 
   rockets: [],
   hist: [], bossKills: 0, fps: 60, best: 0, lightsOut: 0, bossHitT: 0, lastHurtFx: -9, grens: [], coins: 0, runCoins: 0, coinT: 0, shop: null, armT: 0, takeT: 0 };
 S.muzzle = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, i: 0, range: 1, life: 0, max: 1 };
-// permanent progression (localStorage): levels of the four +4% upgrades shown after a lost run
-const UPG = (() => { try { return upClean(JSON.parse(localStorage.getItem("lr_upgrades") || "{}")); } catch (e) { return upClean({}); } })();
-function upSave() { try { localStorage.setItem("lr_upgrades", JSON.stringify(UPG)); } catch (e) {} }
+// Session progression: survives lost runs, ends on quit or when this page closes.
+const UPG = upClean({});
+function upReset() { Object.assign(UPG, upClean({})); S.upOffer = null; }
 function upChoices() {
   const pool = UPGRADE_KEYS.filter((k) => (UPG[k] | 0) < UPGRADE_MAX);
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const q = pool[i]; pool[i] = pool[j]; pool[j] = q; }
@@ -15,7 +15,7 @@ function upChoices() {
 }
 function pickUpgrade(k) {
   if (!UPGRADE_KEYS.includes(k) || (UPG[k] | 0) >= UPGRADE_MAX) return;
-  UPG[k] = (UPG[k] | 0) + 1; upSave();
+  UPG[k] = (UPG[k] | 0) + 1;
   if (NET.run) netSend({ t: "up", u: UPG });
   finishUpgrade();
   if (NET.run) lockPointer(); // back to the defeat screen without a cursor: the next run must keep mouse-look
