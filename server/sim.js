@@ -11,7 +11,7 @@ const randi = (a, b) => Math.floor(a + (b - a + 1) * Math.random());
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const cm = (v) => Math.round(v * 100), r4 = (v) => Math.round(v * 1e4) / 1e4, mr = (v) => Math.round(v * 1000);
 const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
-const BSTATES = ["descend", "idle", "laser", "volley", "summon", "slam", "dying"];
+const BSTATES = ["descend", "idle", "laser", "volley", "summon", "slam", "dying", "fight"]; // "fight" = КАССЕТНИК (its FSM is in boss.phase)
 const ZLABEL = { shift: 1, flood: 2, surface: 3, boss: 1, storm: 4, shop: 6, shopx: 7 }; // client ZLBL indexes (6 = next change is LEVEL SHOP)
 const DIRS = new Float32Array(64);
 
@@ -67,35 +67,36 @@ class Run {
     p.hp = hp; p.regenT = 0; p.inv = BALANCE.spawnInvuln; p.downed = false; p.dead = false; p.bleed = 0; p.revive = null; p.rvBy = 0; p.rvT = 0; p.tp = (p.tp || 0) + 1; p.spec = false;
     if (!p.stats) p.stats = newStats(); p.stats.combo = 0; p.q.length = 0; p.budget = 0;
   }
-  setZone(ti, seed, keeps, L) {
-    this.L = L || G.buildGrid(ti, { seed, keeps, storm: ti === 7 }); this.ti = ti; this.zone = { ti, seed, keeps: keeps.map((k) => [r2(k.x), r2(k.z)]), h: G.gridHash(this.L) };
+  setZone(ti, seed, keeps, L, open) {
+    this.L = L || G.buildGrid(ti, { seed, keeps, storm: ti === 7, open }); this.ti = ti; this.zone = { ti, seed, keeps: keeps.map((k) => [r2(k.x), r2(k.z)]), h: G.gridHash(this.L), o: open ? 1 : 0 };
     this.hist.push(ti); if (this.hist.length > 6) this.hist.shift(); this.ff.clear(); this.ffT = 0;
     this.rockets.length = 0;
     this.tapeClear();
   }
   nextTheme() { const c = [0, 1, 2, 3, 4, 5].filter((t) => t !== this.ti && t !== this.hist[this.hist.length - 2]); return pick(c); }
   // ---------- director (port of updateCycle / waves / boss sequence, scheduled ahead for sync) ----------
-  schedZone(ti, at, kind) { this.pend = { ti, at, kind, seed: ((Math.random() * 1e9) | 0) || 7, sent: false }; this.bc({ e: "zc", ti, at, k: kind }); }
+  schedZone(ti, at, kind, seed) { this.pend = { ti, at, kind, seed: seed || ((Math.random() * 1e9) | 0) || 7, sent: false }; this.bc({ e: "zc", ti, at, k: kind }); }
   sendZone(pz) {
     const lead = NETCFG.keepLeadSteps * STEP_DUR, keeps = [];
     for (const p of this.players()) if (!p.spec && !p.dead && p.body) keeps.push({ x: clamp(p.body.x + p.body.vx * lead, 2.5, G.LEVEL_N - 2.5), z: clamp(p.body.z + p.body.vz * lead, 2.5, G.LEVEL_N - 2.5) });
     if (!keeps.length) keeps.push({ x: 28, z: 28 });
-    const ks = keeps.slice(0, NETCFG.maxPlayers).map((k) => ({ x: r2(k.x), z: r2(k.z) }));
-    pz.keeps = ks; pz.L = G.buildGrid(pz.ti, { seed: pz.seed, keeps: ks, storm: pz.ti === 7 }); pz.h = G.gridHash(pz.L); pz.sent = true;
-    this.bc({ e: "zn", ti: pz.ti, seed: pz.seed, keeps: ks.map((k) => [k.x, k.z]), at: pz.at, k: pz.kind, h: pz.h });
+    const ks = keeps.slice(0, NETCFG.maxPlayers).map((k) => ({ x: r2(k.x), z: r2(k.z) })), open = pz.kind === "tape"; // tape: КАССЕТНИК world, open sky, boss orbit kept clear
+    if (open) for (const k of G.CASS_KEEPS) ks.push({ x: k.x, z: k.z });
+    pz.keeps = ks; pz.L = G.buildGrid(pz.ti, { seed: pz.seed, keeps: ks, storm: pz.ti === 7, open }); pz.h = G.gridHash(pz.L); pz.sent = true;
+    this.bc({ e: "zn", ti: pz.ti, seed: pz.seed, keeps: ks.map((k) => [k.x, k.z]), at: pz.at, k: pz.kind, h: pz.h, o: open ? 1 : 0 });
   }
   applyZone(pz) {
     if (!pz.sent) this.sendZone(pz);
     const done = this.players().filter((p) => !p.spec && !p.dead && p.body); // zone survived -> coins (before the respawns below)
-    this.setZone(pz.ti, pz.seed, pz.keeps, pz.L); const L = this.L;
+    this.setZone(pz.ti, pz.seed, pz.keeps, pz.L, pz.kind === "tape"); const L = this.L;
     if (pz.kind === "shift" || pz.kind === "surface" || pz.kind === "boss" || pz.kind === "shop") for (const p of done) this.coin(p, BALANCE.coins.zone, "z");
     if (pz.kind === "shop") return this.enterShop(pz);
     for (const p of this.players()) {
-      if (p.spec || p.dead) { this.respawnNear(p, p.spec ? 100 : BALANCE.respawnHp); continue; }
+      if (p.spec || p.dead) { if (pz.kind !== "tape") this.respawnNear(p, p.spec ? 100 : BALANCE.respawnHp); continue; } // a tape world is not a free revive
       if (relocBody(this, p)) p.tp++;
     }
     this.relocateEnemies(); this.picks = this.picks.filter((k) => G.cellH(L, Math.floor(k.x), Math.floor(k.z)) < 0.5);
-    this.fbs.length = 0; this.rings.length = 0;
+    this.fbs.length = 0; this.rings.length = 0; if (pz.kind === "tape") G.rwReset(this.rwH); // rewind never crosses into the previous map
     this.bc({ e: "zs", ti: pz.ti, at: pz.at, k: pz.kind });
     const st = pz.at, c = this.cyc;
     if (pz.kind === "flood" && this.wave) { this.wave.phase = 1; this.wave.end = (this.bar(st) + 6) * 16; this.wave.sched = false; }
@@ -204,7 +205,7 @@ class Run {
   shiftInfo() {
     const pz = this.pend;
     if (this.defeat || this.results) return [0, 0];
-    if (pz) return [pz.at, ZLABEL[pz.kind] || 1];
+    if (pz && pz.kind !== "tape") return [pz.at, ZLABEL[pz.kind] || 1];
     if (this.shop) return [this.shop.end, 7];
     if (this.wave) return this.wave.phase === 1 ? [this.wave.end, 3] : [this.wave.start + 32, 5];
     if (this.bseq) return this.bseq.phase <= 0 ? [this.bseq.at, 4] : [0, 0];
@@ -224,12 +225,13 @@ class Run {
     if (st >= 0 && !this.defeat) this.time += dt;
     this.updateDirector();
     if (this.defeat) { const d = this.defeat; const voters = this.players().filter((p) => p.conn); if (t >= d.until || (voters.length && voters.every((p) => d.votes.has(p.id)))) this.restartLoop(); return; }
-    this.updatePlayers(dt); this.updateGrens(dt); this.updateRockets(dt);
+    const rw = this.rewinding(); // КАССЕТНИК rewind: bodies / enemies / projectiles come from the history buffer
+    this.updatePlayers(dt); if (!rw) { this.updateGrens(dt); this.updateRockets(dt); }
     this.ffT -= dt; if (this.ffT <= 0) { this.ffT = 0.15; this.buildFlowFields(); }
     this.updateTape();
-    if (!this.frozen() && !this.shop) { this.updateEnemies(dt); if (st >= 0 && !this.pend && !this.results) this.updateSpawning(dt); }
+    if (!this.frozen() && !this.shop && !rw) { this.updateEnemies(dt); if (st >= 0 && !this.pend && !this.results) this.updateSpawning(dt); }
     if (this.boss) this.updateBoss(dt);
-    this.updateProjectiles(dt); this.updatePicks(dt);
+    if (!this.rewinding()) this.updateProjectiles(dt); this.updatePicks(dt);
     this.recordHistory(t);
     this.checkWipe();
   }
@@ -245,6 +247,7 @@ class Run {
   applyCmd(p, c) {
     if (p.spec || p.dead || !p.body || this.defeat) return;
     const b = p.body; b.yaw = c.yaw; b.pitch = c.pitch;
+    if (this.rewinding()) return; // the tape drives every body: only looking around (clients do not predict either)
     const crawl = p.downed, rush = this.rushOn();
     const mods = { spd: (rush ? BALANCE.rush.moveSpeed : 1) * G.upMul(p.up, "spd"), rate: (rush ? BALANCE.rush.fireRate : 1) * G.upMul(p.up, "rate"), jump: G.upMul(p.up, "jump"), crawl, canFire: !crawl && this.steps >= 0 };
     if (G.bossSolid(this.boss)) { mods.bx = this.boss.x; mods.bz = this.boss.z; } // the landed boss is solid (client prediction does the same)
@@ -300,7 +303,8 @@ class Run {
     if (ps.every((p) => p.downed || p.dead)) {
       this.defeat = { until: now() + NETCFG.defeatTime * 1000, votes: new Set() };
       for (const p of this.players()) { if (p.w) G.wClearItems(p.w); p.coins = 0; } this.grens.length = 0; this.rockets.length = 0; this.shop = null; // the run is over: its coins and LEVEL SHOP items are gone
-      const bb = this.boss; if (bb && bb.laser) { bb.laser = null; if (bb.state === "laser") { bb.state = "idle"; bb.st = 0; } bb.charge = 0; } // no beam frozen over the defeat screen
+      const bb = this.boss; if (bb && bb.aim) { bb.aim.on = false; bb.attack = ""; }
+      if (bb && bb.laser) { bb.laser = null; if (bb.state === "laser") { bb.state = "idle"; bb.st = 0; } bb.charge = 0; } // no beam frozen over the defeat screen
       this.bc({ e: "def", u: Math.round(this.defeat.until), loop: this.loop, st: this.statsTable(), ts: this.teamScore() });
     }
   }
@@ -452,7 +456,7 @@ class Run {
     const e = this.allocEnemy(); const tg = this.nearestTarget(x, z);
     Object.assign(e, { id: this.eid++, kind, x, z, y: 0, vx: 0, vz: 0, yaw: tg ? Math.atan2(-(tg.body.x - x), -(tg.body.z - z)) : Math.random() * TAU, hp: k.hp * hpM, maxHp: k.hp * hpM, state: emerge ? 0 : 1, t: 0,
       atkCd: 0.5, los: false, losCd: Math.random() * 0.2, spd: k.spd * rand(0.92, 1.1) * Math.min(1.35, 1 + (this.diff - 1) * 0.06), hx: x, hy: 2, hz: z, dead: false, sp: 0,
-      tgt: tg ? tg.id : 0, retT: rand(0.8, 1.4), stT: 2, stX: x, stZ: z, stN: 0, sent: null, dmg: k.dmg, slowT: 0 });
+      tgt: tg ? tg.id : 0, rid: 0, retT: rand(0.8, 1.4), stT: 2, stX: x, stZ: z, stN: 0, sent: null, dmg: k.dmg, slowT: 0 });
     e.dmgBy.clear(); for (let i = 0; i < HIST; i++) this.writeHist(e, i);
     this.en.push(e); this.eById.set(e.id, e);
     this.bc({ e: "es", i: e.id, k: kind, x: cm(x), y: 0, z: cm(z), yw: mr(e.yaw), em: emerge ? 1 : 0 });
@@ -598,6 +602,13 @@ class Run {
   }
   // ---------- BONE ARCHON (port of updateBoss with multi-target AI) ----------
   spawnBoss() {
+    const kind = this.bossForce || G.bossKindFor(this.loop);
+    if (kind === "cassette") {
+      const hp = Math.round(BALANCE.cassette.hp * (1 + BALANCE.bossLoopHealth * this.loop) * this.scale().boss), tg = this.nearestTarget(28, 28);
+      this.boss = G.cassNew(hp, (this.salt ^ Math.imul(this.loop + 1, 0x9e3779b1)) | 0, tg ? Math.atan2(-(tg.body.x - 28), -(tg.body.z - 28)) : 0);
+      if (!this.rwH) this.rwH = G.rwNew(); G.rwReset(this.rwH);
+      this.bc({ e: "bs", hp, x: 2800, z: 2800, kd: 1 }); return;
+    }
     const hp = Math.round(BALANCE.baseBossHealth * (1 + BALANCE.bossLoopHealth * this.loop) * this.scale().boss);
     const tg = this.nearestTarget(28, 28);
     this.boss = { x: 28, z: 28, y: 34, yaw: tg ? Math.atan2(-(tg.body.x - 28), -(tg.body.z - 28)) : 0, hp, max: hp, state: "descend", st: 0, t: 0, flash: 0, enraged: false, headYaw: 0, headPitch: 0, jaw: 0, armL: 0, armR: 0, charge: 0,
@@ -610,7 +621,8 @@ class Run {
     const c = ts.filter((p) => p.id !== b.lastTgt); return pick(c.length ? c : ts);
   }
   updateBoss(dt) {
-    const b = this.boss; if (!b || b.gone) return; if (b.slowT > 0) { b.slowT -= dt; dt *= BALANCE.grenade.bossSlowMul; } // STATIC GRENADE: brief, weak slow
+    const b = this.boss; if (!b || b.gone) return; if (b.kind === "cassette") { this.cassUpdate(dt); return; }
+    if (b.slowT > 0) { b.slowT -= dt; dt *= BALANCE.grenade.bossSlowMul; } // STATIC GRENADE: brief, weak slow
     b.t += dt; b.st += dt; b.flash = Math.max(0, b.flash - dt); const sc = this.scale();
     let tp = b.tgt ? this.room.byId(b.tgt) : null; if (!tp || !this.targetable(tp)) { tp = this.nearestTarget(b.x, b.z); b.tgt = tp ? tp.id : 0; }
     const T = tp ? tp.body : { x: 28, y: 0, z: 40, vx: 0, vz: 0 };
@@ -667,6 +679,47 @@ class Run {
       b.dyingT += dt; b.jaw = 0.8; if (b.dyingT > 1.9) this.bossShatter();
     }
   }
+  // ---------- КАССЕТНИК (shared FSM in src/11b_cassette.js; the server owns the RNG, phases and the rewind) ----------
+  rewinding() { return G.cassRewinding(this.boss); }
+  cassTargets() {
+    const out = this._ct || (this._ct = []), ps = this.players().filter((p) => this.targetable(p)).sort((a, q) => a.id - q.id); out.length = ps.length;
+    ps.forEach((p, i) => { const o = out[i] || (out[i] = {}), q = p.body; o.id = p.id; o.x = q.x; o.y = q.y; o.z = q.z; o.vx = q.vx; o.vz = q.vz; }); return out;
+  }
+  cassX() {
+    if (this._cx) return this._cx; const run = this, rp = { b: null, h: null };
+    const hk = { pl: (id) => { const p = run.room.byId(id); if (!p || !run.alive(p) || !p.body) return null; rp.b = p.body; rp.h = p; return rp; },
+      spawnE: (k, x, z) => run.spawnEnemy(k, x, z, false), killE: (e) => run.removeEnemy(e, true),
+      mkFb: () => ({}), mkRing: () => ({ id: run.ringId++, hit: new Set() }), fixRing: (r) => r.hit.clear(), mkGr: () => ({}), mkRk: () => ({}) };
+    const ls = { en: null, fbs: null, rings: null, grens: null, rockets: null };
+    return (this._cx = { targets: [], L: null,
+      damage: (id, a, sx, sz, cont) => { const p = run.room.byId(id); if (p) run.damagePlayer(p, a * run.scale().dmg, sx, sz, cont); },
+      ev: (n, a) => run.cassEv(n, a),
+      rwBegin: () => G.rwSpan(run.rwH),
+      rwApply: (back) => { ls.en = run.en; ls.fbs = run.fbs; ls.rings = run.rings; ls.grens = run.grens; ls.rockets = run.rockets; G.rwApply(run.rwH, back, hk, ls); },
+      rwEnd: (back) => { G.rwTruncate(run.rwH, back); for (const e of run.en) for (let i = 0; i < HIST; i++) run.writeHist(e, i); run.bc(Object.assign({ e: "rwx", t: Math.round(now()) }, run.projArr())); } });
+  }
+  cassEv(n, a) {
+    const b = this.boss;
+    if (n === "phase") { const d = Math.round(G.cassDur(b, a) * 1000); b.pms = Math.round(now()); this.bc({ e: "cp", ph: G.CASS_PH.indexOf(a), t: b.pms, d, rw: a === "rewind_active" ? [b.pms, b.pms + d] : 0 }); }
+    else if (n === "attack") this.bc({ e: "ca", a: G.CASS_ATK.indexOf(a), tg: b.attackTarget, t: Math.round(now()) });
+    else if (n === "land") { this.addRing(b.x, b.z, 2, 16, 26, 0); this.bc({ e: "bl" }); }
+    else if (n === "enrage") this.bc({ e: "be" });
+    else if (n === "world") this.schedZone(b.world, Math.ceil(this.steps) + Math.max(NETCFG.keepLeadSteps + 1, Math.round(BALANCE.cassette.insert * 0.7 / STEP_DUR)), "tape", b.wseed); // swap when the tape enters the deck
+  }
+  cassUpdate(dt) {
+    const b = this.boss; if (b.slowT > 0) { b.slowT -= dt; dt *= BALANCE.grenade.bossSlowMul; }
+    const X = this.cassX(); X.targets = this.cassTargets(); X.L = this.L;
+    if (b.state === "fight" && !this.rewinding()) { // record players / enemies / projectiles (never the boss)
+      const pl = this._rwPl || (this._rwPl = []); let n = 0; for (const p of this.players()) if (this.alive(p) && p.body) { const o = pl[n] || (pl[n] = {}); o.id = p.id; o.b = p.body; o.h = p; n++; } pl.length = n;
+      G.rwRecord(this.rwH, dt, pl, this.en, this.fbs, this.rings, this.grens, this.rockets);
+    }
+    G.S.boss = b; G.cassStep(b, dt, X);
+    if (b.state === "dying" && b.dyingT > 1.9) this.bossShatter();
+  }
+  projArr() {
+    return { fb: this.fbs.map((f) => [f.id, cm(f.x), cm(f.y), cm(f.z), cm(f.vx), cm(f.vy), cm(f.vz)]), rg: this.rings.map((r) => [cm(r.x), cm(r.z), cm(r.r), cm(r.spd), r.max, r.dmg ? 1 : 0]),
+      gr: this.grens.map((g) => [g.id, g.p, g.g, cm(g.x), cm(g.y), cm(g.z), cm(g.vx), cm(g.vy), cm(g.vz), Math.round(g.t * 1000)]), rk: this.rockets.map((g) => [g.id, g.p, g.s, cm(g.x), cm(g.y), cm(g.z), cm(g.vx), cm(g.vy), cm(g.vz), Math.round(g.t * 1000)]) };
+  }
   addRing(x, z, r, spd, max, dmg) { const g = { id: this.ringId++, x, z, r, spd, max, dmg, hit: new Set() }; this.rings.push(g); this.bc({ e: "rg", x: cm(x), z: cm(z), r: cm(r), s: cm(spd), mx: max, d: dmg ? 1 : 0, t: Math.round(now()) }); }
   fireball(b) {
     const ts = this.players().filter((p) => this.targetable(p)); const tp = ts.length ? pick(ts) : null; if (!tp) return; const q = tp.body;
@@ -697,11 +750,11 @@ class Run {
     }
   }
   hitBoss(dmg, p, head) {
-    const b = this.boss; if (!b || b.gone || b.state === "descend" || b.state === "dying") return;
+    const b = this.boss; if (!b || b.gone || b.state === "descend" || b.state === "dying" || G.cassInvuln(b)) return; // КАССЕТНИК: no damage while rewinding
     b.hp -= dmg; b.flash = 0.05; if (p) { p.stats.bossDmg += dmg; p.stats.score += Math.round(dmg * (head ? 1.5 : 1)); }
     this.rush.bossAcc += dmg; while (this.rush.bossAcc >= BALANCE.rush.bossDmgPer) { this.rush.bossAcc -= BALANCE.rush.bossDmgPer; this.addRush(1); }
     if (this.bhT !== this.tickN) { this.bhT = this.tickN; this.bc({ e: "bh" }); }
-    if (b.hp <= 0) { b.hp = 0; b.state = "dying"; b.st = 0; b.dyingT = 0; b.laser = null; this.fbs.length = 0; this.bc({ e: "bd" }); }
+    if (b.hp <= 0) { b.hp = 0; b.state = "dying"; b.st = 0; b.dyingT = 0; b.laser = null; if (b.aim) { b.aim.on = false; b.attack = ""; } this.fbs.length = 0; this.bc({ e: "bd" }); }
   }
   bossShatter() {
     const b = this.boss; b.gone = true; const pts = 10000 * (this.loop + 1), ps = this.players().filter((p) => !p.spec);
@@ -723,6 +776,9 @@ class Run {
   }
   bossArr() {
     const b = this.boss; if (!b || b.gone) return 0; const lz = b.laser;
+    if (b.kind === "cassette") { const t = this.snapT || now(), bm = b.aim, ps = b.pms || Math.round(t - b.pt * 1000); // tail 20+: kind, phase, pt, phase start / end (server ms), attack, attack time, target, beam, cursor
+      return [cm(b.x), cm(b.y), cm(b.z), mr(b.yaw), mr(b.headYaw), mr(b.headPitch), 0, 0, 0, mr(b.charge), BSTATES.indexOf(b.state), Math.round(b.hp), b.max, b.enraged ? 1 : 0, 0, 0, 0, 0, mr(b.t), b.tgt || 0,
+        1, G.CASS_PH.indexOf(b.phase), mr(b.pt), ps, ps + Math.round(G.cassDur(b, b.phase) * 1000), G.CASS_ATK.indexOf(b.attack), mr(b.ast), b.attackTarget || 0, cm(bm.tx), cm(bm.ty), cm(bm.tz), bm.on ? 1 : 0, mr(b.historyCursor)]; }
     return [cm(b.x), cm(b.y), cm(b.z), mr(b.yaw), mr(b.headYaw), mr(b.headPitch), mr(b.jaw), mr(b.armL), mr(b.armR), mr(b.charge), BSTATES.indexOf(b.state), Math.round(b.hp), b.max, b.enraged ? 1 : 0,
       lz ? (lz.on ? 2 : 1) : 0, lz ? cm(lz.tx) : 0, lz ? cm(lz.ty) : 0, lz ? cm(lz.tz) : 0, mr(b.t), b.tgt || 0];
   }
@@ -741,7 +797,7 @@ class Run {
   sharedSnap() {
     const t = this.snapT || now(); const si = this.shiftInfo();
     return '"st":' + Math.round(t) + ',"k":' + this.tickN + ',"pl":' + JSON.stringify(this.players().map((p) => this.playerArr(p))) + ',"en":' + JSON.stringify(this.enemyDelta(false)) + ',"b":' + JSON.stringify(this.bossArr()) +
-      ',"ru":[' + Math.floor(this.rush.m * 10) / 10 + "," + Math.round(this.rush.until) + '],"sf":[' + si[0] + "," + si[1] + '],"ts":' + this.teamScore() + ',"ne":' + this.en.length + ',"sp":' + (this.shopOn() ? "[" + this.shop.at + "," + this.shop.end + "]" : "0") + (++this.snapN % 15 === 1 ? ',"tb":' + JSON.stringify(this.statsTable()) : "");
+      ',"ru":[' + Math.floor(this.rush.m * 10) / 10 + "," + Math.round(this.rush.until) + '],"sf":[' + si[0] + "," + si[1] + '],"ts":' + this.teamScore() + ',"ne":' + this.en.length + ',"sp":' + (this.shopOn() ? "[" + this.shop.at + "," + this.shop.end + "]" : "0") + (this.rewinding() ? ',"rw":' + JSON.stringify(this.projArr()) : "") + (++this.snapN % 15 === 1 ? ',"tb":' + JSON.stringify(this.statsTable()) : "");
   }
   personalSnap(p) {
     const rv = p.revive ? [p.revive.tid, r4(p.revive.t / BALANCE.reviveHold)] : 0;

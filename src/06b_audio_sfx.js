@@ -90,6 +90,39 @@ class AudioEngine extends AudioBase {
   thunder() { if (!this.ok()) return; const t = this.now + 0.2 + Math.random() * 0.8, o = this.out(0.9, undefined, undefined, 0.6); const n = this.noise(t, 2.5), lp = this.filt("lowpass", 500, 0.8, t), g = this.gain(0, t); lp.frequency.exponentialRampToValueAtTime(120, t + 2.3); this.env(g, t, 0.02, 1, 2.3); n.connect(lp).connect(g).connect(o);
     const n2 = this.noise(t, 0.3), hp = this.filt("highpass", 2000, 0.8, t), g2 = this.gain(0, t); this.env(g2, t, 0.001, 0.35, 0.25); n2.connect(hp).connect(g2).connect(o); }
   pickup() { if (!this.ok()) return; const t = this.now, o = this.out(0.22); [660, 880, 1320].forEach((f, i) => { const s = this.osc("square", f, t + i * 0.05), g = this.gain(0, t); this.env(g, t + i * 0.05, 0.002, 0.5, 0.08); s.connect(g).connect(o); s.start(t + i * 0.05); s.stop(t + i * 0.05 + 0.1); }); }
+  // ---- КАССЕТНИК: VHS deck sounds (minimal set, all one-shots except the rewind loop)
+  cassInsert(x, z) { this.note("cassIn"); if (!this.ok()) return; const t = this.now, o = this.out(0.6, x, z, 0.25);
+    const n = this.noise(t, 0.35), bp = this.filt("bandpass", 1800, 1.5, t), g = this.gain(0, t); bp.frequency.linearRampToValueAtTime(700, t + 0.3); this.env(g, t, 0.02, 0.5, 0.3); n.connect(bp).connect(g).connect(o);
+    this.click(t + 0.36, 420, 0.9); this.click(t + 0.48, 1300, 0.6);
+    const m = this.osc("sawtooth", 55, t + 0.5), lp = this.filt("lowpass", 380, 1, t), mg = this.gain(0, t + 0.5); m.frequency.linearRampToValueAtTime(92, t + 0.9); this.env(mg, t + 0.5, 0.05, 0.4, 0.5); m.connect(lp).connect(mg).connect(o); m.start(t + 0.5); m.stop(t + 1.1); }
+  cassEject(x, z) { this.note("cassOut"); if (!this.ok()) return; const t = this.now, o = this.out(0.7, x, z, 0.25); this.click(t, 260, 1); this.click(t + 0.05, 1900, 0.7);
+    const q = this.osc("square", 320, t), g = this.gain(0, t); q.frequency.exponentialRampToValueAtTime(110, t + 0.12); this.env(g, t, 0.003, 0.25, 0.12); q.connect(this.filt("lowpass", 1200, 1, t)).connect(g).connect(o); q.start(t); q.stop(t + 0.16); }
+  capstan(x, z) { this.note("capstan"); if (!this.ok()) return; const t = this.now, o = this.out(0.35, x, z, 0.2);
+    const s = this.osc("sine", 180, t), w = this.osc("sine", 7, t), wg = this.gain(14, t), g = this.gain(0, t); w.connect(wg).connect(s.frequency); s.frequency.linearRampToValueAtTime(330, t + 1.2); this.env(g, t, 0.15, 0.5, 1.1); s.connect(g).connect(o); s.start(t); w.start(t); s.stop(t + 1.35); w.stop(t + 1.35); }
+  tapeSqueal(x, z) { this.note("squeal"); if (!this.ok()) return; const t = this.now, o = this.out(0.3, x, z, 0.3);
+    const s = this.osc("sawtooth", 2600, t), bp = this.filt("bandpass", 2200, 6, t), g = this.gain(0, t); s.frequency.exponentialRampToValueAtTime(420, t + 0.55); bp.frequency.exponentialRampToValueAtTime(600, t + 0.55); this.env(g, t, 0.02, 0.6, 0.5); s.connect(bp).connect(g).connect(o); s.start(t); s.stop(t + 0.6); }
+  // reverse VHS rewind: fast chirping tape + high hiss, runs until stop()
+  vhsRewind() { if (!this.ok()) return null; this.note("rewOn"); const t = this.now, o = this.out(0.28, undefined, undefined, 0.3), g = this.gain(0.0001, t); g.gain.linearRampToValueAtTime(1, t + 0.15);
+    const s = this.osc("sawtooth", 900, t), lfo = this.osc("square", 11, t), lg = this.gain(500, t), bp = this.filt("bandpass", 1700, 3, t); lfo.connect(lg).connect(s.frequency); s.connect(bp).connect(g);
+    const n = this.ctx.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true; const hp = this.filt("highpass", 3500, 0.7, t), ng = this.gain(0.35, t); n.connect(hp).connect(ng).connect(g); g.connect(o);
+    s.start(t); lfo.start(t); n.start(t); let live = true;
+    return { stop: () => { if (!live) return; live = false; this.note("rewOff"); const e = this.now; g.gain.setTargetAtTime(0.0001, e, 0.05); for (const x of [s, lfo, n]) try { x.stop(e + 0.3); } catch (er) {} } }; }
+  rageAlarm() { this.note("rage"); if (!this.ok()) return; const t = this.now, o = this.out(0.3, undefined, undefined, 0.2);
+    for (let i = 0; i < 3; i++) { const q = this.osc("square", i % 2 ? 660 : 880, t + i * 0.16), g = this.gain(0, t + i * 0.16); this.env(g, t + i * 0.16, 0.005, 0.5, 0.13); q.connect(g).connect(o); q.start(t + i * 0.16); q.stop(t + i * 0.16 + 0.15); } }
+  // tape stop: the whole deck winds down (STOP FRAME)
+  tapeStop() { this.note("tapeStop"); if (!this.ok()) return; const t = this.now, o = this.out(0.45, undefined, undefined, 0.2);
+    const s = this.osc("sawtooth", 420, t), lp = this.filt("lowpass", 2400, 1, t), g = this.gain(0, t); s.frequency.exponentialRampToValueAtTime(38, t + 0.7); lp.frequency.exponentialRampToValueAtTime(200, t + 0.7);
+    this.env(g, t, 0.01, 0.6, 0.75); s.connect(lp).connect(g).connect(o); s.start(t); s.stop(t + 0.8); this.click(t, 300, 0.8); }
+  // ▶▶ fast forward whir (dash)
+  ffWhir(x, z) { this.note("ff"); if (!this.ok()) return; const t = this.now, o = this.out(0.55, x, z, 0.2);
+    const s = this.osc("square", 300, t), bp = this.filt("bandpass", 1400, 3, t), g = this.gain(0, t); s.frequency.exponentialRampToValueAtTime(2200, t + 0.45); this.env(g, t, 0.01, 0.5, 0.5);
+    s.connect(bp).connect(g).connect(o); s.start(t); s.stop(t + 0.55); }
+  tapeLash(x, z) { this.note("lash"); if (!this.ok()) return; const t = this.now, o = this.out(0.8, x, z, 0.35);
+    const n = this.noise(t, 0.3), hp = this.filt("highpass", 2400, 4, t), g = this.gain(0, t); hp.frequency.exponentialRampToValueAtTime(5200, t + 0.25); this.env(g, t, 0.005, 0.7, 0.28); n.connect(hp).connect(g).connect(o);
+    const s = this.osc("sine", 90, t), g2 = this.gain(1, t); s.frequency.exponentialRampToValueAtTime(32, t + 0.3); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.35); s.connect(g2).connect(o); s.start(t); s.stop(t + 0.36); }
+  staticShot(x, z, tele) { this.note(tele ? "staticTele" : "static"); if (!this.ok()) return; const t = this.now, o = this.out(tele ? 0.35 : 0.25, x, z, 0.25), d = tele ? 0.5 : 0.12;
+    const n = this.noise(t, d), bp = this.filt("bandpass", 1200 + Math.random() * 2400, 1.2, t), g = this.gain(0, t); this.env(g, t, 0.003, 0.9, d); n.connect(bp).connect(g).connect(o);
+    const q = this.osc("square", tele ? 140 : 1250, t), g2 = this.gain(0, t); this.env(g2, t, 0.002, 0.25, d * 0.7); q.connect(g2).connect(o); q.start(t); q.stop(t + d); }
   blip(f, v = 0.06, x, z) { if (!this.ok()) return; const t = this.now, o = this.out(v, x, z, 0.4); const s = this.osc("square", f, t), g = this.gain(0, t); s.frequency.setValueAtTime(f * 1.5, t + 0.06); this.env(g, t, 0.002, 1, 0.12); s.connect(g).connect(o); s.start(t); s.stop(t + 0.15); }
   // ---- co-op sfx
   revive() { if (!this.ok()) return; const t = this.now, o = this.out(0.3, undefined, undefined, 0.6); [523, 659, 784, 1047].forEach((f, i) => { const s = this.osc("triangle", f, t + i * 0.07), g = this.gain(0, t); this.env(g, t + i * 0.07, 0.004, 0.6, 0.35); s.connect(g).connect(o); s.start(t + i * 0.07); s.stop(t + i * 0.07 + 0.4); });

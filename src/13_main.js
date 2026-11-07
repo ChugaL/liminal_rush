@@ -13,6 +13,7 @@ function setupEnv(ex, ey, ez) {
   ENV.flick[0] = f1; ENV.flick[1] = f2; ENV.flick[2] = f3; ENV.flick[3] = f4; ENV.bakeMul = 1;
   if (S.lightsOut) { const k = vnoise(t * 14, 1.3, 3, 0) > 0.5 ? 1 : 0.15; ENV.bakeMul = k; for (let i = 0; i < 4; i++) ENV.flick[i] *= k; }
   ENV.caustic = th.caustic || 0; ENV.emBoost = 1; ENV.affine = 1;
+  cassEnvApply(); // КАССЕТНИК VHS scenes (stateless override, nothing to reset)
 }
 function render() {
   const L = S.L; if (!L) return; const t = S.time;
@@ -36,7 +37,7 @@ function render() {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, TEX_ARRAY);
   const pW = WV.on ? R.pWw : R.pW, pI = WV.on ? R.pIw : R.pI;
-  if (L.ti === 7) { gl.depthMask(false); setCommon(pW, R.vp, ENV); m4.fromTY(_tm, ex, ey, ez, t * 0.004); m4.scale(_tm, 70, 70, 70); pW.m("u_model", _tm); pW.f1("u_skyMode", 1); pW.f1("u_emBoost", 1.25 + S.ltK * 4); pW.f2("u_uvScroll", t * 0.006, t * 0.002); pW.f3("u_tint", 0.7, 0.62, 0.55); drawMesh(R.sky); gl.depthMask(true); }
+  if (L.ti === 7 || L.open) { gl.depthMask(false); setCommon(pW, R.vp, ENV); m4.fromTY(_tm, ex, ey, ez, t * 0.004); m4.scale(_tm, 70, 70, 70); pW.m("u_model", _tm); pW.f1("u_skyMode", 1); pW.f1("u_emBoost", 1.25 + S.ltK * 4); pW.f2("u_uvScroll", t * 0.006, t * 0.002); if (L.open) pW.f3("u_tint", 0.6, 0.35, 0.75); else pW.f3("u_tint", 0.7, 0.62, 0.55); drawMesh(R.sky); gl.depthMask(true); }
   setCommon(pW, R.vp, ENV); drawMesh(L.mesh);
   setCommon(pI, R.vp, ENV); R.cube.draw();
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -95,15 +96,16 @@ function postProcess() {
   const p = WV.on ? R.pCompW : R.pComp; p.use(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.rtS.tex); p.i1("u_scene", 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.rtA.tex); p.i1("u_bloom", 2);
   p.f2("u_res", R.W, R.H); p.f2("u_out", R.outW, R.outH);
   const rk = NET.run ? coopRushK() : 0, rp = rk * (0.6 + 0.4 * KICK); // RUSH: neon pulse + heavier CRT
-  p.f1("u_ca", SETTINGS.ca ? 0.55 + KICK * 0.5 + S.hurt * 1.5 + rp * 1.6 : 0); p.f1("u_bloomAmt", th.bloom * (1 + KICK * 0.25 + rp * 0.9)); p.f1("u_contrast", th.contrast * (1 + rk * 0.08)); p.f1("u_pivot", th.pivot || 0.42); p.f1("u_sat", th.sat * (1 + rk * 0.45)); p.f1("u_expo", 1 + KICK * 0.06 + S.ltK * 0.3 + rp * 0.12);
+  const cp = cassPost();
+  p.f1("u_ca", SETTINGS.ca ? 0.55 + KICK * 0.5 + S.hurt * 1.5 + rp * 1.6 + cp.ca : 0); p.f1("u_bloomAmt", th.bloom * (1 + KICK * 0.25 + rp * 0.9)); p.f1("u_contrast", th.contrast * (1 + rk * 0.08)); p.f1("u_pivot", th.pivot || 0.42); p.f1("u_sat", th.sat * (1 + rk * 0.45) * cp.s); p.f1("u_expo", 1 + KICK * 0.06 + S.ltK * 0.3 + rp * 0.12);
   p.f1("u_vig", 0.5 + rk * 0.25); p.f1("u_scan", SETTINGS.scan ? 0.16 + rk * 0.14 : rk * 0.1); p.f1("u_hurt", S.hurt * 0.85 + (P.hp < 30 && !CR.downed && S.mode === "play" ? 0.12 + 0.08 * Math.sin(S.real * 6) : 0)); p.f1("u_flash", S.flash * 0.7);
-  p.v3("u_flashCol", S.flashCol); p.f1("u_glitch", S.glitch); p.f1("u_water", S.L.ti === 6 ? 1 : 0); p.f1("u_time", S.real); p.f1("u_flood", S.flood); waterPost(p); p.v3("u_tintCol", th.tintRGB);
+  p.v3("u_flashCol", S.flashCol); p.f1("u_glitch", Math.max(S.glitch, cp.g)); p.f1("u_water", S.L.ti === 6 ? 1 : 0); p.f1("u_time", S.real); p.f1("u_flood", S.flood); waterPost(p); p.v3("u_tintCol", th.tintRGB);
   // pixel UI layer
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.uiTex);
   if (UI.cv) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, UI.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
   p.i1("u_ui", 3); p.f2("u_uiRes", UI.W, UI.H); p.f1("u_uiK", UI.k); p.f1("u_uiFx", SETTINGS.vhs ? 1 : 0); p.f1("u_uiScan", SETTINGS.scan ? 1 : 0);
   const vhs = UI.scr === "pause" || UI.scr === "net" || ((UI.scr === "settings" || UI.scr === "controls") && S.mode === "pause") ? (NET.run ? 0.22 : 0.6) : UI.scr === "over" ? 0.45 : 0;
-  p.f1("u_vhs", SETTINGS.vhs ? Math.max(vhs, tapeK() * 0.85) : Math.max(vhs, tapeK() * 0.85) * 0.35); p.f1("u_menu", SETTINGS.vhs && (S.mode === "menu" || S.mode === "lobby") ? 1 : 0);
+  const vk = Math.max(vhs, tapeK() * 0.85, cp.v); p.f1("u_vhs", SETTINGS.vhs ? vk : vk * 0.35); p.f1("u_menu", SETTINGS.vhs && (S.mode === "menu" || S.mode === "lobby") ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
 }
 // instance statistics of a batch range (tests: silhouettes, glow parts, colours)
@@ -176,7 +178,11 @@ function boot() {
   requestAnimationFrame(frame);
   console.log("LIMINAL//RUSH build", BUILD || "dev");
   setInterval(checkBuild, 60000); checkBuild();
-  window.G = { S, P, EN, WP, R, ENV, THEMES, AUDIO, LOC, BALANCE, FEED, SHOP, PAL, feed: (t, col) => hudFeed(t, col), menu: () => toMenu(), cy: () => uiCY(), start: () => startGame(), setLevel: (ti) => changeLevel(ti), wave: () => startWave(), boss: () => { S.cyc.count = S.cyc.bossAt - 1; doShift(); },
+  window.G = { S, P, EN, WP, R, ENV, THEMES, AUDIO, LOC, BALANCE, FEED, SHOP, PAL, feed: (t, col) => hudFeed(t, col), menu: () => toMenu(), cy: () => uiCY(), start: () => startGame(), setLevel: (ti) => changeLevel(ti), wave: () => startWave(), boss: (kind) => { S.bossForce = kind || null; S.cyc.count = S.cyc.bossAt - 1; doShift(); },
+    // КАССЕТНИК: info / jump to a phase (solo) / model statistics of the current pose
+    cass: { X: CASS_X, info: () => cassInfo(), phase: (ph) => (NET.run ? false : cassJump(S.boss, ph, CASS_X)), rw: () => (CASS_H ? { count: CASS_H.count, n: CASS_H.n, span: rwSpan(CASS_H) } : null),
+      shape: () => { const b = S.boss; if (!cassIs(b)) return null; const n0 = R.cube.n; poseBoss(1); const r = batchShape(R.cube, n0); r.n = R.cube.n - n0; R.cube.n = n0; return r; },
+      post: () => Object.assign({}, cassPost()), env: () => ({ amb: Array.from(ENV.ambSky), fog: Array.from(ENV.fogCol), f1: ENV.fog1 }) },
     build: BUILD, checkBuild: () => checkBuild(true),
     step: (sec, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) tick(dt); render(); return G.info(); },
     ticks: (sec, fn, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { tick(dt); if (fn) fn(i); } }, // no render: long simulations
@@ -189,7 +195,7 @@ function boot() {
       freeYaw: () => { let by = P.yaw, bt = -1; for (let i = 0; i < 16; i++) { const y = (i / 16) * TAU, h = traceShot(P.x, P.cy + 1, P.z, -Math.sin(y), 0, -Math.cos(y), 40); if (h.t > bt) { bt = h.t; by = y; } } P.yaw = by; P.pitch = 0; return bt; },
       dbg: (cmd, a) => netSend(Object.assign({ t: "dbg", cmd }, a || {})), send: (m) => netSend(m), info: () => ({ id: NET.id, code: NET.code, state: NET.state, host: NET.host, run: NET.run, rtt: Math.round(NET.rtt), age: Math.round(CR.age), err: +CR.err.toFixed(3),
       ti: S.L && S.L.ti, hashOk: S.L && S.L.hashOk, steps: +S.steps.toFixed(1), pos: [+P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2)], hp: P.hp, downed: CR.downed, dead: CR.dead, spec: CR.spec, rp: [...CR.rp.values()].map((r) => ({ id: r.id, x: +r.x.toFixed(2), z: +r.z.toFixed(2), fl: r.fl })),
-      en: EN.length, ne: CR.ne, boss: S.boss ? { st: S.boss.state, hp: S.boss.hp, max: S.boss.max, enr: !!S.boss.enraged } : null, ms: CR.ms, ru: CR.ru, sf: CR.sf, res: !!CR.results, def: !!CR.defeat, loop: CR.loop, pend: CR.pend ? CR.pend.ti : -1, wave: S.wave ? S.wave.phase : -1, votes: CR.votes.size, pings: CR.pings.length, swaps: CR.swaps, feed: FEED.map((f) => f.txt), tape: TAPE.on, frz: +tapeFreezeLeft().toFixed(2), mode: S.mode, recon: !!NET.recon }) },
+      en: EN.length, ne: CR.ne, boss: S.boss ? { st: S.boss.state, hp: S.boss.hp, max: S.boss.max, enr: !!S.boss.enraged, kind: S.boss.kind || "archon", ph: S.boss.phase, scr: S.boss.screenMode, slot: S.boss.cassetteSlot, atk: S.boss.attack, ti: S.L ? S.L.ti : -1, pms: S.boss.pms, pend: S.boss.pend } : null, rw: !!CR.cassRw, rwWin: CR.rwWin || null, ms: CR.ms, ru: CR.ru, sf: CR.sf, res: !!CR.results, def: !!CR.defeat, loop: CR.loop, pend: CR.pend ? CR.pend.ti : -1, wave: S.wave ? S.wave.phase : -1, votes: CR.votes.size, pings: CR.pings.length, swaps: CR.swaps, feed: FEED.map((f) => f.txt), tape: TAPE.on, frz: +tapeFreezeLeft().toFixed(2), mode: S.mode, recon: !!NET.recon }) },
     ui: { UI, get scr() { return UI.scr; }, items: () => UI.last.items, press: (id) => { UI.q.push({ t: "press", id }); }, key: (code, key) => { UI.q.push({ t: "key", code, key: key || "", ctrl: false, shift: false }); },
       set: (k, v) => { UI.f[k] = String(v); }, status: () => UI.status, check: () => uiCheck(), go: (s) => uiGo(s), texts: () => UI.last.boxes.map((b) => b.t), lobby: () => NET.room },
     trace: { start: (cap = 4000, rid = 0, noRender = false, pressAt = -1) => { TRACE.cap = cap; TRACE.n = 0; TRACE.rid = rid; TRACE.noRender = !!noRender; TRACE.pressAt = pressAt; if (!TRACE.buf || TRACE.buf.length < cap * TRACE.w) TRACE.buf = new Float64Array(cap * TRACE.w); TRACE.on = true; },

@@ -48,10 +48,10 @@ function applyLevel(L, o = {}) {
   }
   for (let i = VX.n - 1; i >= 0; i--) { if (cellH(L, Math.floor(VX.x[i]), Math.floor(VX.z[i])) > VX.y[i]) killVoxel(i); else VX.sleep[i] = 0; }
   S.picks = S.picks.filter((p) => cellH(L, Math.floor(p.x), Math.floor(p.z)) < 0.5);
-  AUDIO.setZone(ZONE_KEYS[ti], o.at, o.instant || !(S.mode === "play" || S.mode === "pause")); AUDIO.setAmbience(L.th.amb); AUDIO.setUnderwater(ti === 6);
+  if (!o.tape) { AUDIO.setZone(ZONE_KEYS[ti], o.at, o.instant || !(S.mode === "play" || S.mode === "pause")); AUDIO.setAmbience(L.th.amb); } AUDIO.setUnderwater(ti === 6); // tape world: the boss music keeps playing
   S.palT = L.th.palRGB;
-  TAPE.on = false; if (!NET.run && (S.mode === "play" || S.mode === "pause")) tapeZoneSP(L);
-  if (!NET.run && S.mode === "play" && old && old !== L && old.ti !== SHOP_TI) coinAdd(BALANCE.coins.zone, "z"); // solo: every survived zone pays (leaving the shop does not)
+  TAPE.on = false; if (!NET.run && !o.tape && (S.mode === "play" || S.mode === "pause")) tapeZoneSP(L);
+  if (!NET.run && !o.tape && S.mode === "play" && old && old !== L && old.ti !== SHOP_TI) coinAdd(BALANCE.coins.zone, "z"); // solo: every survived zone pays (leaving the shop does not)
   if (!o.quiet) { S.banner = { t: 0, a: L.th.name, b: L.th.sub }; S.flash = Math.max(S.flash, 0.55); S.flashCol = L.th.palRGB[0].slice(); S.gPulse = 1; addTrauma(0.22); }
   if (ti === 6) initFauna(); if (ti === 7) initRain();
 }
@@ -141,6 +141,7 @@ function onBossDead() {
   S.banner = null; S.victory = { at: S.real, loop: S.loop + 1 }; AUDIO.setZone("victory", (bar() + 1) * 16);
   coinAdd(BALANCE.coins.boss, "b"); // victory: the run goes on (next loop) - coins and LEVEL SHOP items are kept until the run ends
 }
+function bossName() { return (S.boss ? S.boss.kind : S.bossKind) === "cassette" ? LOC.cass.name : "BONE ARCHON"; }
 // BONE ARCHON below half HP: the music adds its rage layer (switches on bar lines)
 function bossRage() { const b = S.boss; return !!(b && b.enraged && !b.gone && b.state !== "dying" && b.state !== "descend"); }
 function playerDie() { bossLaserOff(); P.dead = true; S.rockets.length = 0; S.deadT = 0; S.slowT = 1.4; AUDIO.crash(0.6); S.flash = 0.5; S.flashCol = [0.6, 0, 0]; IN.mouse = false; }
@@ -178,15 +179,17 @@ function tickGame(rdt) {
     updateClock(rdt);
     if (!P.dead) { const k = 0.0022 * SETTINGS.sens; P.yaw -= IN.dx * k; P.pitch = clamp(P.pitch - IN.dy * k * (SETTINGS.invert ? -1 : 1), -1.53, 1.53); }
     if (!P.dead) playerInputBuffers();
-    const n = dt > 1 / 45 ? 2 : 1; for (let i = 0; i < n; i++) { if (!P.dead) updatePlayer(dt / n); else { P.vx *= 0.9; P.vz *= 0.9; } }
+    // КАССЕТНИК rewind: bodies, enemies and projectiles are driven by the history buffer (only looking around stays live)
+    const rw = cassRewinding(S.boss);
+    const n = dt > 1 / 45 ? 2 : 1; if (!rw) for (let i = 0; i < n; i++) { if (!P.dead) updatePlayer(dt / n); else { P.vx *= 0.9; P.vz *= 0.9; } }
     if (P.dead) { S.deadT += rdt; if (S.deadT > 1.7) gameOver(); }
-    updateWeapons(dt); updateGrens(dt); updateRockets(dt);
+    if (!rw) { updateWeapons(dt); updateGrens(dt); updateRockets(dt); }
     shopFrame(); if (kh("KeyE")) usePress(); // aim + [E]: LEVEL SHOP goods, LOST TAPE
     S.ffT -= dt; if (S.ffT <= 0) { S.ffT = 0.15; buildFlowField(); }
     tapeUpdate(dt);
     if (S.freezeT > 0) { for (const e of EN) e.flash = Math.max(0, e.flash - dt); } // LOST TAPE: regular enemies are paused
-    else { updateEnemies(dt); if (!P.dead) updateSpawning(dt); }
-    if (S.boss) updateBoss(dt); updateBossProjectiles(dt);
+    else if (!rw) { updateEnemies(dt); if (!P.dead) updateSpawning(dt); } // no new spawns while the tape rewinds
+    if (S.boss) updateBoss(dt); if (!cassRewinding(S.boss)) updateBossProjectiles(dt);
     updateVoxels(dt); updateParts(dt); updateTracers(dt); itemsFrame(dt); updateLights(dt); updatePicks(dt);
     if (S.L.ti === 6) updateFauna(dt); if (S.L.ti === 7) { updateRain(dt); S.ltCd -= dt; if (S.ltCd <= 0) { S.ltCd = rand(2.5, 6.5); S.lt = 1; S.flash = Math.max(S.flash, 0.45); S.flashCol = [0.85, 0.9, 1]; AUDIO.thunder(); if (Math.random() < 0.5) S.lt2 = 0.14; } }
     if (S.lt2 > 0) { S.lt2 -= dt; if (S.lt2 <= 0) S.lt = 0.8; }

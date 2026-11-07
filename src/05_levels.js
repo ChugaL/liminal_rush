@@ -46,7 +46,7 @@ class Level {
     this.ti = ti; this.th = THEMES[ti]; const n = LEVEL_N; this.N = n;
     this.topH = new Float32Array(n * n); this.wall = new Uint8Array(n * n); this.band = new Int16Array(n * n).fill(-1);
     this.panel = new Map(); this.props = []; this.bakeLights = []; this.dynLights = []; this.trans = []; this.decals = [];
-    this.hasCeil = this.th.ceil > 0 && !opts.storm && ti !== 6; this.ceilH = this.th.ceil || 12; this.wallH = this.th.ceil || 9;
+    this.hasCeil = this.th.ceil > 0 && !opts.storm && ti !== 6; this.open = !!opts.open; this.ceilH = this.th.ceil || 12; this.wallH = this.th.ceil || 9;
     this.keeps = opts.keeps && opts.keeps.length ? opts.keeps : [opts.keep || { x: n / 2, z: n / 2 }]; this.keep = this.keeps[0]; this.storm = !!opts.storm; this.probe = new Float32Array(n * n * 3);
     this.gravity = this.th.gravity || 22; this.spawnCells = [];
   }
@@ -642,6 +642,7 @@ function buildGrid(ti, opts = {}) {
   const g = ti === 7 ? "backrooms" : THEMES[ti].id; GEN[g](L, r);
   if (!L.fixed) for (let z = 0; z < L.N; z++) for (let x = 0; x < L.N; x++) if (L.isKeep(x, z) && L.inner(x, z) && L.topH[L.idx(x, z)] > 0 && L.wall[L.idx(x, z)]) L.clearCell(x, z);
   fixConnectivity(L);
+  if (L.open) L.hasCeil = false; // КАССЕТНИК tape world: generated with its ceiling lamps (they light the floor), shown without the lid (8 m boss, open sky)
   const n = L.N;
   for (let z = 1; z < n - 1; z++) for (let x = 1; x < n - 1; x++) {
     const i = z * n + x; if (L.topH[i] > 0) continue; let walls = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (L.topH[(z + dz) * n + x + dx] > 0) walls++;

@@ -217,7 +217,8 @@ function debugCmd(room, run, p, m) {
     case "skip": if (!run.pend && !run.wave && !run.bseq && !run.results) { c.next = run.bar() + 1; run.ensureLead(); } break;
     case "zone": if (!run.pend && !run.wave && !run.bseq && !run.results) { const at = Math.ceil(run.steps) + G2.NETCFG.countdownSteps + 1; run.schedZone(m.ti | 0, at, "shift"); } break;
     case "wave": if (!run.pend && !run.wave && !run.bseq) { c.count = c.waveAt - 1; c.next = run.bar() + 1; run.ensureLead(); } break;
-    case "boss": if (!run.pend && !run.wave && !run.bseq) { c.count = c.bossAt - 1; c.next = run.bar() + 1; run.ensureLead(); } break;
+    case "boss": if (m.kind !== undefined) run.bossForce = m.kind === "cassette" || m.kind === "archon" ? m.kind : null; if (!run.pend && !run.wave && !run.bseq) { c.count = c.bossAt - 1; c.next = run.bar() + 1; run.ensureLead(); } break;
+    case "cassph": if (run.boss && G2.CASS_PH.includes(m.ph)) { G2.S.boss = run.boss; G2.cassJump(run.boss, m.ph, run.cassX()); } break; // tests: jump the КАССЕТНИК FSM
     case "bosshp": if (run.boss && run.boss.state !== "descend" && !run.boss.gone && run.boss.state !== "dying") { run.boss.hp = Math.max(1, run.boss.max * (+m.f || 0.1)); } break;
     case "hurt": if (p.body) { const inv = p.inv; p.inv = 0; run.damagePlayer(p, +m.a || 10, p.body.x + 1, p.body.z, false); if (p.inv <= 0) p.inv = inv; } break;
     case "down": { const q = m.p ? room.byId(m.p) : p; if (q && run.alive(q)) { q.inv = 0; q.god = false; run.damagePlayer(q, 999, q.body.x + 1, q.body.z, false); } break; }
