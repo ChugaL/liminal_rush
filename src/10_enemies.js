@@ -209,7 +209,7 @@ function enemyStrikeFx(e) {
 function pickEase(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 function pickMotionInit(p) {
   if (p._motion) return;
-  p._motion = 1; p.age = p.t || 0; p.rot = hash2(p.x, p.z, 91) * TAU; p.spinV = p.vy ? 2.8 : 0.32;
+  p._motion = 1; p.age = p.t || 0; p.rot = hash2(p.x, p.z, 91) * TAU; p.spinV = p.vy ? 3.2 : 0.85;
   p.phase = hash2(p.z, p.x, 93) * TAU; p.landT = p.vy ? -1 : 0; p.settled = !p.vy;
   if (p.vy === undefined) p.vy = 0;
 }
@@ -225,7 +225,7 @@ function pickMotionStep(p, dt) {
     }
   } else p.y = gy;
   if (p.landT >= 0) p.landT += dt;
-  const targetSpin = p.settled ? 0.32 : 2.8; p.spinV += (targetSpin - p.spinV) * (1 - Math.exp(-dt * 5)); p.rot += p.spinV * dt;
+  const targetSpin = p.settled ? 0.85 : 3.2; p.spinV += (targetSpin - p.spinV) * (1 - Math.exp(-dt * 5)); p.rot += p.spinV * dt;
 }
 function updatePicks(dt) {
   for (let i = S.picks.length - 1; i >= 0; i--) {
@@ -242,15 +242,20 @@ function drawPicks() {
     const settle = land < 0 ? 0 : pickEase(land / 0.34), drop = pickEase(age / 0.52);
     const bob = Math.sin(age * 1.65 + p.phase) * 0.025 * settle;
     const impact = land >= 0 && land < 0.24 ? Math.sin((land / 0.24) * Math.PI) : 0;
-    const scaleIn = 0.94 + 0.06 * drop, squash = 1 - impact * 0.045, s = 0.22;
+    const scaleIn = 0.94 + 0.06 * drop, squash = 1 - impact * 0.045, s = 0.28;
     const y = p.y + bob, spin = p.rot, tilt = 0.34 + Math.sin(age * 0.9 + p.phase) * 0.035 + (1 - settle) * 0.08, roll = Math.sin(age * 0.75 + p.phase) * 0.035;
-    // A small floating medical case: the label carries the red cross, while a
-    // breathing lime halo and a slow three-axis wobble make it feel alive,
-    // while the pulse is intentionally almost imperceptible at rest.
+    // Keep the case readable, then let the light do the finding.
     const sx = s * 1.3 * scaleIn, sy = s * 0.78 * scaleIn * squash, sz = s * scaleIn;
-    m4.fromTY(_pm, p.x, y, p.z, spin); m4.rotX(_pm, tilt); m4.rotZ(_pm, roll); m4.scale(_pm, sx, sy, sz); R.cube.push(_pm, 1, 1, 1, 0.42, 0, 0, 0, T.medkit);
-    const pulse = 0.105 + 0.025 * (0.5 + 0.5 * Math.sin(age * 2.1 + p.phase));
-    m4.fromTY(_pm, p.x, y, p.z, -spin * 0.7); m4.scale(_pm, s * 1.9, s * 1.4, s * 1.9); R.add.push(_pm, 0.28, 1, 0.38, pulse, 0, 0, 0, T.flash);
+    m4.fromTY(_pm, p.x, y, p.z, spin); m4.rotX(_pm, tilt); m4.rotZ(_pm, roll); m4.scale(_pm, sx, sy, sz); R.cube.push(_pm, 1, 1, 1, 0.62, 0, 0, 0, T.medkit);
+    const pulse = 0.27 + 0.1 * (0.5 + 0.5 * Math.sin(age * 2.1 + p.phase));
+    m4.fromTY(_pm, p.x, y, p.z, -spin * 0.7); m4.scale(_pm, s * 1.8, s * 1.35, s * 1.8); R.add.push(_pm, 0.22, 1, 0.3, 0.62 * pulse, 0, 0, 0, T.spark);
+    // A quiet, feathered locator beam in the same spirit as the cassette beacon.
+    m4.fromTY(_pm, p.x, y, p.z, 0); m4.scale(_pm, s * 2.35, s * 1.7, s * 2.35); R.add.push(_pm, 0.2, 1, 0.28, 0.38 * pulse, 0, 0, 0, T.spark);
+    const beacon = 0.56 + 0.18 * Math.sin(age * 2.4 + p.phase);
+    beamMatrix(_pm, p.x, y + 0.05, p.z, p.x, y + 1.25, p.z, 0.03, 0.03); R.add.push(_pm, 0.2, 1, 0.3, 0.36 * beacon, 0, 0, 0, T.ray);
+    m4.fromTY(_pm, p.x, y + 1.25, p.z, 0); m4.scale(_pm, 0.04, 0.04, 0.04); R.add.push(_pm, 0.32, 1, 0.38, 0.17 * beacon, 0, 0, 0, T.spark);
+    // A quiet contact mark keeps the floating pickup grounded in the scene.
+    m4.fromTY(_pm, p.x, y - 0.59, p.z, -spin * 0.35); m4.scale(_pm, s * 1.45, 0.008, s * 1.45); R.add.push(_pm, 0.1, 0.22, 0.16, 0.34, 0, 0, 0, T.spark);
     const crossEm = 0.78 + 0.06 * (1 - settle);
     m4.fromTY(_pm, p.x, y + s * 0.9, p.z, spin * 0.3); m4.rotX(_pm, tilt); m4.scale(_pm, s * 0.07 * scaleIn, s * 0.42 * scaleIn, s * 0.07 * scaleIn); R.add.push(_pm, 0.55, 1, 0.65, crossEm, 0, 0, 0, T.white);
     m4.scale(_pm, 4.5, 0.18, 1); R.add.push(_pm, 0.55, 1, 0.65, crossEm, 0, 0, 0, T.white);
