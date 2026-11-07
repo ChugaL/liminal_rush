@@ -127,6 +127,32 @@ defTex("ray", (a) => { a.fill((x, y) => { const h = Math.pow(1 - y / 64, 1.6) * 
 defTex("foam", (a) => { a.fill((x, y) => { const n = fbm(x / 8, y / 8, 5, 8); const v = n > 0.45 ? 245 : 120; return [v, v + 5, v + 10]; }); });
 defTex("glass", (a) => { a.fill((x, y) => { const hl = Math.abs(x - y - 10) < 4 || Math.abs(x - y + 20) < 2 ? 1.8 : 1; return [40 * hl, 55 * hl, 70 * hl]; }); });
 defTex("gunmetal", (a) => { a.fill((x, y) => { let v = 0.85 + 0.15 * hash2(x, y, 2); if (x < 2 || y < 2 || x > 61 || y > 61) v *= 1.6; return [58 * v, 60 * v, 68 * v]; }); });
+// worn PS1 medkit: olive case, cream service label and a chunky red cross
+defTex("medkit", (a) => {
+  a.fill((x, y) => {
+    const edge = x < 3 || y < 3 || x > 60 || y > 60;
+    const seam = x === 8 || x === 55 || y === 8 || y === 55;
+    const n = 0.88 + 0.18 * hash2(x, y, 74);
+    if (edge) return [58 * n, 76 * n, 38 * n];
+    if (seam) return [104 * n, 132 * n, 58 * n];
+    return [142 * n, 168 * n, 72 * n];
+  });
+  // recessed cream label with a dark pixel border
+  a.rect(13, 13, 38, 38, [38, 42, 30]);
+  a.rect(15, 15, 34, 34, [218, 208, 174]);
+  a.rect(17, 17, 30, 30, [238, 230, 196]);
+  // red cross, intentionally blocky and slightly weathered
+  a.rect(28, 19, 8, 26, [142, 38, 34]);
+  a.rect(20, 28, 24, 8, [142, 38, 34]);
+  a.rect(30, 19, 4, 26, [196, 54, 45]);
+  a.rect(20, 30, 24, 4, [196, 54, 45]);
+  a.rect(18, 18, 2, 28, [188, 178, 148]); a.rect(44, 18, 2, 28, [188, 178, 148]);
+  a.rect(18, 18, 28, 2, [188, 178, 148]); a.rect(18, 44, 28, 2, [188, 178, 148]);
+  a.text("MED", 20, 49, [36, 44, 31], 1);
+  // tiny lime signal marks make it feel faintly bioluminescent rather than sterile
+  for (const [x, y] of [[5, 18], [7, 22], [52, 38], [55, 42], [10, 52], [50, 12]]) a.rect(x, y, 3, 2, [185, 238, 92]);
+  grain(a, 0.08, 75);
+});
 defTex("glove", (a) => { a.fill((x, y) => { const v = 0.8 + 0.3 * fbm(x / 5, y / 5, 7, 12.8); return [46 * v, 40 * v, 38 * v]; }); grain(a, 0.1); });
 defTex("exit", (a) => { a.fill(() => [20, 200, 60]); a.text("EXIT", 9, 25, [235, 255, 235], 2); });
 defTex("tire", (a) => { a.fill((x, y) => { const v = 22 + 14 * hash2(x, y, 4) + (x % 6 < 2 ? 10 : 0); return [v, v, v]; }); });

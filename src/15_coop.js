@@ -375,7 +375,7 @@ function coopProjectiles(dt, ft) {
   for (let i = CR.rings.length - 1; i >= 0; i--) { const r = CR.rings[i], rr = r.r0 + r.s * Math.max(0, (ft - r.t0) / 1000); if (rr > r.mx) { CR.rings.splice(i, 1); continue; } const o = r.o; o.x = r.x; o.z = r.z; o.r = rr; o.max = r.mx; S.rings.push(o); }
 }
 function coopPicks(dt) {
-  for (const p of S.picks) { p.t += dt; p.vy -= 9 * dt; p.y += p.vy * dt; const g = cellH(S.L, Math.floor(p.x), Math.floor(p.z)), gy = (g < 3 ? g : 0) + 0.6; if (p.y < gy) { p.y = gy; p.vy = Math.abs(p.vy) * 0.3; } }
+  for (const p of S.picks) pickMotionStep(p, dt);
 }
 function coopReviveFx(x, y, z, col) {
   for (let i = 0; i < 28; i++) { const a = (i / 28) * TAU; spawnSpark(x + Math.cos(a) * 0.6, y + 0.3, z + Math.sin(a) * 0.6, Math.cos(a) * 2, rand(3, 7), Math.sin(a) * 2, i % 2 ? [0.4, 1, 0.6] : col, 0.7, 0.03); }

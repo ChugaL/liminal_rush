@@ -206,9 +206,30 @@ function enemyStrikeFx(e) {
   const d = Math.hypot(P.x - e.x, P.z - e.z); if (d < 7) addTrauma(0.2 * (1 - d / 7));
 }
 // ----- pickups -----
+function pickEase(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+function pickMotionInit(p) {
+  if (p._motion) return;
+  p._motion = 1; p.age = p.t || 0; p.rot = hash2(p.x, p.z, 91) * TAU; p.spinV = p.vy ? 2.8 : 0.32;
+  p.phase = hash2(p.z, p.x, 93) * TAU; p.landT = p.vy ? -1 : 0; p.settled = !p.vy;
+  if (p.vy === undefined) p.vy = 0;
+}
+function pickMotionStep(p, dt) {
+  pickMotionInit(p); p.age += dt; p.t = p.age;
+  const g = cellH(S.L, Math.floor(p.x), Math.floor(p.z)), gy = (g < 3 ? g : 0) + 0.6;
+  if (!p.settled) {
+    p.vy -= 9 * dt; p.y += p.vy * dt;
+    if (p.y <= gy) {
+      p.y = gy; const impact = -p.vy;
+      if (impact > 1.35) { p.vy = impact * 0.22; p.landT = 0; }
+      else { p.vy = 0; p.settled = true; p.landT = 0; }
+    }
+  } else p.y = gy;
+  if (p.landT >= 0) p.landT += dt;
+  const targetSpin = p.settled ? 0.32 : 2.8; p.spinV += (targetSpin - p.spinV) * (1 - Math.exp(-dt * 5)); p.rot += p.spinV * dt;
+}
 function updatePicks(dt) {
   for (let i = S.picks.length - 1; i >= 0; i--) {
-    const p = S.picks[i]; p.t += dt; p.vy -= 9 * dt; p.y += p.vy * dt; const g = cellH(S.L, Math.floor(p.x), Math.floor(p.z)); const gy = (g < 3 ? g : 0) + 0.6; if (p.y < gy) { p.y = gy; p.vy = Math.abs(p.vy) * 0.3; }
+    const p = S.picks[i]; pickMotionStep(p, dt);
     const d = Math.hypot(p.x - P.x, p.z - P.z, (p.y - (P.y + 0.9)) * 0.6);
     if (d < 1.3 && P.hp < 100) { P.hp = Math.min(100, P.hp + BALANCE.medkit.heal * upMul(UPG, "med")); AUDIO.pickup(); S.healT = 0.4; for (let k = 0; k < 10; k++) spawnSpark(p.x, p.y, p.z, rand(-3, 3), rand(0, 4), rand(-3, 3), [0.4, 1, 0.6], 0.4); S.picks.splice(i, 1); continue; }
     if (p.t > 16) S.picks.splice(i, 1);
@@ -216,11 +237,23 @@ function updatePicks(dt) {
 }
 function drawPicks() {
   for (const p of S.picks) {
-    const y = p.y + Math.sin(p.t * 4) * 0.1, s = 0.22 + Math.sin(p.t * 9) * 0.03;
-    m4.fromTY(_pm, p.x, y, p.z, p.t * 2.5); m4.rotX(_pm, 0.6); m4.scale(_pm, s, s, s); R.cube.push(_pm, 0.4, 1, 0.55, 3, 0, 0, 0, T.white);
-    m4.fromTY(_pm, p.x, y, p.z, -p.t * 1.5); m4.scale(_pm, 0.55, 0.55, 0.55); R.add.push(_pm, 0.3, 1, 0.5, 0.5, 0, 0, 0, T.flash);
-    m4.fromTY(_pm, p.x, y, p.z, 0); m4.scale(_pm, 0.08, 0.36, 0.08); R.add.push(_pm, 1, 1, 1, 2.0, 0, 0, 0, T.white);
-    m4.scale(_pm, 4.5, 0.22, 1); R.add.push(_pm, 1, 1, 1, 2.0, 0, 0, 0, T.white);
+    pickMotionInit(p);
+    const age = p.age || 0, land = p.landT >= 0 ? p.landT : -1;
+    const settle = land < 0 ? 0 : pickEase(land / 0.34), drop = pickEase(age / 0.52);
+    const bob = Math.sin(age * 1.65 + p.phase) * 0.025 * settle;
+    const impact = land >= 0 && land < 0.24 ? Math.sin((land / 0.24) * Math.PI) : 0;
+    const scaleIn = 0.94 + 0.06 * drop, squash = 1 - impact * 0.045, s = 0.22;
+    const y = p.y + bob, spin = p.rot, tilt = 0.34 + Math.sin(age * 0.9 + p.phase) * 0.035 + (1 - settle) * 0.08, roll = Math.sin(age * 0.75 + p.phase) * 0.035;
+    // A small floating medical case: the label carries the red cross, while a
+    // breathing lime halo and a slow three-axis wobble make it feel alive,
+    // while the pulse is intentionally almost imperceptible at rest.
+    const sx = s * 1.3 * scaleIn, sy = s * 0.78 * scaleIn * squash, sz = s * scaleIn;
+    m4.fromTY(_pm, p.x, y, p.z, spin); m4.rotX(_pm, tilt); m4.rotZ(_pm, roll); m4.scale(_pm, sx, sy, sz); R.cube.push(_pm, 1, 1, 1, 0.42, 0, 0, 0, T.medkit);
+    const pulse = 0.105 + 0.025 * (0.5 + 0.5 * Math.sin(age * 2.1 + p.phase));
+    m4.fromTY(_pm, p.x, y, p.z, -spin * 0.7); m4.scale(_pm, s * 1.9, s * 1.4, s * 1.9); R.add.push(_pm, 0.28, 1, 0.38, pulse, 0, 0, 0, T.flash);
+    const crossEm = 0.78 + 0.06 * (1 - settle);
+    m4.fromTY(_pm, p.x, y + s * 0.9, p.z, spin * 0.3); m4.rotX(_pm, tilt); m4.scale(_pm, s * 0.07 * scaleIn, s * 0.42 * scaleIn, s * 0.07 * scaleIn); R.add.push(_pm, 0.55, 1, 0.65, crossEm, 0, 0, 0, T.white);
+    m4.scale(_pm, 4.5, 0.18, 1); R.add.push(_pm, 0.55, 1, 0.65, crossEm, 0, 0, 0, T.white);
   }
 }
 // ----- hitscan -----

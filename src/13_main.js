@@ -84,10 +84,12 @@ function postProcess() {
   const th = S.L.th; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtA.fbo); gl.viewport(0, 0, R.bw, R.bh);
   R.pBright.use(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.rtS.tex); R.pBright.i1("u_src", 1); R.pBright.f2("u_texel", 1 / R.W, 1 / R.H); R.pBright.f1("u_thr", 0.7); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  R.pBlur.use(); R.pBlur.i1("u_src", 1);
-  for (let i = 0; i < 2; i++) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtB.fbo); gl.bindTexture(gl.TEXTURE_2D, R.rtA.tex); R.pBlur.f2("u_dir", (1 + i * 1.5) / R.bw, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtA.fbo); gl.bindTexture(gl.TEXTURE_2D, R.rtB.tex); R.pBlur.f2("u_dir", 0, (1 + i * 1.5) / R.bh); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (!window.__TEST_FAST) {
+    R.pBlur.use(); R.pBlur.i1("u_src", 1);
+    for (let i = 0; i < 2; i++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtB.fbo); gl.bindTexture(gl.TEXTURE_2D, R.rtA.tex); R.pBlur.f2("u_dir", (1 + i * 1.5) / R.bw, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtA.fbo); gl.bindTexture(gl.TEXTURE_2D, R.rtB.tex); R.pBlur.f2("u_dir", 0, (1 + i * 1.5) / R.bh); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.outW, R.outH);
   const p = WV.on ? R.pCompW : R.pComp; p.use(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.rtS.tex); p.i1("u_scene", 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.rtA.tex); p.i1("u_bloom", 2);
@@ -163,6 +165,9 @@ function checkBuild(force) {
 }
 function boot() {
   window.__TEST = /[?&]test/.test(location.search);
+  // ?test is intentionally a fast software-rendering profile.  Add &full to
+  // request the expensive production bloom/resolution path for visual checks.
+  window.__TEST_FAST = window.__TEST && !/[?&]full(?:[=&]|$)/.test(location.search);
   loadSettings(); lookLoad(); initGL(); buildTextures(); initRenderer();
   f11Bind(); bindInput(); uiBind(); addEventListener("resize", resize);
   try { UI.f.name = localStorage.getItem("lr_name") || ""; UI.f.server = localStorage.getItem("lr_server") || ""; } catch (e) {}

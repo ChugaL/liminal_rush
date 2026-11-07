@@ -3,7 +3,9 @@ let gl, canvas, HAS_FLOAT_RT = false;
 const STRIDE = 18; // pos3 nrm3 uv2 col4 bake3 mat3
 function initGL() {
   canvas = document.getElementById("view");
-  gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: !!window.__TEST });
+  // Playwright screenshots capture the composed page; keeping the drawing
+  // buffer alive is unnecessary and is very expensive under SwiftShader.
+  gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
   if (!gl) throw new Error("WebGL2 не поддерживается этим браузером");
   HAS_FLOAT_RT = !!gl.getExtension("EXT_color_buffer_float");
 }
