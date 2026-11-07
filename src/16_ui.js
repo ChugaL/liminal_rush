@@ -16,7 +16,7 @@ function uiResize() {
   UI.k = best; UI.W = Math.max(320, Math.floor(ow / best)); UI.H = Math.max(200, Math.floor(oh / best)); UI.cv.width = UI.W; UI.cv.height = UI.H; UI.ctx.imageSmoothingEnabled = false;
 }
 // ---------- text helpers ----------
-const tw = (str, s = 1) => { const n = String(str).length; return n ? n * 6 * s - s : 0; };
+const tw = (str, s = 1) => { str = String(str); if (!str.length) return 0; let w = 0; for (const ch of str) w += (ch === "\u2009" ? 2 : 6) * s; return w - (str[str.length - 1] === "\u2009" ? 0 : s); };
 function fitStr(str, maxW, s = 1) { str = String(str); if (tw(str, s) <= maxW) return str; const n = Math.max(1, Math.floor((maxW + s) / (6 * s)) - 1); return str.slice(0, n) + "…"; }
 function wrapStr(str, maxW, s = 1) {
   const out = []; for (const para of String(str).split("\n")) { let line = ""; for (const w of para.split(" ")) { const t = line ? line + " " + w : w; if (tw(t, s) <= maxW) line = t; else { if (line) out.push(line); line = tw(w, s) > maxW ? fitStr(w, maxW, s) : w; } } out.push(line); }

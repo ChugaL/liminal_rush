@@ -230,6 +230,114 @@ SCREENS.controls = {
   wheel(d) { return this.key(d > 0 ? "ArrowDown" : "ArrowUp"); },
   back() { this.scroll = 0; uiGo(UI.back.controls || "main"); },
 };
+// ---------- developer menu (opened from the console with G.debug()) ----------
+let DEBUG_RET = null;
+const DEBUG_ROWS = [
+  ["dGodOn", "GOD ON", "godOn"], ["dGodOff", "GOD OFF", "godOff"],
+  ["dGodAllOn", "GOD ALL ON", "godAllOn"], ["dGodAllOff", "GOD ALL OFF", "godAllOff"],
+  ["dSpawnOn", "SPAWN ON", "spawnOn"], ["dSpawnOff", "SPAWN OFF", "spawnOff"],
+  ["dHold", "HOLD SCENE", "hold"], ["dRelease", "RELEASE SCENE", "release"],
+  ["dClear", "CLEAR ENEMIES", "clear"], ["dKill", "KILL ALL", "kill"],
+  ["dSpawn", "SPAWN 3", "spawn"], ["dSkip", "NEXT ZONE", "skip"],
+  ["dWave", "WAVE NOW", "wave"], ["dBoss", "BOSS NOW", "boss"], ["dBossHp", "BOSS HP 50%", "bosshp"],
+  ["dCycle", "RESET CYCLE", "cycle"], ["dShop", "SHOP NOW", "shop"], ["dShopEnd", "END SHOP", "shopend"],
+  ["dTape", "SPAWN TAPE", "tape"], ["dTapeForce", "FORCE TAPE", "tapeforce"],
+  ["dCoins", "+100 COINS", "coins"], ["dKit", "FULL KIT", "kit"],
+  ["dHurt", "HURT 10", "hurt"], ["dDown", "DOWN PLAYER", "down"], ["dDownAll", "DOWN ALL", "downall"],
+  ["dBleed", "FAST BLEED", "bleed"], ["dResults", "RESULTS NOW", "results"],
+  ["dRush", "RUSH", "rush"], ["dAim", "AIM ENEMY", "aim"],
+  ["dYaw", "FREE YAW", "yaw"], ["dL0", "LEVEL 0", "level0"],
+  ["dL6", "LEVEL 6", "level6"], ["dL7", "LEVEL 7", "level7"],
+  ["dInfo", "SHOW INFO", "info"],
+];
+const DEBUG_RUN_ONLY = new Set(["hold", "release", "clear", "kill", "spawn", "skip", "wave", "boss", "bosshp", "cycle", "shop", "shopend", "tape", "tapeforce", "coins", "kit", "hurt", "down", "downall", "bleed", "results", "rush", "level0", "level6", "level7"]);
+function debugMenu() {
+  if (UI.scr === "debug") { SCREENS.debug.back(); return; }
+  DEBUG_RET = { scr: UI.scr, mode: S.mode };
+  if (!NET.run && S.mode === "play" && !UI.scr) pauseGame();
+  SCREENS.debug.scroll = 0; uiGo("debug");
+}
+function debugServer(cmd, a) {
+  if (!NET.debug) { toast("SERVER DEBUG OFF", PAL.red); return false; }
+  return netSend(Object.assign({ t: "dbg", cmd }, a || {}));
+}
+function debugDo(k) {
+  const mp = NET.run;
+  if (!mp && S.mode !== "play" && S.mode !== "pause" && DEBUG_RUN_ONLY.has(k)) { toast("START A RUN FIRST", PAL.amb); return; }
+  switch (k) {
+    case "godOn": mp ? debugServer("god", { on: true }) : (S.god = true); break;
+    case "godOff": mp ? debugServer("god", { on: false }) : (S.god = false); break;
+    case "godAllOn": mp ? debugServer("godall", { on: true }) : (S.god = true); break;
+    case "godAllOff": mp ? debugServer("godall", { on: false }) : (S.god = false); break;
+    case "spawnOn": mp ? debugServer("nospawn", { on: false }) : (S.noSpawn = false); break;
+    case "spawnOff": mp ? debugServer("nospawn", { on: true }) : (S.noSpawn = true); break;
+    case "hold": mp ? debugServer("hold", { on: true }) : window.G.hold(true); break;
+    case "release": mp ? debugServer("hold", { on: false }) : window.G.hold(false); break;
+    case "clear": mp ? debugServer("killall") : (EN.length = 0); break;
+    case "kill": if (mp) debugServer("killall"); else for (const e of EN.slice()) killEnemy(e, 0, 0, false); break;
+    case "spawn": mp ? debugServer("spawn", { n: 3, d: 6 }) : window.G.spawn(3); break;
+    case "skip": if (mp) debugServer("skip"); else if (S.cyc) { S.cyc.next = bar() + 1; doShift(); } break;
+    case "wave": mp ? debugServer("wave") : window.G.wave(); break;
+    case "boss": mp ? debugServer("boss") : window.G.boss(); break;
+    case "bosshp": if (mp) debugServer("bosshp", { f: 0.5 }); else if (S.boss) S.boss.hp = Math.max(1, S.boss.max * 0.5); else toast("NO BOSS", PAL.amb); break;
+    case "cycle": if (mp) debugServer("cycle"); else if (S.cyc) { S.cyc.count = 0; S.cyc.waveAt = 90; S.cyc.bossAt = 99; } break;
+    case "shop": mp ? debugServer("shop", { now: 1 }) : window.G.shop.force(true); break;
+    case "shopend": mp ? debugServer("shopend") : window.G.shop.exit(); break;
+    case "tape": mp ? debugServer("tape", { d: 4 }) : window.G.tape.spawn(4); break;
+    case "tapeforce": mp ? debugServer("tapeforce", { on: true }) : window.G.tape.force(true); break;
+    case "coins": mp ? debugServer("coins", { d: 100 }) : window.G.coins.set((S.coins | 0) + 100); break;
+    case "kit": if (mp) ["rail", "gren", "vest", "water", "take"].forEach((k2) => debugServer("items", { k: k2 })); else ["rail", "gren", "vest", "water", "take"].forEach((k2) => window.G.give(k2)); break;
+    case "hurt": mp ? debugServer("hurt", { a: 10 }) : window.G.hurt(10); break;
+    case "down": mp ? debugServer("down") : window.G.hurt(999); break;
+    case "downall": mp ? debugServer("downall") : window.G.hurt(999); break;
+    case "bleed": if (mp) debugServer("bleed", { t: 0.2 }); else toast("CO-OP ONLY", PAL.amb); break;
+    case "results": if (mp) debugServer("results"); else toast("CO-OP ONLY", PAL.amb); break;
+    case "rush": if (mp) debugServer("rush"); else toast("CO-OP ONLY", PAL.amb); break;
+    case "aim": window.G.net.aim(); break;
+    case "yaw": window.G.net.freeYaw(); break;
+    case "level0": mp ? debugServer("zone", { ti: 0 }) : window.G.setLevel(0); break;
+    case "level6": mp ? debugServer("zone", { ti: 6 }) : window.G.setLevel(6); break;
+    case "level7": mp ? debugServer("zone", { ti: 7 }) : window.G.setLevel(7); break;
+    case "info": toast((mp ? "COOP" : "SOLO") + "  ZONE " + S.ti + "  EN " + EN.length + "  FPS " + S.fps, PAL.grnL); break;
+  }
+}
+SCREENS.debug = {
+  scroll: 0, maxScroll: 0,
+  draw(c) {
+    const W = UI.W, A = osd(c, NET.run ? "rec" : "pause", "ARROWS SELECT · ENTER ACT · ESC BACK"), rows = DEBUG_ROWS;
+    c.fillStyle = "rgba(4,6,8,0.78)"; c.fillRect(0, 0, W, UI.H);
+    const cols = W >= 520 ? 2 : 1, per = Math.ceil(rows.length / cols), rh = A.bot - A.top >= 240 ? 14 : 12;
+    const pw = Math.round(Math.min(W - 2 * U_M - 6, cols === 2 ? 560 : 300)), need = 22 + per * rh + 4 + 18 + 15 + 6;
+    const ph = Math.min(A.bot - A.top, need), y = Math.round(A.top + (A.bot - A.top - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "DEBUG / DEV", { accent: PAL.amb });
+    const cw = cols === 2 ? (p.w - 10) >> 1 : p.w, vis = cols === 1 ? Math.max(4, Math.floor((p.h - 15 - 25) / rh)) : per;
+    if (cols === 1) {
+      const fi = rows.findIndex((r) => r[0] === UI.focus);
+      if (fi >= 0) { if (fi < this.scroll) this.scroll = fi; if (fi >= this.scroll + vis) this.scroll = fi - vis + 1; }
+      this.maxScroll = Math.max(0, rows.length - vis); this.scroll = clamp(this.scroll, 0, this.maxScroll);
+    } else { this.scroll = 0; this.maxScroll = 0; }
+    rows.forEach((r, i) => {
+      const col = cols === 2 ? Math.floor(i / per) : 0, li = cols === 2 ? i % per : i - this.scroll, shown = li >= 0 && li < vis;
+      if (shown) btn(c, r[0], p.x + col * (cw + 10), p.y + li * rh, cw, r[1], () => debugDo(r[2]), { h: rh - 1, col: PAL.gryL });
+      else UI.items.push({ id: r[0], x: 0, y: -50, w: 0, h: 0, kind: "btn", hid: true, act: () => debugDo(r[2]), label: r[1] });
+    });
+    const by = p.b - 14, status = (NET.run ? (NET.debug ? "SERVER DEBUG ON" : "SERVER DEBUG OFF") : "SOLO") + "  ·  ZONE " + S.ti + "  ·  EN " + EN.length;
+    txt(c, status, p.r, by - 18, NET.run && !NET.debug ? PAL.red : PAL.gry, { al: 1, maxW: p.w });
+    if (!NET.run) txt(c, "GOD " + (S.god ? "ON" : "OFF") + "  ·  SPAWN " + (S.noSpawn ? "OFF" : "ON"), p.r, by - 9, PAL.gryD, { al: 1, maxW: p.w });
+    btn(c, "dBack", p.x, by, Math.min(120, p.w), "BACK", () => this.back(), { h: 14 });
+    if (this.maxScroll) txt(c, (this.scroll ? "▲" : "") + (this.scroll < this.maxScroll ? "▼" : "") + " " + (this.scroll + 1) + "-" + Math.min(rows.length, this.scroll + vis) + "/" + rows.length, p.r, by + 3, PAL.yel, { al: 1, maxW: p.w - 130 });
+  },
+  key(code) {
+    if (!this.maxScroll) return false;
+    const d = code === "ArrowUp" || code === "KeyW" ? -1 : code === "ArrowDown" || code === "KeyS" ? 1 : 0;
+    if (!d) return false;
+    const i = Math.max(0, DEBUG_ROWS.findIndex((r) => r[0] === UI.focus)), n = clamp(i + d, 0, DEBUG_ROWS.length - 1);
+    UI.focus = DEBUG_ROWS[n][0]; this.scroll = clamp(n, 0, this.maxScroll); uiSfx("move"); return true;
+  },
+  back() {
+    const r = DEBUG_RET || { scr: null, mode: S.mode }; DEBUG_RET = null;
+    if (!NET.run && r.mode === "play" && S.mode === "pause") resumeGame(); else uiGo(r.scr || null);
+  },
+};
 // ---------- pause (SP: real pause; co-op: overlay menu, the run continues) ----------
 SCREENS.pause = {
   draw(c) {

@@ -2,7 +2,7 @@
 // v1.4: the project had no localisation layer - every screen kept its Russian text inline. All LEVEL SHOP / item / E-hint
 // strings now live here (one table, one language: Russian). New UI text should be added here instead of inline.
 const LOC = {
-  coin: "◎",
+  coin: "◉",
   key: { use: "E" },
   wpn: ["ПИСТОЛЕТ", "ДРОБОВИК", "РЕЛЬСОТРОН", "БАЗУКА"],
   shop: {
@@ -25,7 +25,7 @@ const LOC = {
   buy: {
     ok: "КУПЛЕНО", coins: "НЕ ХВАТАЕТ КОИНОВ", cap: "УЖЕ МАКСИМУМ", closed: "МАГАЗИН ЗАКРЫТ", far: "ПОДОЙДИ БЛИЖЕ",
     dead: "СЕЙЧАС НЕЛЬЗЯ", item: "ТОВАР НЕДОСТУПЕН", busy: "ПОДОЖДИ", have: "ЕСТЬ", max: "МАКС", need: "НУЖНО",
-    other: "КУПИЛ", price: (n) => n + " ◎",
+    other: "КУПИЛ", price: (n) => n + " ◉",
   },
   used: { water: "МИНДАЛЬНАЯ ВОДА: +40 HP", take: "ВТОРОЙ ДУБЛЬ: +40 HP", vest: "БРОНЕЖИЛЕТ РАЗРУШЕН", railOut: "РЕЛЬСОТРОН РАЗРЯЖЕН", bazookaOut: "БАЗУКА РАЗРЯЖЕНА" },
   coins: { zone: "ЗОНА", kill: "УБИЙСТВО", tape: "КАССЕТА", boss: "BONE ARCHON", run: "КОИНЫ ЗАБЕГА", lost: "КОИНЫ И ПРЕДМЕТЫ СГОРЕЛИ" },

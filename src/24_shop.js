@@ -124,7 +124,7 @@ function hudShopCard(c, M, cx, y, maxW) {
   const ln = wrapSep(LOC.shop.lines[SHOP.line], cw - 8, 2).concat(wrapSep(LOC.shop.sub, cw - 8, 2)), h = 7 * s + 22 + 10 * ln.length; // narrow: wrap, never cut
   c.fillStyle = "rgba(8,7,4,0.78)"; c.fillRect(x0, y - 4, cw, h); c.fillStyle = PAL.yelD; c.fillRect(x0, y - 4, cw, 1); c.fillRect(x0, y - 5 + h, cw, 1);
   for (let yy = y - 3; yy < y - 4 + h; yy += 2) { c.fillStyle = "rgba(255,240,200,0.03)"; c.fillRect(x0, yy, cw, 1); }
-  txt(c, "▶ " + LOC.shop.card.split(" · ")[0], x0 + 4, y - 1, PAL.red); txt(c, "◎ " + coinsGet(), x0 + cw - 4, y - 1, PAL.yel, { al: 1 });
+  txt(c, "▶ " + LOC.shop.card.split(" · ")[0], x0 + 4, y - 1, PAL.red); txt(c, "◉ " + coinsGet(), x0 + cw - 4, y - 1, PAL.yel, { al: 1 });
   shopIcon(c, Math.round(cx - tW / 2 - 6 * s / 2 - 12 * Math.ceil(s / 2)) + jit, y + 9, PAL.yel, Math.ceil(s / 2));
   txt(c, LOC.shop.level, cx + jit + 6, y + 9, PAL.yel, { al: 0.5, s }); let yy = y + 9 + 7 * s + 5;
   const nl = wrapSep(LOC.shop.lines[SHOP.line], cw - 8, 2).length; ln.forEach((l, i) => { txt(c, l, cx, yy, i < nl ? PAL.gryL : PAL.wht, { al: 0.5, maxW: cw - 8 }); yy += 10; });

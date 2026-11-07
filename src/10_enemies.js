@@ -105,9 +105,9 @@ function hitEnemy(e, dmg, dx, dz, kb, head, hx, hy, hz) {
 }
 function killEnemy(e, dx, dz, head) {
   e.dead = true; const k = KINDS[e.kind], s = k.h / 2.15;
-  S.combo++; S.comboT = 2.6; S.maxCombo = Math.max(S.maxCombo, S.combo); S.kills++; coinAdd(BALANCE.coins.kill[e.kind] || 0, "k");
+  S.combo++; S.comboT = 2.6; S.maxCombo = Math.max(S.maxCombo, S.combo); S.kills++; const coins = BALANCE.coins.kill[e.kind] || 0; coinAdd(coins, "k");
   const mult = 1 + Math.min(S.combo - 1, 40) * 0.1, pts = Math.round((k.score + (head ? 50 : 0)) * mult); S.score += pts;
-  S.pops.push({ x: e.hx, y: e.hy + 0.3, z: e.hz, txt: (head ? "◆+" : "+") + pts, t: 0.9 });
+  S.pops.push({ x: e.hx, y: e.hy + 0.3, z: e.hz, txt: "+" + coins + NARROW_SPACE + LOC.coin, t: 0.9 });
   AUDIO.shatter(e.x, e.z); AUDIO.hit(true);
   const cnt = Math.round(38 * k.w * s), sy = Math.sin(e.yaw), cy = Math.cos(e.yaw), eye = S.L.th.eyes;
   for (let i = 0; i < cnt; i++) {

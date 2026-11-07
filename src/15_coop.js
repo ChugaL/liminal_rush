@@ -392,7 +392,7 @@ function coopEvent(e, st) {
       for (let i = 0; i < 2; i++) addVoxel(x, y, z, dx * rand(1, 4) + rand(-1, 1), rand(0.5, 3), dz * rand(1, 4) + rand(-1, 1), rand(0.04, 0.08), 0.03, 0.03, 0.035, 0, rand(1, 2));
       spawnSpark(x, y, z, dx * 3 + rand(-2, 2), rand(0, 3), dz * 3 + rand(-2, 2), c, 0.25, 0.02); break; }
     case "ek": { const en = coopEnemyGone(e.i); if (en) { coopKillFx(en, e.dx / 100, e.dz / 100); CR.kills.set(e.i, [en.hx, en.hy, en.hz]); if (CR.kills.size > 40) CR.kills.delete(CR.kills.keys().next().value); }
-      if (me) { S.killT = 0.18; S.kills++; if (en) S.pops.push({ x: en.hx, y: en.hy + 0.3, z: en.hz, txt: (e.hd ? "◆+" : "+") + e.pts, t: 0.9 }); } break; }
+      if (me) { S.killT = 0.18; S.kills++; if (en) { const coins = BALANCE.coins.kill[en.kind] || 0; S.pops.push({ x: en.hx, y: en.hy + 0.3, z: en.hz, txt: "+" + coins + NARROW_SPACE + LOC.coin, t: 0.9 }); } } break; }
     case "er": coopEnemyGone(e.i); break;
     case "et": { const en = CR.em.get(e.i); if (en) { en.buf.length = 0; en.buf.push({ t: st, x: e.x / 100, y: 0, z: e.z / 100, yaw: en.yaw, st: en.state, snap: true }); } break; }
     case "sh": coopRemoteShot(e); break;
