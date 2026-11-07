@@ -30,6 +30,10 @@ ok((await ev("G.AUDIO.ctx.state")) === "running", "AudioContext running");
 // 1) music level: new default vs the old mix (0.70 x 0.55 on the music bus)
 const mNew = await meterAvg(2500, "mRms"); await ev("G.AUDIO.music.gain.value = 0.7 * 0.55"); const mOld = await meterAvg(2500, "mRms"); await ev("G.AUDIO.setVolumes(0.6, 0.85, 0.6, 0.7)");
 ok(mNew.avg > 0.002 && mNew.avg < mOld.avg * 0.7, "music quieter: RMS " + mNew.avg.toFixed(4) + " vs old " + mOld.avg.toFixed(4) + " (" + db(mNew.avg, mOld.avg) + " dB)");
+// music 0 also mutes the zone ambience (lamp hum / fridge / underwater loop), nothing musical is left behind
+await ev("G.AUDIO.setVolumes(0, 0.85, 0.6, 0.7); G.AUDIO.setAmbience('hum')"); await sleep(1600);
+const bg0 = await meterAvg(1200, "rms"); ok(bg0.max < 0.003, "music volume 0 -> background ambience silent too (RMS max " + bg0.max.toExponential(1) + ")");
+await ev("G.AUDIO.setVolumes(0.6, 0.85, 0.6, 0.7)");
 // 2) tape tracking cue: hum + beeps; nearer = faster + higher; panned
 const beeps = async (n, ms) => { const t0 = Date.now(); let b = []; while (Date.now() - t0 < ms) { b = (await log()).filter((e) => e.k === "beep"); if (b.length >= n) break; await sleep(150); } return b; };
 const ivg = (b) => (b.length > 1 ? ((b[b.length - 1].g - b[0].g) * 1000) / (b.length - 1) : 9999); // game-time interval (ms)

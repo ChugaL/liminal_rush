@@ -41,6 +41,7 @@ const ARR = {
 };
 const ZONE_FADE = 32; // steps (2 bars) of crossfade between arrangements
 const MUSIC_K = 0.36; // music bus scale (was 0.55): music sits ~4 dB lower under the game, the slider still goes 0..1
+const AMB_K = 1.4; // zone ambience trim: keeps its old loudness at the default music 0.6 (it now follows the music slider)
 class AudioBase { // engine core + music (sfx: 06b_audio_sfx.js; split so no source file exceeds 64 KB)
   constructor() { this.ctx = null; this.musicVol = 0.6; this.sfxVol = 0.85; this.alarmVol = 0.6; this.stingVol = 0.7; this.trk = null; this.hpNext = 0; this.log = null; this.zl = [{ k: "backrooms", s0: -1e9, len: 0 }]; this.prep = -1; this.mix = ARR.backrooms; this.rage = false; this.rageOn = false; this.zp = null; this.intensity = 0; this.kicks = []; this.amb = []; this.ambType = ""; this.lx = 0; this.lz = 0; this.rx = 1; this.rz = 0; this.playing = false; }
   init() {
@@ -69,6 +70,8 @@ class AudioBase { // engine core + music (sfx: 06b_audio_sfx.js; split so no sou
     this.stingG = ctx.createGain(); this.stingG.gain.value = this.stingVol * 0.9;
     const tap = (node) => { const a = ctx.createAnalyser(); a.fftSize = 2048; node.connect(a); return a; }; this.cueAn = tap(this.cue); this.alAn = tap(this.alarmG); this.stAn = tap(this.stingG);
     this.sfx = ctx.createGain(); this.sfx.gain.value = this.sfxVol; this.sfx.connect(this.lp);
+    // zone ambience (lamp hum, shop fridge, underwater, storm) follows the music slider too: at МУЗЫКА 0 the background is silent
+    this.ambG = ctx.createGain(); this.ambG.gain.value = this.musicVol * AMB_K; this.ambG.connect(this.sfx);
     const len = ctx.sampleRate * 2; this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate); const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     const ir = ctx.createBuffer(2, ctx.sampleRate * 2.2, ctx.sampleRate); for (let c = 0; c < 2; c++) { const b = ir.getChannelData(c); for (let i = 0; i < b.length; i++) b[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / b.length, 3.2); }
     this.verb = ctx.createConvolver(); this.verb.buffer = ir; this.verbGain = ctx.createGain(); this.verbGain.gain.value = 0.5; this.verb.connect(this.verbGain).connect(this.lp);
@@ -83,7 +86,7 @@ class AudioBase { // engine core + music (sfx: 06b_audio_sfx.js; split so no sou
   get now() { return this.ctx ? this.ctx.currentTime : performance.now() / 1000; }
   setVolumes(m, s, a, sg) {
     this.musicVol = m; this.sfxVol = s; if (a !== undefined) this.alarmVol = a; if (sg !== undefined) this.stingVol = sg;
-    if (this.ctx) { const p = this.paused; this.music.gain.value = p ? 0 : m * MUSIC_K; this.musicW.gain.value = p ? 0 : m * MUSIC_K; this.sfx.gain.value = p ? 0 : s; this.uiG.gain.value = s * 0.9; this.cue.gain.value = p ? 0 : s; this.alarmG.gain.value = p ? 0 : this.alarmVol; this.stingG.gain.value = p ? 0 : this.stingVol * 0.9; }
+    if (this.ctx) { const p = this.paused; this.music.gain.value = p ? 0 : m * MUSIC_K; this.musicW.gain.value = p ? 0 : m * MUSIC_K; this.sfx.gain.value = p ? 0 : s; this.ambG.gain.value = m * AMB_K; this.uiG.gain.value = s * 0.9; this.cue.gain.value = p ? 0 : s; this.alarmG.gain.value = p ? 0 : this.alarmVol; this.stingG.gain.value = p ? 0 : this.stingVol * 0.9; }
   }
   // solo pause: mute the game (UI sounds keep working through their own bus)
   pauseFx(on) { this.paused = !!on; if (!this.ctx) return; const t = this.now, k = on ? 0 : 1; this.music.gain.setTargetAtTime(k * this.musicVol * MUSIC_K, t, 0.05); this.musicW.gain.setTargetAtTime(k * this.musicVol * MUSIC_K, t, 0.05); this.sfx.gain.setTargetAtTime(k * this.sfxVol, t, 0.05);

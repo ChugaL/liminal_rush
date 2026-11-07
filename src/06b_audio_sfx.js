@@ -140,12 +140,12 @@ class AudioEngine extends AudioBase {
     const add = (nodes, g) => { nodes.forEach((n) => n.start(t)); this.amb.push({ nodes, g }); };
     const loopNoise = () => { const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; return s; };
     if (type === "hum" || type === "buzz") { const g = this.gain(0.0001, t); g.gain.setTargetAtTime(type === "hum" ? 0.05 : 0.035, t, 0.5); const a = this.osc("sawtooth", 60, t), b = this.osc("sine", 120, t), c = this.osc("square", 120, t), lp = this.filt("lowpass", 320, 1, t), bp = this.filt("bandpass", 2400, 12, t), cg = this.gain(0.12, t);
-      a.connect(lp); b.connect(lp); c.connect(bp).connect(cg).connect(g); lp.connect(g); g.connect(this.sfx); add([a, b, c], g); }
+      a.connect(lp); b.connect(lp); c.connect(bp).connect(cg).connect(g); lp.connect(g); g.connect(this.ambG); add([a, b, c], g); }
     if (type === "shop") { // LEVEL SHOP: fridge compressor hum (slow wobble) + thin fluorescent buzz
       const g = this.gain(0.0001, t); g.gain.setTargetAtTime(0.06, t, 0.8); const a = this.osc("sine", 50, t), b = this.osc("triangle", 100, t), c = this.osc("sawtooth", 120, t), lp = this.filt("lowpass", 260, 1, t), bp = this.filt("bandpass", 3100, 14, t), cg = this.gain(0.08, t);
-      const wob = this.osc("sine", 0.23, t), wg = this.gain(0.35, t), mg = this.gain(0.65, t); wob.connect(wg).connect(mg.gain); a.connect(lp); b.connect(lp); lp.connect(mg).connect(g); c.connect(bp).connect(cg).connect(g); g.connect(this.sfx); add([a, b, c, wob], g); }
-    if (type === "under") { const g = this.gain(0.0001, t); g.gain.setTargetAtTime(0.25, t, 0.5); const n = loopNoise(), lp = this.filt("lowpass", 220, 1, t); n.connect(lp).connect(g).connect(this.sfx); add([n], g); }
-    if (type === "storm") { const g = this.gain(0.0001, t); g.gain.setTargetAtTime(0.14, t, 0.5); const n = loopNoise(), hp = this.filt("bandpass", 3000, 0.5, t); n.connect(hp).connect(g).connect(this.sfx); const n2 = loopNoise(), lp = this.filt("lowpass", 260, 1, t), g2 = this.gain(1.4, t); n2.connect(lp).connect(g2).connect(g); add([n, n2], g); }
+      const wob = this.osc("sine", 0.23, t), wg = this.gain(0.35, t), mg = this.gain(0.65, t); wob.connect(wg).connect(mg.gain); a.connect(lp); b.connect(lp); lp.connect(mg).connect(g); c.connect(bp).connect(cg).connect(g); g.connect(this.ambG); add([a, b, c, wob], g); }
+    if (type === "under") { const g = this.gain(0.0001, t); g.gain.setTargetAtTime(0.25, t, 0.5); const n = loopNoise(), lp = this.filt("lowpass", 220, 1, t); n.connect(lp).connect(g).connect(this.ambG); add([n], g); }
+    if (type === "storm") { const g = this.gain(0.0001, t); g.gain.setTargetAtTime(0.14, t, 0.5); const n = loopNoise(), hp = this.filt("bandpass", 3000, 0.5, t); n.connect(hp).connect(g).connect(this.ambG); const n2 = loopNoise(), lp = this.filt("lowpass", 260, 1, t), g2 = this.gain(1.4, t); n2.connect(lp).connect(g2).connect(g); add([n, n2], g); }
   }
 }
 const AUDIO = new AudioEngine();
