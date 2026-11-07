@@ -84,7 +84,7 @@ function rocketLaunch(c) {
   WP.flashes.push({ t: 0.08, max: 0.08, rot: Math.random() * TAU, s: 0.32 }); AUDIO.rocketFire();
 }
 function updateRockets(dt) {
-  if (!S.L) return;
+  if (!S.L || (NET.run && CR.cassRw)) return; // КАССЕТНИК rewind: positions come from the server
   for (let i = S.rockets.length - 1; i >= 0; i--) {
     const g = S.rockets[i];
     if (g.stopped) g.t += dt;
@@ -124,7 +124,7 @@ function coopGrenPred(w) {
   g.p = NET.id; g.g = w.gn; g.id = 0; S.grens.push(g); AUDIO.grenThrow(); WP.recoil = Math.min(1.6, WP.recoil + 0.2);
 }
 function updateGrens(dt) {
-  const G = BALANCE.grenade, list = S.grens; if (!list || !S.L) return;
+  const G = BALANCE.grenade, list = S.grens; if (!list || !S.L || (NET.run && CR.cassRw)) return;
   for (let i = list.length - 1; i >= 0; i--) {
     const g = list[i], sp = Math.abs(g.vx) + Math.abs(g.vy) + Math.abs(g.vz);
     if (grenStep(g, dt, S.L) && sp > 2.5) AUDIO.grenBounce(g.x, g.z);

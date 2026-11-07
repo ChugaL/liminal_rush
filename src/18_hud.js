@@ -96,9 +96,10 @@ function hudTR(c) {
 }
 function hudBoss(c) {
   const b = S.boss; if (!b || b.gone) return; const W = UI.W, m = U_M, bw = Math.round(clamp(W - 2 * 112, 80, 260)), bx = (W - bw) >> 1, en = !!b.enraged;
-  txt(c, "BONE ARCHON" + (en ? " !!" : ""), W / 2, m, en ? (blinkOn() ? PAL.red : PAL.amb) : PAL.gryL, { al: 0.5, maxW: bw });
+  const rage = cassIs(b) && b.state === "fight" && b.phase === "rage_play", rw = cassRewinding(b); // КАССЕТНИК: rage = red blinking name (readable without the VHS effect)
+  txt(c, bossName() + (en ? " !!" : "") + (rw ? " ◀◀" : ""), W / 2, m, en || rage ? (blinkOn() ? PAL.red : PAL.amb) : rw ? "#7fe8e8" : PAL.gryL, { al: 0.5, maxW: bw });
   const k = clamp(b.hp / b.max, 0, 1); c.fillStyle = "#000"; c.fillRect(bx - 1, m + 9, bw + 2, 6); c.fillStyle = PAL.redD; c.fillRect(bx, m + 10, bw, 4);
-  c.fillStyle = S.bossHitT > 0 ? PAL.wht : en ? PAL.red : PAL.amb; c.fillRect(bx, m + 10, Math.round(bw * k), 4);
+  c.fillStyle = S.bossHitT > 0 ? PAL.wht : en || rage ? PAL.red : PAL.amb; c.fillRect(bx, m + 10, Math.round(bw * k), 4);
   c.fillStyle = "rgba(0,0,0,0.5)"; for (let x = bx + 8; x < bx + bw; x += 8) c.fillRect(x, m + 10, 1, 4);
   reserve(bx - 2, m - 1, bw + 4, 17);
 }
@@ -210,7 +211,7 @@ function hudMsgs() {
   else if (mp && pt - NET.lastMsg > NETCFG.lostWarnMs) L.push({ p: 88, lines: [["СЛАБЫЙ СИГНАЛ · ЖДЁМ СЕРВЕР…", bl ? PAL.amb : PAL.wht]] });
   // countdowns
   if (mp && S.steps < 0) { const t = -S.steps * STEP_DUR; L.push({ p: 80, lines: [["ПРИГОТОВЬТЕСЬ", PAL.wht]], num: Math.ceil(t), f: Math.ceil(t) - t }); }
-  else if (mp && CR.pend) { const rem = (CR.pend.at - S.steps) * STEP_DUR; if (rem > 0 && rem <= 3.4) L.push({ p: 80, lines: [[ZKIND[CR.pend.k] || "SHIFT", PAL.wht]], num: Math.ceil(rem), f: Math.ceil(rem) - rem }); }
+  else if (mp && CR.pend && CR.pend.k !== "tape") { const rem = (CR.pend.at - S.steps) * STEP_DUR; if (rem > 0 && rem <= 3.4) L.push({ p: 80, lines: [[ZKIND[CR.pend.k] || "SHIFT", PAL.wht]], num: Math.ceil(rem), f: Math.ceil(rem) - rem }); }
   else if (!mp && S.cyc && !S.boss && !S.bossSeq && !(S.wave && S.wave.phase === 0)) { const tgt = S.wave ? S.wave.end : S.shop ? S.shop.end : S.cyc.next * 16, rem = (tgt - S.steps) * STEP_DUR;
     const lb = S.wave ? "ВСПЛЫТИЕ" : S.shop ? LOC.shop.closing : soloNextKind() === "shop" ? LOC.shop.next : "SHIFT";
     if (rem > 0 && rem <= 3.2) L.push({ p: 80, lines: [[lb, PAL.wht]], num: Math.ceil(rem), f: Math.ceil(rem) - rem }); }
@@ -323,7 +324,7 @@ function hudResults(c, fin) {
   c.fillStyle = "rgba(0,0,0,0.7)"; c.fillRect(0, 0, W, H); osdCorners(c, vic ? "play" : "stop");
   const ph = Math.min(H - 2 * m - 24, 22 + 12 + 10 + n * rh + 6 + 22), y = Math.round((H - ph) / 2);
   const p = panel(c, (W - pw) / 2, y, pw, ph, vic ? "ЦИКЛ " + (fin.loop + 1) + " ПРОЙДЕН" : "КОМАНДА ПАЛА", { accent: vic ? PAL.yel : PAL.red });
-  txt(c, (vic ? "BONE ARCHON УНИЧТОЖЕН" : "ВСЕ DOWNED · ЦИКЛ " + (fin.loop + 1)) + " · КОМАНДА " + (fin.ts | 0), p.x, p.y, vic ? PAL.grnL : PAL.amb, { maxW: p.w });
+  txt(c, (vic ? bossName() + " УНИЧТОЖЕН" : "ВСЕ DOWNED · ЦИКЛ " + (fin.loop + 1)) + " · КОМАНДА " + (fin.ts | 0), p.x, p.y, vic ? PAL.grnL : PAL.amb, { maxW: p.w });
   scoreTable(c, p.x, p.y + 12, p.w, fin.st || CR.tb, rh);
   const left = Math.max(0, Math.ceil((fin.u - now) / 1000)), act = (room ? room.pl.filter((q) => q.cn && !q.sp) : []).length || 1, voted = CR.votes.has(NET.id);
   txt(c, (vic ? "СЛЕДУЮЩИЙ ЦИКЛ (СЛОЖНЕЕ) ЧЕРЕЗ " : "ПЕРЕЗАПУСК ЧЕРЕЗ ") + left + " С", p.x, p.b - 17, PAL.wht, { maxW: p.w });
@@ -336,9 +337,9 @@ function hudVictory(c) {
   const v = S.victory; if (!v || NET.run) return false; const a = S.real - v.at; if (a > 6.5) { S.victory = null; return false; }
   const W = UI.W, m = U_M, pw = Math.round(Math.min(W - 2 * (m + 4), 280)), ph = 22 + 4 * 9 + 6, y = Math.round(Math.max(m + 44, UI.H * 0.18));
   const p = panel(c, (W - pw) / 2, y, pw, ph, "ЦИКЛ " + v.loop + " ПРОЙДЕН", { accent: PAL.yel });
-  txt(c, "BONE ARCHON УНИЧТОЖЕН", W / 2, p.y, PAL.grnL, { al: 0.5, maxW: p.w });
+  txt(c, bossName() + " УНИЧТОЖЕН", W / 2, p.y, PAL.grnL, { al: 0.5, maxW: p.w });
   txt(c, "ОЧКИ " + S.score + " · УБИЙСТВ " + S.kills + " · " + tc(S.time), W / 2, p.y + 9, PAL.wht, { al: 0.5, maxW: p.w });
   txt(c, "ЦИКЛ " + (v.loop + 1) + " — ВРАГИ СИЛЬНЕЕ", W / 2, p.y + 18, blinkOn() ? PAL.yel : PAL.amb, { al: 0.5, maxW: p.w });
-  txt(c, LOC.coin + " " + coinsGet() + " · +" + BALANCE.coins.boss + " ЗА BONE ARCHON", W / 2, p.y + 27, PAL.yel, { al: 0.5, maxW: p.w });
+  txt(c, LOC.coin + " " + coinsGet() + " · +" + BALANCE.coins.boss + " ЗА " + bossName(), W / 2, p.y + 27, PAL.yel, { al: 0.5, maxW: p.w });
   return true;
 }

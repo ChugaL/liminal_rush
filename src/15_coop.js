@@ -4,7 +4,7 @@
 const CMD_DT = 1 / NETCFG.cmdHz, STEP_MS = STEP_DUR * 1000, CAM = { ox: 0, oy: 0, oz: 0, ix: 0, iy: 0, iz: 0 };
 const SNAP_MS = 1000 / NETCFG.snapHz, SNAP_TICKS = Math.max(1, Math.round(NETCFG.tickHz / NETCFG.snapHz));
 const _ages = new Float32Array(32), _seen = new Set();
-const ZLBL = ["", "SHIFT", "FLOOD", "SURFACE", "BREACH", "IMPACT", LOC.shop.next, ""], BST = ["descend", "idle", "laser", "volley", "summon", "slam", "dying"];
+const ZLBL = ["", "SHIFT", "FLOOD", "SURFACE", "BREACH", "IMPACT", LOC.shop.next, ""], BST = ["descend", "idle", "laser", "volley", "summon", "slam", "dying", "fight"];
 const DIRS_C = new Float32Array(64), _cq = [0, 0, 0, 0], IP = { a: null, b: null, f: 0 };
 const CR = { seq: 0 };
 function crReset() {
@@ -49,7 +49,7 @@ function ipReset() { CR.ipx = P.x; CR.ipy = P.y; CR.ipz = P.z; CAM.ix = CAM.iy =
 // ---------- zones ----------
 function zkey(z) { return z.ti + ":" + z.seed + ":" + JSON.stringify(z.keeps); }
 function coopBuildLevel(z) {
-  const L = buildLevel(z.ti, { seed: z.seed, keeps: z.keeps.map((k) => ({ x: k[0], z: k[1] })), storm: z.ti === 7 });
+  const L = buildLevel(z.ti, { seed: z.seed, keeps: z.keeps.map((k) => ({ x: k[0], z: k[1] })), storm: z.ti === 7, open: !!z.o });
   L.netKey = zkey(z); L.expectH = z.h; L.hashOk = gridHash(L) === z.h; return L;
 }
 function coopUseLevel(L, quiet, o) {
@@ -67,7 +67,8 @@ function coopSwap() {
   if (k === "shop") { // LEVEL SHOP: the server removes every enemy / projectile / pickup and lines the team up at the entrance
     for (const e of EN) e.dead = true; EN.length = 0; CR.em.clear(); S.picks = []; S.grens = []; CR.fb.clear(); CR.frz = 0; S.banner = null; S.warn = null;
     CR.sp = [pz.at, pz.at + BALANCE.shop.steps]; }
-  coopUseLevel(L, k === "storm" || k === "flood" || k === "shop", { at: pz.at }); // music: crossfade starts on the swap step (same on every client)
+  coopUseLevel(L, k === "storm" || k === "flood" || k === "shop", { at: pz.at, tape: k === "tape" });
+  if (k === "tape") { CR.fb.clear(); CR.rings.length = 0; cassWorldFx(); } // КАССЕТНИК tape world (the server cleared them too) // music: crossfade starts on the swap step (same on every client)
   if (k === "shop") { const pl = NET.room ? NET.room.pl : [], i = Math.max(0, pl.findIndex((q) => q.id === NET.id)), sp = shopSpawnPos(i, Math.max(1, pl.length));
     if (!CR.dead && !CR.spec) Object.assign(P, { x: sp.x, z: sp.z, y: 0, vx: 0, vy: 0, vz: 0, slideT: 0 }); P.yaw = 0; P.pitch = 0; CR.cmdQ.length = 0; CR.shopN++; shopEnterFx(CR.shopN); }
   if (k === "shopx") { CR.sp = 0; shopExitFx(); }
@@ -85,7 +86,7 @@ function coopKeyframe(m) {
   if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {}
   if (CR.nextL) freeLevel(CR.nextL);
   const prevYaw = P.yaw, resume = m.why === "resume" && NET.run;
-  crReset(); tapeReset(); NET.run = true; CR.why = m.why;
+  crReset(); tapeReset(); NET.run = true; CR.why = m.why; CR.cassRw = false; cassSndOff();
   EN.length = 0; clearFX();
   Object.assign(S, { score: 0, kills: 0, combo: 0, comboT: 0, maxCombo: 0, time: m.time || 0, loop: m.loop, picks: [], fbs: [], rings: [], pops: [], hurtDirs: [], boss: null, bossSeq: null, wave: null, bossLight: null,
     trauma: 0, flash: 0, hurt: 0, flood: 0, floodY: 0, slowT: 0, timeScale: 1, deadT: 0, banner: null, warn: null, lightsOut: 0, gPulse: 0, glitch: 0, god: false, noSpawn: false, hideVM: false, sharks: [] });
@@ -99,11 +100,11 @@ function coopKeyframe(m) {
   if (m.ms) CR.ms = m.ms; if (m.ru) CR.ru = m.ru; if (m.sf) CR.sf = m.sf;
   for (const a of m.pl || []) coopPl(a, m.st);
   for (const a of m.en || []) coopEnemyNew(a[0], a[6] | 0, a[1] / 100, a[2] / 100, a[3] / 100, a[4] / 100, a[5], m.st, false);
-  if (m.b) { coopBossSpawn(m.b[11], true); S.boss.max = m.bmax || m.b[12]; coopBossSnap(m.b, m.st); }
+  if (m.b) { coopBossSpawn(m.b[11], true, m.b[20] === 1 ? "cassette" : "archon"); S.boss.max = m.bmax || m.b[12]; coopBossSnap(m.b, m.st); }
   for (const k of m.picks || []) S.picks.push({ id: k[0], x: k[1] / 100, y: k[2] / 100, z: k[3] / 100, t: 1, vy: 0 });
   for (const f of m.fbs || []) CR.fb.set(f[0], { x: f[1] / 100, y: f[2] / 100, z: f[3] / 100, vx: f[4] / 100, vy: f[5] / 100, vz: f[6] / 100, t0: m.st, o: { x: 0, y: 0, z: 0, t: 0 } });
   for (const r of m.rings || []) CR.rings.push({ x: r[0] / 100, z: r[1] / 100, r0: r[2] / 100, s: r[3] / 100, mx: r[4], t0: m.st, o: { x: 0, z: 0, r: 0, max: 1 } });
-  const pz = m.pend; if (pz) { CR.pend = { ti: pz.ti, at: pz.at, k: pz.k }; if (pz.sent) CR.nextL = coopBuildLevel({ ti: pz.ti, seed: pz.seed, keeps: pz.keeps, h: pz.h }); }
+  const pz = m.pend; if (pz) { CR.pend = { ti: pz.ti, at: pz.at, k: pz.k }; if (pz.sent) CR.nextL = coopBuildLevel({ ti: pz.ti, seed: pz.seed, keeps: pz.keeps, h: pz.h, o: pz.k === "tape" }); }
   if (m.wave && m.wave.phase >= 0) S.wave = { phase: m.wave.phase, start: m.wave.start, yaw: waveYawFor(m.wave.start), floodT: -1, end: m.wave.end, p: 0 };
   if (m.bseq && m.bseq.phase === 0) CR.bseq = { warnAt: m.bseq.warnAt, at: m.bseq.at, warned: false };
   if (m.results) { CR.results = Object.assign({ loop: m.loop }, m.results); AUDIO.setZone("victory", 0, true); }
@@ -122,6 +123,7 @@ function coopKeyframe(m) {
   if (m.defeat && !CR.upPicked) { CR.upPicked = true; upOpen(); } // reconnect / join during the defeat screen: offer the progression pick
 }
 function coopEndRun() {
+  cassSndOff(); CR.cassRw = false;
   NET.run = false; tapeReset(); CR.frz = 0; CR.sp = 0; railChargeSnd(false); clearItemsFX(); coinsReset(); wClearItems(WP); SHOP.aim = null; SHOP.wasIn = false; // run-only coins / items if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {} CR.laserSnd = null;
   if (CR.nextL) { freeLevel(CR.nextL); CR.nextL = null; }
   EN.length = 0; CR.rp.clear(); CR.em.clear(); CR.fb.clear(); CR.pings.length = 0;
@@ -146,7 +148,7 @@ function coopReconcile(m) {
   while (CR.cmdQ.length && CR.cmdQ[0].s <= m.ack) CR.cmdQ.shift();
   const ox = P.x, oy = P.y, oz = P.z;
   if (!coopApplyMe(m.me, m.w)) { CR.cmdQ.length = 0; return; }
-  if (CR.defeat) CR.cmdQ.length = 0;
+  if (CR.defeat || CR.cassRw) CR.cmdQ.length = 0; // КАССЕТНИК rewind: the server moves the body, nothing to replay
   const yaw = P.yaw, pitch = P.pitch;
   for (const c of CR.cmdQ) { P.yaw = c.yaw; P.pitch = c.pitch; netStep(P, WP, c.b, CMD_DT, S.L, c.mods, null); }
   P.yaw = yaw; P.pitch = pitch;
@@ -189,6 +191,7 @@ function coopSnap(m) {
   for (const a of m.en) { got.add(a[0]); let e = CR.em.get(a[0]); if (!e) e = coopEnemyNew(a[0], a[6] | 0, a[1] / 100, a[2] / 100, a[3] / 100, a[4] / 100, a[5], m.st, false); else coopEnemySample(e, m.st, a[1] / 100, a[2] / 100, a[3] / 100, a[4] / 100, a[5]); }
   for (const e of EN) if (!got.has(e.id)) { const l = e.buf[e.buf.length - 1]; if (l && l.t < m.st) coopEnemySample(e, m.st, l.x, l.y, l.z, l.yaw, l.st); }
   coopBossSnap(m.b, m.st);
+  if (m.rw) coopRwLists(m.rw, m.st, true); // rewind: projectiles shown where the server restored them
   CR.ru = m.ru; CR.sf = m.sf; CR.ts = m.ts; CR.ne = m.ne; if (m.tb) CR.tb = m.tb; if (m.ms) CR.ms = m.ms; CR.rv = m.rv;
   if (m.cn !== undefined) S.coins = coinClean(m.cn); if (m.sp !== undefined) CR.sp = m.sp ? [m.sp[0], m.sp[1]] : 0; // run coins (personal) + LEVEL SHOP window
   coopReconcile(m);
@@ -205,10 +208,10 @@ const CR_FX = { slide: MOVEFX.slide, jump: MOVEFX.jump, land: MOVEFX.land,
 function coopCmd(held) {
   const b = held | CR.hb; CR.hb = 0;
   const yaw = Math.round(P.yaw * 1e4) / 1e4, pitch = Math.round(clamp(P.pitch, -1.53, 1.53) * 1e4) / 1e4, ru = rushOn();
-  const mods = { spd: (ru ? BALANCE.rush.moveSpeed : 1) * upMul(UPG, "spd"), rate: (ru ? BALANCE.rush.fireRate : 1) * upMul(UPG, "rate"), jump: upMul(UPG, "jump"), crawl: CR.downed, canFire: S.steps >= 0 };
+  const mods = { spd: (ru ? BALANCE.rush.moveSpeed : 1) * upMul(UPG, "spd"), rate: (ru ? BALANCE.rush.fireRate : 1) * upMul(UPG, "rate"), jump: upMul(UPG, "jump"), crawl: CR.downed, canFire: S.steps >= 0 && !CR.cassRw };
   if (bossSolid(S.boss)) { mods.bx = S.boss.x; mods.bz = S.boss.z; } // solid boss body (the server does the same)
   const c = { s: CR.seq++, b, yaw, pitch, mods };
-  if (!CR.dead && !CR.spec && !CR.defeat && S.L) {
+  if (!CR.dead && !CR.spec && !CR.defeat && !CR.cassRw && S.L) { // КАССЕТНИК rewind: no movement prediction (the server rewinds the body)
     const ly = P.yaw, lp = P.pitch; P.yaw = yaw; P.pitch = pitch; CR.curCmd = c;
     netStep(P, WP, b, CMD_DT, S.L, mods, CR_FX);
     P.yaw = ly; P.pitch = clamp(lp + CR.kick, -1.53, 1.53); CR.kick = 0;
@@ -295,25 +298,31 @@ function coopKillFx(e, dx, dz) {
 }
 function coopShooter(id) { if (id === NET.id) return P; return CR.rp.get(id) || P; }
 // ---------- boss ----------
-function coopBossSpawn(hp, quiet) {
+function coopBossSpawn(hp, quiet, kind) {
   coopLaserOff(S.boss); // never orphan a running laser hum
+  S.bossKind = kind || "archon";
+  if (kind === "cassette") { S.boss = cassNew(hp, 0, 0); CR.bbuf.length = 0; if (!quiet) AUDIO.cassInsert(28, 28);
+    if (S.bossLight) { const i = S.trans.indexOf(S.bossLight); if (i >= 0) S.trans.splice(i, 1); }
+    S.bossLight = { x: 28, y: 7, z: 28, r: 1, g: 0.3, b: 0.75, i: 2.2, range: 16, life: 1, max: 1, sticky: true }; S.trans.push(S.bossLight); return; }
   S.boss = { x: 28, z: 28, y: 34, yaw: 0, hp, max: hp, state: "descend", st: 0, t: 0, flash: 0, enraged: false, headYaw: 0, headPitch: 0, jaw: 0.5, armL: 0, armR: 0, charge: 0,
     sph: [], eyes: [[0, 0, 0], [0, 0, 0]], mouth: [0, 0, 0], handL: [0, 0, 0], handR: [0, 0, 0], laser: null, dyingT: 0, gone: false, tgt: 0 };
   CR.bbuf.length = 0; if (!quiet) AUDIO.roar(28, 28, 3.2);
   if (S.bossLight) { const i = S.trans.indexOf(S.bossLight); if (i >= 0) S.trans.splice(i, 1); }
   S.bossLight = { x: 28, y: 7, z: 28, r: 1, g: 0.3, b: 0.05, i: 2.5, range: 20, life: 1, max: 1, sticky: true }; S.trans.push(S.bossLight);
 }
-function coopLaserOff(b) { if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {} CR.laserSnd = null; if (CR.laserLt) CR.laserLt.life = 0; CR.laserLt = null; if (b) b.laser = null; }
-function coopBossGone() { coopLaserOff(S.boss); if (S.bossLight) { S.bossLight.sticky = false; S.bossLight.life = 0.4; S.bossLight.max = 0.4; } S.bossLight = null; S.boss = null; CR.bbuf.length = 0; }
+function coopLaserOff(b) { cassSndOff(); if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {} CR.laserSnd = null; if (CR.laserLt) CR.laserLt.life = 0; CR.laserLt = null; if (b) b.laser = null; }
+function coopBossGone() { coopLaserOff(S.boss); if (S.bossLight) { S.bossLight.sticky = false; S.bossLight.life = 0.4; S.bossLight.max = 0.4; } S.bossLight = null; S.boss = null; CR.bbuf.length = 0; CR.cassRw = false; }
 function coopBossSnap(b, st) {
   if (!b) { if (S.boss && !S.boss.gone) coopBossGone(); return; }
-  if (!S.boss || S.boss.gone) coopBossSpawn(b[11], true);
+  const kind = b[20] === 1 ? "cassette" : "archon"; if (!S.boss || S.boss.gone || (S.boss.kind || "archon") !== kind) coopBossSpawn(b[11], true, kind);
+  CR.cassRw = kind === "cassette" && b[10] === 7 && b[21] === 5; // latest server state (not the delayed display): gates prediction / firing
   const l = CR.bbuf[CR.bbuf.length - 1]; if (l && st <= l.t) l.a = b; else CR.bbuf.push({ t: st, a: b, snap: false }); if (CR.bbuf.length > 20) CR.bbuf.shift();
   S.boss.hp = b[11]; S.boss.max = b[12];
 }
 function coopBoss(dt, rt) {
   const b = S.boss; if (!b || b.gone) return;
   const ip = interp(CR.bbuf, rt, 0);
+  if (b.kind === "cassette") { coopCass(b, dt, ip); return; }
   if (ip) {
     const A = ip.a.a, B = ip.b.a, f = ip.f, L = (i, s) => (A[i] + (B[i] - A[i]) * f) / s, C = f >= 1 ? B : A;
     b.x = L(0, 100); b.y = L(1, 100); b.z = L(2, 100); b.yaw = lerpAng(A[3] / 1000, B[3] / 1000, f); b.headYaw = L(4, 1000); b.headPitch = L(5, 1000); b.jaw = L(6, 1000); b.armL = L(7, 1000); b.armR = L(8, 1000); b.charge = L(9, 1000); b.t = L(18, 1000);
@@ -348,6 +357,28 @@ function coopBoss(dt, rt) {
     b.dyingT += dt; b.flash = Math.random() < 0.3 ? 0.05 : 0; addTrauma(dt * 0.8);
     if (Math.random() < dt * 14) { const s = pick(b.sph); if (s) { addLight(s.x, s.y, s.z, 1, 0.5, 0.2, 4, 10, 0.2); AUDIO.explode(s.x, s.z, 0.5); for (let i = 0; i < 10; i++) spawnSpark(s.x, s.y, s.z, rand(-8, 8), rand(-2, 9), rand(-8, 8), [1, 0.5, 0.1], 0.6, 0.06); } }
   }
+}
+// КАССЕТНИК display: everything from the server sample (phase, phase time, attack, aim point); the pose is derived from it
+function coopCass(b, dt, ip) {
+  if (ip) {
+    const A = ip.a.a, B = ip.b.a, f = ip.f, L = (i, s) => (A[i] + (B[i] - A[i]) * f) / s, C = f >= 1 ? B : A;
+    b.x = L(0, 100); b.y = L(1, 100); b.z = L(2, 100); b.yaw = lerpAng(A[3] / 1000, B[3] / 1000, f); b.headYaw = L(4, 1000); b.headPitch = L(5, 1000); b.charge = L(9, 1000); b.t = L(18, 1000);
+    const ns = BST[C[10]] || "fight"; if (ns !== b.state && !(b.dead && ns !== "dying")) { b.state = ns; b.st = 0; if (ns === "dying") b.dyingT = 0; }
+    b.enraged = !!C[13]; b.tgt = C[19]; b.phase = CASS_PH[C[21]] || "hold_normal"; b.pt = A[21] === B[21] ? L(22, 1000) : C[22] / 1000; b.pms = C[23]; b.pend = C[24];
+    b.attack = CASS_ATK[C[25]] || ""; b.ast = A[25] === B[25] ? L(26, 1000) : C[26] / 1000; b.attackTarget = C[27];
+    const m = b.aim; m.tx = C[28] / 100; m.ty = C[29] / 100; m.tz = C[30] / 100; m.on = !!C[31] && !b.dead && !CR.defeat; b.historyCursor = C[32] / 1000;
+  }
+  b.st += dt; b.flash = Math.max(0, b.flash - dt); if (b.state === "dying") b.dyingT += dt;
+  poseBoss(0);
+  cassFrame(b, dt);
+}
+// rewind lists from the server: frozen while rewinding (snapshot "rw"), live again from the "rwx" event
+function coopRwLists(o, t0, frozen) {
+  const k = frozen ? 0 : 0.01; CR.fb.clear();
+  for (const f of o.fb || []) CR.fb.set(f[0], { x: f[1] / 100, y: f[2] / 100, z: f[3] / 100, vx: f[4] * k, vy: f[5] * k, vz: f[6] * k, t0, o: { x: 0, y: 0, z: 0, t: 0 } });
+  CR.rings.length = 0; for (const r of o.rg || []) CR.rings.push({ x: r[0] / 100, z: r[1] / 100, r0: r[2] / 100, s: r[3] * k, mx: r[4], t0, o: { x: 0, z: 0, r: 0, max: 1 } });
+  S.grens.length = 0; for (const g of o.gr || []) S.grens.push({ id: g[0], p: g[1], g: g[2], x: g[3] / 100, y: g[4] / 100, z: g[5] / 100, vx: g[6] * k, vy: g[7] * k, vz: g[8] * k, t: g[9] / 1000, b: 0 });
+  S.rockets.length = 0; for (const g of o.rk || []) S.rockets.push({ id: g[0], p: g[1], s: g[2], x: g[3] / 100, y: g[4] / 100, z: g[5] / 100, vx: g[6] * k, vy: g[7] * k, vz: g[8] * k, t: g[9] / 1000 });
 }
 function coopShatter(pts) {
   const b = S.boss; if (!b || b.gone) return; coopLaserOff(b); poseBoss(2); b.gone = true; S.flash = 1; S.flashCol = [1, 0.95, 0.9]; addTrauma(1); AUDIO.crash(1.2); AUDIO.explode(b.x, b.z, 1.2);
@@ -416,12 +447,15 @@ function coopEvent(e, st) {
     case "zs": if (CR.pend && CR.nextL && CR.pend.at === e.at) coopSwap(); if (e.sp) { CR.sp = e.sp; CR.shopN = e.n | 0; } break;
     case "wv": S.wave = { phase: 0, start: e.st, yaw: waveYawFor(e.st), floodT: -1, end: 0, p: 0 }; S.warn = { txt: "!! ПРИЛИВНАЯ ВОЛНА !!", t: 3.6 }; AUDIO.rumble(3.5, 0.9); AUDIO.sting("danger"); S.flash = 0.3; S.flashCol = [0.6, 0.9, 1]; break;
     case "bq": CR.bseq = { warnAt: e.warnAt, at: e.at, warned: false }; break;
-    case "bs": coopBossSpawn(e.hp, false); break;
-    case "bl": { const b = S.boss; addTrauma(0.9); AUDIO.crash(1); S.flash = 0.7; S.flashCol = [1, 0.4, 0.2]; if (b) for (let i = 0; i < 60; i++) { const a = Math.random() * TAU; addVoxel(b.x + Math.cos(a) * 3, 0.3, b.z + Math.sin(a) * 3, Math.cos(a) * rand(4, 10), rand(2, 7), Math.sin(a) * rand(4, 10), rand(0.15, 0.35), 0.35, 0.3, 0.2, 0, rand(2, 4), T.carpet); } break; }
+    case "bs": coopBossSpawn(e.hp, false, e.kd === 1 ? "cassette" : "archon"); break;
+    case "cp": { const ph = CASS_PH[e.ph]; if (ph) cassPhaseFx(ph); CR.rwWin = e.rw || CR.rwWin; break; } // КАССЕТНИК phase (sounds / warnings once, from the server)
+    case "ca": { const a = CASS_ATK[e.a]; if (a) cassAttackFx(a, e.tg === NET.id); break; }
+    case "rwx": coopRwLists(e, e.t, false); break; // rewind finished: projectiles move again from the restored state
+    case "bl": if (cassIs(S.boss)) { cassLandFx(S.boss); break; } { const b = S.boss; addTrauma(0.9); AUDIO.crash(1); S.flash = 0.7; S.flashCol = [1, 0.4, 0.2]; if (b) for (let i = 0; i < 60; i++) { const a = Math.random() * TAU; addVoxel(b.x + Math.cos(a) * 3, 0.3, b.z + Math.sin(a) * 3, Math.cos(a) * rand(4, 10), rand(2, 7), Math.sin(a) * rand(4, 10), rand(0.15, 0.35), 0.35, 0.3, 0.2, 0, rand(2, 4), T.carpet); } break; }
     case "ba": { const b = S.boss || { x: 28, z: 28 };
       if (e.a === "laser") AUDIO.charge(); else if (e.a === "summon") { AUDIO.roar(b.x, b.z, 2.2); S.flash = 0.25; S.flashCol = [1, 0.2, 0.1]; } else if (e.a === "volley") AUDIO.growl(b.x, b.z);
       if (e.tg === NET.id && (e.a === "laser" || e.a === "volley")) S.warn = { txt: e.a === "laser" ? "!! ЛАЗЕР НАВЕДЁН — ДВИГАЙСЯ !!" : "!! ЗАЛП !!", t: 1.3 }; break; }
-    case "be": { const b = S.boss; S.banner = { t: 0, a: "BONE ARCHON", b: "В ЯРОСТИ", pri: 55, col: PAL.red }; if (b) AUDIO.roar(b.x, b.z, 2.4); S.flash = 0.45; S.flashCol = [1, 0.1, 0.05]; addTrauma(0.5); break; }
+    case "be": { const b = S.boss; if (cassIs(b)) { S.banner = { t: 0, a: LOC.cass.name, b: LOC.cass.enr, pri: 55, col: PAL.red }; AUDIO.rageAlarm(); break; } S.banner = { t: 0, a: "BONE ARCHON", b: "В ЯРОСТИ", pri: 55, col: PAL.red }; if (b) AUDIO.roar(b.x, b.z, 2.4); S.flash = 0.45; S.flashCol = [1, 0.1, 0.05]; addTrauma(0.5); break; }
     case "bd": { const b = S.boss; if (b) { coopLaserOff(b); b.dead = true; AUDIO.roar(b.x, b.z, 2.6); b.state = "dying"; b.dyingT = 0; } S.flash = 0.5; S.flashCol = [1, 1, 1]; CR.fb.clear(); break; }
     case "bx": coopShatter(e.pts); break;
     case "bh": if (S.boss) S.boss.flash = 0.05; break;
@@ -548,7 +582,7 @@ function netTick(rdt) {
   const pt = performance.now(); for (let i = CR.pings.length - 1; i >= 0; i--) if (pt - CR.pings[i].t >= BALANCE.pingLife * 1000) CR.pings.splice(i, 1);
   netStats(pt, wdt);
   tapeUpdate(rdt);
-  AUDIO.intensity = clamp(EN.length / 30 + S.combo / 20, 0, 1); AUDIO.rush = rushOn(); AUDIO.rage = bossRage(); if (CR.pend) AUDIO.prepZone(CR.pend.at);
+  AUDIO.intensity = clamp(EN.length / 30 + S.combo / 20, 0, 1); AUDIO.rush = rushOn(); AUDIO.rage = bossRage(); if (CR.pend && CR.pend.k !== "tape") AUDIO.prepZone(CR.pend.at);
   AUDIO.listener(P.x, P.z, Math.cos(P.yaw), -Math.sin(P.yaw));
 }
 function coopZone(dt) {
@@ -557,7 +591,7 @@ function coopZone(dt) {
   let g = 0; const tgt = CR.sf[0];
   if (tgt > 0 && CR.sf[1]) { const rem = tgt - st; if (rem < 8 && rem > 0) g = (1 - rem / 8) * 0.5; if (rem < 3 && rem > 0 && CR.whooshAt !== tgt) { CR.whooshAt = tgt; AUDIO.whoosh(); } }
   S.glitch = Math.max(g, S.gPulse, CR.bseq && CR.bseq.warned ? 0.15 : 0);
-  if (CR.pend) { const rem = (CR.pend.at - st) * STEP_DUR, n = Math.ceil(rem); if (rem > 0 && n <= 3 && n !== CR.beepN) { CR.beepN = n; AUDIO.blip(n === 1 ? 990 : 660, 0.07); } }
+  if (CR.pend && CR.pend.k !== "tape") { const rem = (CR.pend.at - st) * STEP_DUR, n = Math.ceil(rem); if (rem > 0 && n <= 3 && n !== CR.beepN) { CR.beepN = n; AUDIO.blip(n === 1 ? 990 : 660, 0.07); } }
   const w = S.wave;
   if (w) {
     if (w.phase === 0) {

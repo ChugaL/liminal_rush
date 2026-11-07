@@ -31,6 +31,7 @@ function bbeam(M, ax, ay, az, bx, by, bz, w, c, em, layer) {
 function bsph(M, x, y, z, r, head) { if (BMODE !== 0) return; xfp(M, x, y, z, _bv); S.boss.sph.push({ x: _bv[0], y: _bv[1], z: _bv[2], r, head }); }
 function poseBoss(mode) {
   const b = S.boss; BMODE = mode; if (mode === 0) b.sph.length = 0;
+  if (b.kind === "cassette") { poseCassette(mode); return; } // КАССЕТНИК (11b_cassette.js)
   const t = b.t, en = b.enraged ? 1 : 0;
   const core = [1, 0.35 + 0.15 * Math.sin(t * 9), 0.05];
   BL = [0.56 + 0.1 * Math.sin(t * 7) + S.ltK * 0.7, 0.32 + S.ltK * 0.7, 0.24 + S.ltK * 0.8];
@@ -84,6 +85,8 @@ function poseBoss(mode) {
   MS.pop();
 }
 function spawnBoss() {
+  const kind = S.bossForce || bossKindFor(S.loop); S.bossKind = kind;
+  if (kind === "cassette") { const hp = BALANCE.cassette.hp * (1 + BALANCE.bossLoopHealth * S.loop); cassSpawnSP(hp); AUDIO.cassInsert(28, 28); S.bossLight = { x: 28, y: 7, z: 28, r: 1, g: 0.3, b: 0.75, i: 2.2, range: 16, life: 1, max: 1, sticky: true }; S.trans.push(S.bossLight); return; }
   const hp = BALANCE.baseBossHealth * (1 + BALANCE.bossLoopHealth * S.loop);
   S.boss = { x: 28, z: 28, y: 34, yaw: Math.atan2(-(P.x - 28), -(P.z - 28)), hp, max: hp, state: "descend", st: 0, t: 0, flash: 0, enraged: false, headYaw: 0, headPitch: 0, jaw: 0, armL: 0, armR: 0, charge: 0,
     sph: [], eyes: [[0, 0, 0], [0, 0, 0]], mouth: [0, 0, 0], handL: [0, 0, 0], handR: [0, 0, 0], next: 1.5, ang: Math.random() * TAU, laser: null, vol: 0, volT: 0, last: "", dyingT: 0, gone: false, roarT: 0 };
@@ -94,7 +97,8 @@ function segDist(px, py, pz, ax, ay, az, bx, by, bz) {
   const t = clamp(((px - ax) * abx + (py - ay) * aby + (pz - az) * abz) / l2, 0, 1); return Math.hypot(px - ax - abx * t, py - ay - aby * t, pz - az - abz * t);
 }
 function updateBoss(dt) {
-  const b = S.boss; if (!b || b.gone) return; if (b.slowT > 0) { b.slowT -= dt; dt *= BALANCE.grenade.bossSlowMul; } // STATIC GRENADE: brief, weak slow
+  const b = S.boss; if (!b || b.gone) return; if (b.kind === "cassette") { cassUpdateSP(dt); return; }
+  if (b.slowT > 0) { b.slowT -= dt; dt *= BALANCE.grenade.bossSlowMul; } // STATIC GRENADE: brief, weak slow
   b.t += dt; b.st += dt; b.flash = Math.max(0, b.flash - dt);
   const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz) || 1;
   b.enraged = b.hp < b.max * 0.5; const en = b.enraged;
@@ -197,6 +201,7 @@ function drawBossFX() {
   for (const f of S.fbs) { m4.fromTY(_pm, f.x, f.y, f.z, f.t * 9); m4.rotX(_pm, f.t * 7); m4.scale(_pm, 0.42, 0.42, 0.42); R.add.push(_pm, 1, 0.5, 0.1, 4, 0, 0, 0, T.white); m4.scale(_pm, 2.2, 2.2, 2.2); R.add.push(_pm, 1, 0.25, 0.05, 1.0, 0, 0, 0, T.flash); }
   for (const r of S.rings) { const n = 44, k = 1 - r.r / r.max; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, x = r.x + Math.cos(a) * r.r, z = r.z + Math.sin(a) * r.r; if (cellH(S.L, Math.floor(x), Math.floor(z)) > 0.5) continue; m4.fromTY(_pm, x, 0.3, z, -a); m4.scale(_pm, 0.25, 0.6 * k + 0.1, (TAU * r.r) / n); R.add.push(_pm, 1, 0.45, 0.12, 3 * k, 0, 0, 0, T.white); } }
   if (!b || b.gone) return;
+  if (b.kind === "cassette") { drawCassFX(b); return; }
   if (b.state === "laser" && b.laser) {
     const lz = b.laser;
     for (let i = 0; i < 2; i++) {
@@ -211,13 +216,15 @@ function drawBossFX() {
 }
 // solo: stop the eye laser (hum + light) - boss death, player death, game over, new run, menu
 function bossLaserOff(b) {
-  b = b || S.boss; if (!b || !b.laser) return; const lz = b.laser;
+  b = b || S.boss; if (!b || b.kind === "cassette") cassSndOff(); if (!b) return; if (b.kind === "cassette") return;
+  if (!b.laser) return; const lz = b.laser;
   if (lz.snd) { try { lz.snd.stop(); } catch (e) {} lz.snd = null; } if (lz.lt) lz.lt.life = 0; b.laser = null; if (b.state === "laser") { b.state = "idle"; b.st = 0; }
 }
 function hitBoss(dmg, x, y, z, head) {
   const b = S.boss; if (!b || b.gone || b.state === "descend" || b.state === "dying") { spawnSpark(x, y, z, rand(-3, 3), rand(0, 3), rand(-3, 3), [1, 0.8, 0.5], 0.3); return; }
+  if (cassInvuln(b)) { spawnSpark(x, y, z, rand(-3, 3), rand(0, 3), rand(-3, 3), [0.4, 1, 1], 0.3); return; } // rewind: the tape protects it
   b.hp -= dmg; b.flash = 0.05; S.bossHitT = 0.1; S.score += Math.round(dmg * (head ? 1.5 : 1));
-  for (let i = 0; i < 2; i++) addVoxel(x, y, z, rand(-3, 3), rand(0, 4), rand(-3, 3), rand(0.06, 0.12), BONE[0], BONE[1], BONE[2], 0, rand(1.5, 3), T.bone);
+  const bc = b.kind === "cassette" ? CS_SUIT : BONE; for (let i = 0; i < 2; i++) addVoxel(x, y, z, rand(-3, 3), rand(0, 4), rand(-3, 3), rand(0.06, 0.12), bc[0], bc[1], bc[2], 0, rand(1.5, 3), b.kind === "cassette" ? T.vestfab : T.bone);
   spawnSpark(x, y, z, rand(-4, 4), rand(0, 4), rand(-4, 4), [1, 0.6, 0.3], 0.3, 0.03);
   if (b.hp <= 0) { b.hp = 0; b.state = "dying"; b.st = 0; b.dyingT = 0; bossLaserOff(b); S.fbs.length = 0; S.slowT = 2.3; AUDIO.roar(b.x, b.z, 2.6); S.flash = 0.5; S.flashCol = [1, 1, 1]; }
 }

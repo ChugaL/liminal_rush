@@ -1,6 +1,9 @@
 // ===== shared config: client + server (server loads this file too) =====
 // Network protocol version. Bump on any incompatible message change.
-const NET_PROTO = 7; // v7: BAZOOKA shop item (weapon slot 3, command bit W3, rocket launch / blast / keyframe)
+const NET_PROTO = 8; // v8: КАССЕТНИК boss kind (bs.kd, boss array tail 20+, cp/ca/rwx events, snapshot "rw" lists)
+// Which boss ends a loop: "archon" (BONE ARCHON), "cassette" (КАССЕТНИК) or "alt" (loop 0 archon, loop 1 cassette, ...).
+const BOSS_KIND = "alt";
+function bossKindFor(loop) { return BOSS_KIND === "alt" ? ((loop | 0) % 2 ? "cassette" : "archon") : BOSS_KIND === "cassette" ? "cassette" : "archon"; }
 const STEP_DUR = 60 / 140 / 4; // one 16th note at 140 BPM — the global music/game clock unit
 const NETCFG = {
   maxPlayers: 5, port: 8080, path: "/ws",
@@ -58,6 +61,13 @@ const BALANCE = {
   // BONE ARCHON eye lasers (solo + co-op): damage per second per beam hit, beam time (normal / enraged), pause before the next
   // laser may be chosen (normal / enraged). v1.2: 42 dps, 2.5 / 3.0 s, no pause. Telegraph, tracking speed and width unchanged.
   bossLaser: { dps: 33, dur: 2.2, durEnr: 2.6, cd: 6, cdEnr: 4.5 },
+  // КАССЕТНИК: FSM phase lengths (s), rage attacks, VHS rewind. Telegraphs are never shorter than 0.7 s.
+  cassette: { hp: 3400, hold: 2.2, insert: 1.6, rage: 9, rageEnr: 10, eject: 1.1, pull: 1.4, ret: 1.0,
+    rewind: { dur: 3, speed: 2, window: 7, hz: 15 }, // rewinds speed * dur seconds of history (bounded by window); ring buffer of window * hz frames
+    cd: [1.0, 1.5], cdEnr: [0.6, 1.0],               // pause between rage attacks
+    pause: { tele: 1.1, dur: 1.6, durEnr: 2.2, dps: 34, spd: 2.2 }, // STOP FRAME: horizontal speed above spd = damage
+    ff: { tele: 0.85, out: 0.4, outEnr: 0.3, hold: 0.3, back: 0.55, len: 18, r: 1.8, dmg: 26 }, // ▶▶ dash out and back
+    lash: { tele: 0.9, dur: 1.8, durEnr: 1.4, r: 13, h: 0.55, dmg: 22 } }, // tape ribbon sweep, jump above h
   grenade: { fuse: 1.0, speed: 13, up: 3.5, radius: 5, dmg: 30, slow: 2.5, slowMul: 0.45, bossMul: 0.3, bossSlow: 0.8, bossSlowMul: 0.85, cooldown: 0.6 },
 };
 function coopScale(players) {

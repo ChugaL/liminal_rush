@@ -1,8 +1,11 @@
 // Browser-side helpers: the whole UI is drawn on a canvas, so tests drive it through the in-game test API
 // (window.G.ui: press(id) / set(field, value) / scr / lobby() / check()) instead of DOM selectors.
-import { chromium } from "/vercel/sandbox/node_modules/playwright/index.mjs";
+import fs from "fs";
+// test machine paths first; fall back to a local playwright-core + system Chrome (CHROME=... overrides)
+const { chromium } = await import("/vercel/sandbox/node_modules/playwright/index.mjs").catch(() => import("playwright-core"));
+const CHROME = process.env.CHROME || ["/usr/local/bin/chromium", "C:/Program Files/Google/Chrome/Application/chrome.exe"].find((p) => fs.existsSync(p));
 import { sleep } from "./botlib.mjs";
-export const launch = (extra = []) => chromium.launch({ executablePath: "/usr/local/bin/chromium", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox", "--autoplay-policy=no-user-gesture-required", ...extra] });
+export const launch = (extra = []) => chromium.launch({ executablePath: CHROME, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox", "--autoplay-policy=no-user-gesture-required", ...extra] });
 export const IGNORE = /WebGL|GPU stall|Automatic fallback|swiftshader|AudioContext|ERR_CONNECTION_REFUSED|WebSocket connection/i;
 export async function mkPage(browser, url, vp, tag, errs) {
   const p = await browser.newPage({ viewport: vp || { width: 800, height: 450 } });
