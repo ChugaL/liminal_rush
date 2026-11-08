@@ -38,6 +38,34 @@ for (const [w, h] of SIZES) {
   const c1 = await check();
   kind(c1, w + "x" + h + " main");
   await shot("layout_" + w + "x" + h + "_main");
+  await page.evaluate(() => G.ui.go("settings"));
+  await frames(3);
+  const hasTouchRows = await page.evaluate(() => ["sTSens", "sTSize"].every((id) => G.ui.items().some((i) => i.id === id)));
+  ok(hasTouchRows, w + "x" + h + " settings has touch rows");
+  const settingsPaged = await page.evaluate(() => G.ui.items().some((i) => i.id === "sTDn"));
+  ok(settingsPaged, w + "x" + h + " settings has touch page buttons");
+  if (settingsPaged) {
+    await page.evaluate(() => G.ui.press("sTDn")); await frames(2);
+    ok(await page.evaluate(() => { const i = G.ui.items().find((i) => i.id === "sTSens"); return !!i && i.y < 0; }), w + "x" + h + " settings page down hides the first rows");
+    await page.evaluate(() => G.ui.press("sTUp")); await frames(2);
+    ok(await page.evaluate(() => { const i = G.ui.items().find((i) => i.id === "sTSens"); return !!i && i.y > 0; }), w + "x" + h + " settings page up returns");
+  }
+  kind(await check(), w + "x" + h + " settings");
+  await shot("layout_" + w + "x" + h + "_settings");
+  await page.evaluate(() => G.ui.go("controls")); await frames(2);
+  await page.evaluate(() => G.ui.key("Escape")); await frames(1);
+  await page.evaluate(() => G.ui.go("controls")); await frames(3);
+  const ctl = await page.evaluate(() => G.ui.texts());
+  ok(ctl.includes("ЛЕВЫЙ СТИК") && ctl.includes("ПРАВЫЙ ОБЗОР"), w + "x" + h + " controls lists touch scheme");
+  const controlsPaged = await page.evaluate(() => G.ui.items().some((i) => i.id === "cDn"));
+  ok(controlsPaged || ctl.includes("II"), w + "x" + h + " controls shows the whole touch list or page buttons");
+  if (controlsPaged) {
+    await page.evaluate(() => G.ui.press("cDn")); await frames(2);
+    ok(await page.evaluate(() => G.ui.texts().some((t) => t.includes("▲"))), w + "x" + h + " controls page down");
+    await page.evaluate(() => G.ui.press("cUp")); await frames(2);
+  }
+  kind(await check(), w + "x" + h + " controls");
+  await shot("layout_" + w + "x" + h + "_controls");
   await page.evaluate(() => { G.start(); G.god(true); G.noSpawn(true); G.clear(); G.S.banner = null; });
   await frames(3);
   const c2 = await check();
@@ -46,6 +74,23 @@ for (const [w, h] of SIZES) {
   await page.evaluate(() => G.menu());
   await frames(2);
 }
+
+const i1 = await page.evaluate(() => G.touch.info());
+ok(typeof i1.full === "boolean" && typeof i1.canFull === "boolean", "fullscreen state/API is exposed (full " + i1.full + ", canFull " + i1.canFull + ")");
+ok(!i1.portrait, "landscape viewport is not portrait");
+await page.evaluate(() => { G.start(); G.god(true); G.noSpawn(true); G.clear(); });
+await frames(3);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForFunction(() => G.touch.info().portrait, null, { timeout: 5000 });
+await frames(3);
+ok(await page.evaluate(() => G.S.mode === "pause" && G.ui.scr === "pause"), "portrait pauses solo and shows the rotate overlay");
+ok(await page.evaluate(() => G.touch.info().rotDraw > 0), "rotate overlay is drawn");
+kind(await check(), "390x844 portrait overlay");
+await shot("portrait_rotate");
+await page.setViewportSize({ width: 844, height: 390 });
+await page.waitForFunction(() => !G.touch.info().portrait, null, { timeout: 5000 });
+await frames(3);
+ok(await page.evaluate(() => G.ui.scr === "pause"), "landscape returns to the pause menu");
 
 ok(errs.length === 0, "no page errors" + (errs.length ? ": " + errs.join(" | ").slice(0, 500) : ""));
 await browser.close();

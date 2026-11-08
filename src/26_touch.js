@@ -30,15 +30,19 @@ function touchInit() {
   addEventListener("pointercancel", touchUp);
   addEventListener("blur", touchClear);
   document.addEventListener("visibilitychange", () => { if (document.hidden) touchClear(); });
-  addEventListener("resize", touchUpdateSafe);
-  addEventListener("orientationchange", touchUpdateSafe);
+  addEventListener("resize", touchOrient);
+  addEventListener("orientationchange", touchOrient);
+  document.addEventListener("fullscreenchange", touchFsChange);
+  document.addEventListener("webkitfullscreenchange", touchFsChange);
   touchUpdateSafe();
+  if (TOUCH.on) SETTINGS.touchFull = touchIsFullscreen();
 }
 function touchSetMode(mode) {
   TOUCH.mode = mode === "on" ? "on" : mode === "off" ? "off" : "auto";
   touchApplyMode();
   if (UI.ctx) uiResize();
   touchUpdateSafe();
+  if (TOUCH.on) touchOrient();
   return TOUCH.on;
 }
 function touchAudio() {
@@ -48,6 +52,37 @@ function touchUpdateSafe() {
   let cs; try { cs = getComputedStyle(document.documentElement); } catch (e) { return; }
   const px = (n) => { const v = parseFloat(cs.getPropertyValue(n)) || 0; return v / Math.max(1, UI.k); };
   TOUCH.safe = { t: px("--safe-t"), r: px("--safe-r"), b: px("--safe-b"), l: px("--safe-l") };
+}
+function touchPortrait() { return TOUCH.on && innerHeight > innerWidth + 2; }
+function touchCanFullscreen() { const el = document.documentElement; return !!(el.requestFullscreen || el.webkitRequestFullscreen); }
+function touchIsFullscreen() { try { return !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia("(display-mode: fullscreen)").matches; } catch (e) { return false; } }
+function touchLockOrientation() {
+  try { const o = screen.orientation; if (!o || !o.lock) return; const p = o.lock("landscape"); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+function touchFullscreen(on) {
+  try {
+    if (on === false) {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex) { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); }
+    } else {
+      const el = document.documentElement, fs = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fs) { const req = el.requestFullscreen || el.webkitRequestFullscreen; if (req) { const p = req.call(el, { navigationUI: "hide" }); if (p && p.catch) p.catch(() => {}); } }
+      touchLockOrientation();
+    }
+  } catch (e) {}
+  return touchIsFullscreen();
+}
+function touchFsChange() {
+  if (!TOUCH.on) return;
+  SETTINGS.touchFull = touchIsFullscreen();
+  if (SETTINGS.touchFull) touchLockOrientation();
+  if (typeof saveSettings === "function") saveSettings();
+}
+function touchOrient() {
+  touchUpdateSafe();
+  if (!TOUCH.on || !touchPortrait()) return;
+  if (typeof uiClearInput === "function") uiClearInput(); else touchClear();
+  if (S.mode === "play" && !UI.scr && !NET.run) pauseGame();
 }
 function touchClear() {
   for (const code of TOUCH.keys) IN.keys.delete(code);
@@ -88,9 +123,9 @@ function touchLookStep(dx, dy) {
 // ---------- layout (virtual UI px) ----------
 function touchZones(W, H) {
   const s = TOUCH.safe || { l: 0, r: 0, t: 0, b: 0 }, m = U_M + 2, baseY = H - s.b - m, baseX = W - s.r - m;
-  const mn = Math.max(120, Math.min(W, H));
-  const stickR = Math.round(clamp(mn * 0.16, 24, 34)), fireR = Math.round(clamp(mn * 0.115, 18, 24));
-  const jumpR = Math.round(clamp(mn * 0.085, 14, 18)), smallR = Math.round(clamp(mn * 0.07, 12, 15));
+  const mn = Math.max(120, Math.min(W, H)), sc = clamp(+SETTINGS.touchScale || 1, 0.85, 1.15);
+  const stickR = Math.round(clamp(mn * 0.16, 24, 34) * sc), fireR = Math.round(clamp(mn * 0.115, 18, 24) * sc);
+  const jumpR = Math.round(clamp(mn * 0.085, 14, 18) * sc), smallR = Math.round(clamp(mn * 0.07, 12, 15) * sc);
   const stick = { x: Math.round(s.l + m + stickR), y: Math.round(baseY - stickR), r: stickR };
   const fire = { id: "fire", x: Math.round(baseX - fireR), y: Math.round(baseY - fireR), r: fireR, label: "ОГОНЬ", kind: "fire" };
   const jump = { id: "jump", x: Math.round(fire.x - fireR - jumpR - 10), y: fire.y, r: jumpR, label: "ПРЫЖ", code: "Space", kind: "hold" };
@@ -98,7 +133,8 @@ function touchZones(W, H) {
   const use = { id: "use", x: Math.round(jump.x - jumpR - jumpR - 8), y: fire.y, r: jumpR, label: "E", code: "KeyE", kind: "hold" };
   const reload = { id: "reload", x: Math.round(use.x - jumpR - smallR - 8), y: fire.y, r: smallR, label: "R", code: "KeyR", kind: "tap" };
   const swap = { id: "swap", x: reload.x, y: Math.round(fire.y - smallR * 2 - 8), r: smallR, label: "ОРУЖ", kind: "swap" };
-  const pause = { id: "pause", x: Math.round(W / 2 - 44), y: Math.round(baseY - 6), w: 34, h: 12, label: "II", kind: "pause", rect: true };
+  const pauseX = clamp(Math.round(W / 2 - 44), Math.round(stick.x + stickR + 24), Math.round(reload.x - smallR - 24));
+  const pause = { id: "pause", x: pauseX, y: Math.round(baseY - 6), w: 34, h: 12, label: "II", kind: "pause", rect: true };
   return { W, H, stick, fire, jump, slide, use, reload, swap, pause, buttons: [fire, jump, slide, use, reload, swap, pause] };
 }
 function touchButtonAt(x, y) {
@@ -120,7 +156,7 @@ function touchZoneAt(x, y) {
 function touchDown(e) {
   if (!TOUCH.on || e.pointerType !== "touch") return;
   IN.touchAt = performance.now();
-  if (S.mode !== "play" || UI.scr) return;
+  if (touchPortrait() || S.mode !== "play" || UI.scr) return;
   e.preventDefault(); e.stopPropagation();
   const [x, y] = uiPoint(e), btn = touchButtonAt(x, y);
   if (btn) {
@@ -196,10 +232,28 @@ function touchDraw(c) {
   c.restore();
 }
 
+function touchRotateDraw(c) {
+  if (!TOUCH.on || !touchPortrait()) return;
+  TOUCH.rotDraw = (TOUCH.rotDraw | 0) + 1;
+  const W = UI.W, H = UI.H, cx = Math.round(W / 2), cy = Math.round(H * 0.34), s = H >= 600 ? 3 : 2;
+  c.save(); c.fillStyle = "rgba(5,5,3,0.9)"; c.fillRect(0, 0, W, H);
+  c.strokeStyle = PAL.yel; c.lineWidth = 2; c.strokeRect(cx - 15, cy - 25, 30, 50);
+  c.fillStyle = PAL.yel; c.fillRect(cx - 11, cy - 21, 22, 42);
+  c.fillStyle = PAL.ink; c.fillRect(cx - 8, cy - 17, 16, 34);
+  c.fillStyle = PAL.yel; c.beginPath(); c.moveTo(cx + 34, cy); c.lineTo(cx + 20, cy - 7); c.lineTo(cx + 20, cy + 7); c.closePath(); c.fill();
+  c.restore();
+  const t1 = "ПОВЕРНИТЕ ТЕЛЕФОН", t2 = "ИГРА ИДЁТ В ЛАНДШАФТЕ";
+  const was = TXT.on; TXT.on = false;
+  txt(c, t1, cx, Math.round(H * 0.55), PAL.yel, { al: 0.5, s, maxW: W - 16 });
+  txt(c, t2, cx, Math.round(H * 0.55) + 7 * s + 8, PAL.gryL, { al: 0.5, maxW: W - 16 });
+  TXT.on = was;
+  reserve(0, 0, W, H);
+}
+
 // ---------- test / debug API ----------
 function touchInfo() {
   const z = touchZones(UI.W, UI.H);
-  return { on: TOUCH.on, mode: TOUCH.mode, k: UI.k, W: UI.W, H: UI.H, safe: Object.assign({}, TOUCH.safe),
+  return { on: TOUCH.on, mode: TOUCH.mode, k: UI.k, W: UI.W, H: UI.H, safe: Object.assign({}, TOUCH.safe), portrait: touchPortrait(), full: touchIsFullscreen(), canFull: touchCanFullscreen(), rotDraw: TOUCH.rotDraw | 0,
     keys: Array.from(TOUCH.keys), ptr: TOUCH.ptr.size, mouse: IN.mouse, stick: { active: TOUCH.stick.active, dx: TOUCH.stick.dx, dy: TOUCH.stick.dy, dirs: TOUCH.stick.dirs },
     zones: z, lock: !!document.pointerLockElement };
 }

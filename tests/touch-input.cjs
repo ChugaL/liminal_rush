@@ -9,7 +9,7 @@ function api(over = {}) {
     clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
     TAU: Math.PI * 2,
     U_M: 6,
-    SETTINGS: { touchSens: over.touchSens || 1 },
+    SETTINGS: { touchSens: over.touchSens || 1, touchScale: over.scale || 1 },
     TOUCH: { safe: over.safe || { l: 0, r: 0, t: 0, b: 0 } },
     UI: { W: over.W || 422, H: over.H || 195 },
   };
@@ -52,21 +52,21 @@ test("touch look scales pixels and clamps a single event", () => {
 });
 
 test("zones stay inside the phone viewports and do not overlap", () => {
-  for (const [W, H] of [[422, 195], [333, 187], [341, 256]]) {
-    const { touchZones } = api({ W, H });
-    const z = touchZones(W, H);
-    for (const b of z.buttons) assert.ok(inside(b, W, H), `${W}x${H}: ${b.id} inside`);
-    assert.ok(inside(z.stick, W, H), `${W}x${H}: stick inside`);
+  for (const scale of [0.85, 1, 1.15]) for (const [W, H] of [[320, 180], [422, 195], [333, 187], [341, 256]]) {
+    const { touchZones } = api({ W, H, scale });
+    const z = touchZones(W, H), tag = `${W}x${H} x${scale}`;
+    for (const b of z.buttons) assert.ok(inside(b, W, H), `${tag}: ${b.id} inside`);
+    assert.ok(inside(z.stick, W, H), `${tag}: stick inside`);
     const circles = z.buttons.filter((b) => !b.rect).concat([z.stick]);
     for (let i = 0; i < circles.length; i++) for (let j = i + 1; j < circles.length; j++) {
       const a = circles[i], b = circles[j];
-      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r, `${W}x${H}: ${a.id || "stick"} / ${b.id} overlap`);
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r, `${tag}: ${a.id || "stick"} / ${b.id} overlap`);
     }
     const pause = z.pause;
     for (const b of circles) {
       const dx = Math.max(pause.x - pause.w / 2, Math.min(b.x, pause.x + pause.w / 2)) - b.x;
       const dy = Math.max(pause.y - pause.h / 2, Math.min(b.y, pause.y + pause.h / 2)) - b.y;
-      assert.ok(Math.hypot(dx, dy) > b.r, `${W}x${H}: pause / ${b.id || "stick"} overlap`);
+      assert.ok(Math.hypot(dx, dy) > b.r, `${tag}: pause / ${b.id || "stick"} overlap`);
     }
   }
 });

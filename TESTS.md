@@ -7,7 +7,7 @@ node --test tests/debug-menu.cjs tests/coop-actions.cjs      # F2/Esc, курс�
 node --test tests/touch-input.cjs                           # сенсор: мёртвая зона, 8 направлений, гистерезис, масштаб обзора, раскладка
 node tests/debug-browser.mjs                               # Chromium: настоящий Pointer Lock и кнопки читов; сам запускает debug-сервер на 8197
 node tests/touch_browser.mjs                               # Chromium 844x390, ?touch: старт без pointer lock, стик/обзор/огонь/прыжок/пауза, shots/touch/
-node tests/touch_layout.mjs                                # 844x390, 932x430, 667x375, 640x360, 1024x768: меню и HUD без наложений
+node tests/touch_layout.mjs                                # 844x390, 932x430, 667x375, 640x360, 1024x768: меню, настройки, управление, HUD, портретный оверлей
 PORT=8099 LR_DEBUG=1 node server.js &
 PORT=8099 SOAK_MIN=10 node tests/bots.mjs  # 5 ботов: лобби, 6-й отклонён, READY, миграция хоста, реконнект,
                                            # грейс 15 с, наблюдатель, все 7 зон + волна, босс, ярость, победа,

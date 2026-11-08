@@ -157,6 +157,11 @@ const SET_ROWS = [
   { id: "sInv", l: "ИНВЕРСИЯ МЫШИ Y", k: "tog", key: "invert" },
   { id: "sDbg", l: "ОТЛАДКА СЕТИ", k: "tog", key: "netDebug" },
 ];
+const TOUCH_ROWS = [
+  { id: "sTSens", l: "ЧУВСТВ. СЕНСОРА", k: "slider", key: "touchSens", min: 0.4, max: 2.5, step: 0.05, fmt: (v) => v.toFixed(2) },
+  { id: "sTSize", l: "РАЗМЕР КНОПОК", k: "choice", key: "touchScale", vals: [0.85, 1, 1.15], labels: ["МЕЛКИЕ", "ОБЫЧНЫЕ", "КРУПНЫЕ"] },
+  { id: "sTFull", l: "ПОЛНЫЙ ЭКРАН", k: "tog", key: "touchFull" },
+].filter((r) => r.id !== "sTFull" || touchCanFullscreen());
 function setVal(key, v) { SETTINGS[key] = v; applySettings(key); }
 function setRowItem(row, x, y, w, hid) {
   const v = SETTINGS[row.key], set = (nv) => setVal(row.key, nv);
@@ -177,22 +182,26 @@ const c0 = () => UI.ctx;
 SCREENS.settings = {
   scroll: 0,
   draw(c) {
-    const W = UI.W, A = osd(c, S.mode === "pause" ? "pause" : "play", "←→ ИЗМЕНИТЬ · ESC НАЗАД"), rows = SET_ROWS;
+    const W = UI.W, A = osd(c, S.mode === "pause" ? "pause" : "play", "←→ ИЗМЕНИТЬ · ESC НАЗАД"), rows = TOUCH.on ? TOUCH_ROWS.concat(SET_ROWS) : SET_ROWS;
     const two = W >= 600 && A.bot - A.top < 22 + rows.length * 14 + 40, cols = two ? 2 : 1, pw = Math.round(Math.min(W - 2 * U_M - 6, two ? 600 : 330));
     const perCol = Math.ceil(rows.length / cols), rh = A.bot - A.top >= 260 ? 15 : 13, need = 22 + perCol * rh + 8 + 15 + 6;
     const ph = Math.min(A.bot - A.top, need), y = Math.round(A.top + (A.bot - A.top - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "НАСТРОЙКИ");
-    const vis = Math.max(3, Math.floor((p.h - 15 - 8) / rh)), cw = cols === 2 ? (p.w - 16) >> 1 : p.w;
+    const vis = Math.max(3, Math.floor((p.h - 15 - 8) / rh)), cw = cols === 2 ? (p.w - 16) >> 1 : p.w, maxScroll = Math.max(0, rows.length - vis);
     // keep the focused row visible
     const fi = rows.findIndex((r) => r.id === UI.focus);
-    if (cols === 1) { if (fi >= 0) { if (fi < this.scroll) this.scroll = fi; if (fi >= this.scroll + vis) this.scroll = fi - vis + 1; } this.scroll = clamp(this.scroll, 0, Math.max(0, rows.length - vis)); } else this.scroll = 0;
+    if (cols === 1) { if (fi >= 0) { if (fi < this.scroll) this.scroll = fi; if (fi >= this.scroll + vis) this.scroll = fi - vis + 1; } this.scroll = clamp(this.scroll, 0, maxScroll); } else this.scroll = 0;
     rows.forEach((row, i) => {
       const col = cols === 2 ? Math.floor(i / perCol) : 0, li = cols === 2 ? i % perCol : i - this.scroll, shown = li >= 0 && li < vis;
       setRowItem(row, p.x + col * (cw + 16), p.y + li * rh, cw, !shown);
     });
     btn(c, "sBack", p.x, p.b - 14, Math.min(120, p.w), "НАЗАД", () => this.back(), { h: 14 });
-    const up = cols === 1 && this.scroll > 0, dn = cols === 1 && this.scroll + vis < rows.length;
-    if (up || dn) txt(c, (up ? "▲" : "") + (dn ? "▼" : "") + " ЕЩЁ " + (this.scroll + 1) + "–" + Math.min(rows.length, this.scroll + vis) + "/" + rows.length, p.r, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 });
-    else txt(c, "СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ", p.r, p.b - 11, PAL.gryD, { al: 1, maxW: p.w - 130 });
+    const up = cols === 1 && this.scroll > 0, dn = cols === 1 && this.scroll + vis < rows.length, paged = TOUCH.on && cols === 1 && maxScroll > 0, pageR = paged ? p.r - 76 : p.r;
+    if (paged) {
+      btn(c, "sTUp", p.r - 66, p.b - 14, 30, "▲", () => { this.scroll = clamp(this.scroll - Math.max(1, vis - 1), 0, maxScroll); uiSfx("move"); }, { h: 14 });
+      btn(c, "sTDn", p.r - 30, p.b - 14, 30, "▼", () => { this.scroll = clamp(this.scroll + Math.max(1, vis - 1), 0, maxScroll); uiSfx("move"); }, { h: 14 });
+    }
+    if (up || dn) txt(c, (up ? "▲" : "") + (dn ? "▼" : "") + " ЕЩЁ " + (this.scroll + 1) + "–" + Math.min(rows.length, this.scroll + vis) + "/" + rows.length, pageR, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 });
+    else txt(c, "СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ", pageR, p.b - 11, PAL.gryD, { al: 1, maxW: p.w - 130 });
   },
   back() { saveSettings(); uiGo(UI.back.settings || "main"); },
 };
@@ -200,27 +209,35 @@ SCREENS.settings = {
 const CONTROLS = [["WASD", "ДВИЖЕНИЕ"], ["МЫШЬ", "ОБЗОР"], ["ЛКМ", "ОГОНЬ (ЗАЖАТЬ)"], ["ПРОБЕЛ", "ПРЫЖОК / ВСПЛЫТЬ"], ["SHIFT / C", "ПОДКАТ"], ["R", "ПЕРЕЗАРЯДКА"],
   ["1 2 3 / Q", "ОРУЖИЕ / ПРОШЛОЕ"], ["КОЛЕСО", "СЛЕД. / ПРЕД. ОРУЖИЕ"], ["G", LOC.ctl.gren], ["E", LOC.ctl.use], ["E (ДЕРЖАТЬ)", "ПОДНЯТЬ НАПАРНИКА"], ["V", "RUSH (ПОЛНАЯ ШКАЛА)"], ["СКМ", "МЕТКА"], ["TAB", "ТАБЛИЦА СЧЁТА"], ["ESC / P", "МЕНЮ / ПАУЗА"], ["F2", "DEBUG / ЧИТЫ"], ["ENTER", "ГОТОВ (ИТОГИ)"]];
 const TAPE_HINT = "КАССЕТА: НАВЕДИ ВЗГЛЯД И НАЖМИ [E] — ВСЕ ВРАГИ ЗАМРУТ НА 3 С. ИЩИ ПО СИГНАЛУ (ПИСК И ШКАЛА СПРАВА ВВЕРХУ). МАГАЗИН — ОТДЕЛЬНАЯ ЗОНА ЗАБЕГА: КОИНЫ ТОЛЬКО НА ЭТОТ ЗАБЕГ.";
+const TOUCH_CONTROLS = [["ЛЕВЫЙ СТИК", "ДВИЖЕНИЕ"], ["ПРАВЫЙ ОБЗОР", "КАМЕРА"], ["ОГОНЬ", "ЗАЖАТЬ; ДОВОДКА ОБЗОРА"], ["ПРЫЖ", "ПРЫЖОК / ВСПЛЫТЬ"], ["СКАТ", "ПОДКАТ"],
+  ["E", "ПОДНЯТЬ / МАГАЗИН / КАССЕТА"], ["E (ДЕРЖАТЬ)", "ПОДНЯТЬ НАПАРНИКА"], ["R", "ПЕРЕЗАРЯДКА"], ["ОРУЖ", "СЛЕД. ОРУЖИЕ"], ["II", "ПАУЗА / МЕНЮ"]];
+const TOUCH_HINT = "ТЕЛЕФОН: ЛАНДШАФТ. ЛЕВЫЙ СТИК — ДВИЖЕНИЕ, ПРАВЫЙ ОБЗОР — КАМЕРА. ОГОНЬ ДЕРЖАТЬ; ВЕДИ ПАЛЬЦЕМ, ЧТОБЫ ЦЕЛИТЬСЯ. [E] ДЕРЖАТЬ — ПОДЪЁМ НАПАРНИКА.";
 SCREENS.controls = {
   scroll: 0, maxScroll: 0,
   draw(c) {
-    const W = UI.W, A = osd(c, S.mode === "pause" ? "pause" : "play", this.maxScroll ? "↑↓ ПРОКРУТКА · ESC НАЗАД" : "ESC НАЗАД"), avail = A.bot - A.top, two = W >= 520, cols = two ? 2 : 1, per = Math.ceil(CONTROLS.length / cols);
-    const pw = Math.round(Math.min(W - 2 * U_M - 6, two ? 500 : 320)), rh = avail >= 240 ? 12 : 10, hint = wrapStr(TAPE_HINT, pw - 16), need = 22 + per * rh + 4 + hint.length * 9 + 6 + 15 + 6;
+    const W = UI.W, rows = TOUCH.on ? TOUCH_CONTROLS : CONTROLS, hintText = TOUCH.on ? TOUCH_HINT : TAPE_HINT;
+    const A = osd(c, S.mode === "pause" ? "pause" : "play", this.maxScroll ? "↑↓ ПРОКРУТКА · ESC НАЗАД" : "ESC НАЗАД"), avail = A.bot - A.top, two = W >= 520, cols = two ? 2 : 1, per = Math.ceil(rows.length / cols);
+    const pw = Math.round(Math.min(W - 2 * U_M - 6, two ? 500 : 320)), rh = avail >= 240 ? 12 : 10, hint = wrapStr(hintText, pw - 16), need = 22 + per * rh + 4 + hint.length * 9 + 6 + 15 + 6;
     const ph = Math.min(avail, need), y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "УПРАВЛЕНИЕ");
-    const cw = cols === 2 ? (p.w - 14) >> 1 : p.w, kw = Math.min(76, Math.round(cw * 0.44)), hl = wrapStr(TAPE_HINT, p.w);
-    if (need <= avail) { // everything fits: key table + tape hint
+    const cw = cols === 2 ? (p.w - 14) >> 1 : p.w, kw = Math.min(76, Math.round(cw * 0.44)), hl = wrapStr(hintText, p.w), vis = Math.max(1, Math.floor((p.h - 15 - 6) / rh));
+    if (need <= avail) { // everything fits: key table + hint
       this.scroll = 0; this.maxScroll = 0;
-      CONTROLS.forEach(([k, d], i) => { const col = Math.floor(i / per), li = i % per, x = p.x + col * (cw + 14), yy = p.y + li * rh;
+      rows.forEach(([k, d], i) => { const col = Math.floor(i / per), li = i % per, x = p.x + col * (cw + 14), yy = p.y + li * rh;
         txt(c, k, x, yy, PAL.yel, { maxW: kw - 4 }); txt(c, d, x + kw, yy, PAL.gryL, { maxW: cw - kw }); });
       const ty = p.y + per * rh + 4; hl.forEach((l, i) => txt(c, l, p.x, ty + i * 9, PAL.amb));
     } else { // small window: one scrolling list (keys, then the hint lines)
-      const list = CONTROLS.map(([k, d]) => ({ k, d })).concat(hl.map((l) => ({ h: l }))), vis = Math.max(1, Math.floor((p.h - 15 - 6) / rh));
+      const list = rows.map(([k, d]) => ({ k, d })).concat(hl.map((l) => ({ h: l })));
       this.maxScroll = Math.max(0, list.length - vis); this.scroll = clamp(this.scroll, 0, this.maxScroll);
       list.slice(this.scroll, this.scroll + vis).forEach((r, i) => { const yy = p.y + i * rh;
         if (r.h) txt(c, r.h, p.x, yy, PAL.amb, { maxW: p.w }); else { txt(c, r.k, p.x, yy, PAL.yel, { maxW: kw - 4 }); txt(c, r.d, p.x + kw, yy, PAL.gryL, { maxW: cw - kw }); } });
       const up = this.scroll > 0, dn = this.scroll < this.maxScroll;
-      txt(c, (up ? "▲" : "") + (dn ? "▼" : "") + " " + (this.scroll + 1) + "–" + Math.min(list.length, this.scroll + vis) + "/" + list.length, p.r, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 });
+      txt(c, (up ? "▲" : "") + (dn ? "▼" : "") + " " + (this.scroll + 1) + "–" + Math.min(list.length, this.scroll + vis) + "/" + list.length, TOUCH.on && this.maxScroll > 0 ? p.r - 76 : p.r, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 });
     }
     btn(c, "cBack", p.x, p.b - 14, Math.min(120, p.w), "НАЗАД", () => this.back(), { h: 14 });
+    if (TOUCH.on && this.maxScroll > 0) {
+      btn(c, "cUp", p.r - 66, p.b - 14, 30, "▲", () => { this.scroll = clamp(this.scroll - Math.max(1, vis - 1), 0, this.maxScroll); uiSfx("move"); }, { h: 14 });
+      btn(c, "cDn", p.r - 30, p.b - 14, 30, "▼", () => { this.scroll = clamp(this.scroll + Math.max(1, vis - 1), 0, this.maxScroll); uiSfx("move"); }, { h: 14 });
+    }
   },
   // arrows / wheel scroll the list when it does not fit
   key(code) { if (!this.maxScroll) return false; const d = code === "ArrowUp" || code === "KeyW" ? -1 : code === "ArrowDown" || code === "KeyS" ? 1 : 0; if (!d) return false;

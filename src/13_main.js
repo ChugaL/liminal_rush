@@ -159,7 +159,7 @@ function toMenu() {
   if (AUDIO.ctx) { AUDIO.pauseFx(false); AUDIO.stopMusic(); AUDIO.rush = false; AUDIO.setUnderwater(false); AUDIO.setAmbience("none"); }
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); uiGo("main");
 }
-function applySettings(key) { if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
+function applySettings(key) { if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "touchFull") touchFullscreen(!!SETTINGS.touchFull); if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
 function applyVolumes() { AUDIO.setVolumes(SETTINGS.music, SETTINGS.sfx, SETTINGS.alarm, SETTINGS.sting); }
 // ===== boot =====
 let lastT = 0, fpsAcc = 0, fpsN = 0;
@@ -249,7 +249,8 @@ function boot() {
     items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, rres3: WP.rres3, sres: WP.sres, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
       slowed: EN.filter((e) => e.slowT > 0).length, bslow: S.boss ? +(S.boss.slowT || 0).toFixed(2) : 0 }),
     wheel: (d) => { IN.wheel += d; },
-    touch: { info: () => touchInfo(), on: (v) => touchSetMode(v ? "on" : "off"), auto: () => touchSetMode("auto"), clear: () => touchClear() },
+    touch: { info: () => touchInfo(), on: (v) => touchSetMode(v ? "on" : "off"), auto: () => touchSetMode("auto"), clear: () => touchClear(),
+      fullscreen: (on) => touchFullscreen(!!on), portrait: () => touchPortrait(), orient: () => touchOrient() },
     tracers: () => TR.map((t) => [t.ax + t.dx * t.len, t.ay + t.dy * t.len, t.az + t.dz * t.len]), lasers: () => AUDIO.lasers || 0,
     grenAt: (x, y, z) => { const g = grenNew(x, y, z, 0, 0); g.x = x; g.y = y; g.z = z; g.vx = g.vy = g.vz = 0; S.grens.push(g); return S.grens.length; },
     f11: { info: () => ({ st: F11.st, why: F11.why, x: F11.x, y: F11.y, w: F11.w, h: F11.h, compact: F11.compact, shown: F11.shown, how: F11.how, moves: F11.moves, fs: isFullscreen(), seen: f11Seen() }), arm: (why) => f11Arm(why || "test") },

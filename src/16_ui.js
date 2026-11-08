@@ -203,6 +203,7 @@ function uiFrame() {
   const inGame = S.mode === "play" || S.mode === "pause" || S.mode === "over";
   if (inGame && !UI.scr) { touchReserve(); hudDraw(c); touchDraw(c); }
   if (UI.scr && SCREENS[UI.scr]) SCREENS[UI.scr].draw(c);
+  touchRotateDraw(c);
   uiToast(c); f11Draw(c);
   UI.last = { boxes: TXT.boxes.slice(), rects: UI.rects.slice(), res: UI.res.slice(), items: UI.items.map((i) => ({ id: i.id, kind: i.kind, label: i.label || "", x: i.x, y: i.y, w: i.w, h: i.h, dis: !!i.dis })) };
   TXT.on = false;
@@ -249,7 +250,7 @@ function uiBind() {
   addEventListener("wheel", (e) => { if (touchMouse(e) || !UI.scr || IN.locked) return; UI.q.push({ t: "wh", d: Math.sign(e.deltaY) }); }, { passive: true });
   document.addEventListener("mouseleave", () => { UI.mIn = false; });
   let uiPtr = -1;
-  const uiTouch = (e) => TOUCH.on && e.pointerType === "touch" && !IN.locked && !!UI.scr;
+  const uiTouch = (e) => TOUCH.on && !touchPortrait() && e.pointerType === "touch" && !IN.locked && !!UI.scr;
   addEventListener("pointerdown", (e) => { if (!uiTouch(e) || uiPtr !== -1) return; IN.touchAt = performance.now(); gesture(); uiPtr = e.pointerId; const [x, y] = toUI(e); UI.mx = x; UI.my = y; UI.mIn = false; UI.q.push({ t: "dn", x, y }); }, { passive: true });
   addEventListener("pointermove", (e) => { if (uiPtr !== e.pointerId) return; IN.touchAt = performance.now(); const [x, y] = toUI(e); UI.mx = x; UI.my = y; UI.q.push({ t: "mv", x, y }); }, { passive: true });
   const uiTouchUp = (e) => { if (uiPtr !== e.pointerId) return; IN.touchAt = performance.now(); uiPtr = -1; const [x, y] = toUI(e); if (UI.scr) UI.q.push({ t: "up", x, y }); };
