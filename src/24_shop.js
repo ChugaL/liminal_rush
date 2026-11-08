@@ -33,12 +33,14 @@ function useScan() {
   const sh = shopActive();
   if (sh && S.L.shop) { const B = SHOP_BOX; for (const s of S.L.shop) { const t = rayBox(ox, oy, oz, dx, dy, dz, s.x - B.hx, 0, s.z - B.hz, s.x + B.hx, B.h, s.z + B.hz); if (t < bt) { bt = t; best = { kind: "item", slot: s.i, k: s.k, x: s.x, z: s.z }; } } }
   if (TAPE.on) { const t = raySphere(ox, oy, oz, dx, dy, dz, TAPE.x, TAPE.y + 0.42, TAPE.z, 0.55); if (t < bt + 0.4 && t < R0 + 0.4) { bt = t; best = { kind: "tape", id: TAPE.id, x: TAPE.x, z: TAPE.z }; } }
+  const secret = shopSecretScan(e, Math.min(bt, R0)); if (secret) { best = secret; bt = secret.distance; }
   if (best && rayLevel(S.L, ox, oy, oz, dx, dy, dz, bt) < bt - 0.06) best = null; // a wall / shelf is in between
   SHOP.aim = best; return best;
 }
 // ---------- E pressed ----------
 function usePress() {
   const a = SHOP.aim; if (!a || !shopCanAct()) return false;
+  if (a.kind === "secret") return shopSecretUse(a);
   if (a.kind === "item") return shopBuy(a.slot);
   if (a.kind === "tape") { if (NET.run) netSend({ t: "use", k: "tape", i: a.id }); else tapeGrabSP(); return true; }
   return false;
@@ -80,11 +82,12 @@ function itemFx(kind, amount) {
 }
 // ---------- entering / leaving (solo + co-op) ----------
 function shopEnterFx(n) {
+  shopSecretsReset();
   SHOP.introAt = S.real; SHOP.line = ((n | 0) + (S.loop | 0)) % LOC.shop.lines.length; SHOP.lastSec = -1; SHOP.closingSaid = false; SHOP.wasIn = true; SHOP.aim = null;
   AUDIO.shopEnter(); setTimeout(() => AUDIO.register(0.8), 380); S.flash = Math.max(S.flash, 0.5); S.flashCol = [1, 0.85, 0.45]; S.gPulse = 1; addTrauma(0.12);
   railChargeSnd(false); WP.chg = 0; hudFeed(LOC.shop.entered, PAL.yel);
 }
-function shopExitFx() { SHOP.wasIn = false; SHOP.aim = null; hudFeed(LOC.shop.closed, PAL.amb); }
+function shopExitFx() { SHOP.wasIn = false; SHOP.aim = null; shopSecretsReset(); hudFeed(LOC.shop.closed, PAL.amb); }
 // per-frame: aim scan, timer ticks in the last 5 s, "closing" notice
 function shopFrame() {
   useScan();
@@ -136,6 +139,7 @@ function hudUseHint(c, cx, y, maxW) {
   const a = SHOP.aim; if (!a) return 0; let name, short, price = "", pcol = PAL.yel, desc = "", st = "";
   if (a.kind === "item") { const it = shopItem(a.k); if (!it) return 0; name = it.name; short = it.short; price = locPrice(it.price); desc = it.desc;
     if (wFull(WP, a.k)) { st = LOC.buy.max; pcol = PAL.grn; } else if (coinsGet() < it.price) pcol = PAL.red; }
+  else if (a.kind === "secret") { const secret = SHOP_SECRETS[a.key]; name = secret.name; short = secret.short; price = secret.action; desc = secret.desc; pcol = PAL.amb; }
   else { name = LOC.items.tape.name; short = LOC.items.tape.short; price = LOC.items.tape.act; desc = LOC.items.tape.desc; pcol = PAL.amb; }
   const kw = 11, sep = " — ", tail = sep + (st || price), hw = (n) => kw + 4 + tw(n + tail);
   if (hw(name) > maxW && short) name = short; // narrow screens: the short name (РЕЛЬСОТРОН, КАССЕТА) instead of a cut one
