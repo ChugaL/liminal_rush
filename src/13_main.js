@@ -17,6 +17,7 @@ function setupEnv(ex, ey, ez) {
 }
 function render() {
   const L = S.L; if (!L) return; const t = S.time; const direct = !!(TOUCH.on && SETTINGS.touchLite);
+  if (S.noScene) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); uiFrame(); return; } // ?noscene: isolate UI/browser cost from the 3D scene
   KICK = AUDIO.ok() && AUDIO.playing ? AUDIO.kickEnv() : Math.exp(-(S.steps % 4) * STEP_DUR * 7);
   const sh = SETTINGS.shake ? S.trauma * S.trauma : 0, nt = S.real * 22, dk = P.dead ? Math.min(1, S.deadT * 1.5) : 0;
   const ex = P.x + CAM.ox + CAM.ix, ez = P.z + CAM.oz + CAM.iz, ey = P.cy + CAM.oy + CAM.iy + P.eyeCur - dk * 1.25 - P.land * 0.5 + (Math.abs(Math.sin(P.bob)) * 0.045 - 0.02) * P.bobAmp + noise1(nt, 4) * 0.06 * sh;
@@ -209,7 +210,7 @@ function checkBuild(force) {
   }).catch(() => {});
 }
 function boot() {
-  window.__TEST = /[?&]test/.test(location.search);
+  window.__TEST = /[?&]test/.test(location.search); S.noScene = /[?&]noscene(?:[=&]|$)/.test(location.search);
   // ?test is intentionally a fast software-rendering profile.  Add &full to
   // request the expensive production bloom/resolution path for visual checks.
   window.__TEST_FAST = window.__TEST && !/[?&]full(?:[=&]|$)/.test(location.search);
