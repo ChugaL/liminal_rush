@@ -1,13 +1,17 @@
 // ===== input =====
 const IN = { keys: new Set(), hit: new Set(), dx: 0, dy: 0, mouse: false, wheel: 0, locked: false };
 const kd = (c) => IN.keys.has(c), kh = (c) => IN.hit.has(c);
+function clearGameInput() {
+  IN.keys.clear(); IN.hit.clear(); IN.mouse = false;
+  IN.dx = 0; IN.dy = 0; IN.wheel = 0;
+}
 function bindInput() {
   addEventListener("keydown", (e) => {
     if (!IN.keys.has(e.code)) IN.hit.add(e.code); IN.keys.add(e.code);
     if (S.mode === "play" && ["Space", "Tab", "ShiftLeft", "ControlLeft", "KeyQ", "Digit1", "Digit2", "Digit3", "KeyG", "KeyV", "KeyE"].includes(e.code)) e.preventDefault();
   });
   addEventListener("keyup", (e) => IN.keys.delete(e.code));
-  addEventListener("blur", () => { IN.keys.clear(); IN.mouse = false; });
+  addEventListener("blur", clearGameInput);
   addEventListener("mousemove", (e) => { if (IN.locked || window.__TEST) { IN.dx += e.movementX || 0; IN.dy += e.movementY || 0; } });
   addEventListener("mousedown", (e) => { if (S.mode === "play" && e.button === 0) IN.mouse = true; if (S.mode === "play" && e.button === 2) IN.hit.add("Mouse2"); if (S.mode === "play" && e.button === 1) { IN.hit.add("Mouse1"); e.preventDefault(); } });
   addEventListener("mouseup", (e) => { if (e.button === 0) IN.mouse = false; });

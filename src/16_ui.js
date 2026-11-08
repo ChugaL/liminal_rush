@@ -7,7 +7,8 @@ const PAL = {
   gry: "#8e8c78", gryD: "#5a5942", gryL: "#cdc9ae", wht: "#ece6c6",
 };
 const UI = { cv: null, ctx: null, k: 1, W: 320, H: 240, scr: null, back: {}, t: 0, openT: 0, mx: -99, my: -99, mIn: false, q: [], items: [], focus: "", press: "", drag: "",
-  f: { name: "", server: "", code: "" }, status: { txt: "", bad: false, t: 0 }, res: [], rects: [], last: { boxes: [], rects: [] }, showCode: false, lockLost: 0, needFocus: true, toast: null };
+  f: { name: "", server: "", code: "" }, status: { txt: "", bad: false, t: 0 }, res: [], rects: [], last: { boxes: [], rects: [] }, showCode: false, lockLost: 0, needFocus: true, toast: null,
+  capture: { id: 0, pending: false, promised: false } };
 const U_M = 6; // safe margin (virtual px) on every edge
 // ---------- sizing ----------
 function uiResize() {
@@ -214,6 +215,25 @@ function uiCursor(c) {
   for (let r = 0; r < CURSOR.length; r++) for (let k = 0; k < 8; k++) { const v = CURSOR[r][k]; if (v === "0") continue; c.fillStyle = v === "1" ? PAL.ink : hot ? PAL.yel : PAL.wht; c.fillRect(x + k, y + r, 1, 1); }
 }
 // ---------- input binding ----------
+function uiClearInput() {
+  clearGameInput();
+  UI.q.length = 0; UI.press = ""; UI.drag = "";
+}
+// Focus/unlock events may arrive in either order; the browser owns capture.
+function uiRecoverFocus() {
+  UI.capture.id++; UI.capture.pending = false;
+  uiClearInput();
+  IN.locked = document.pointerLockElement === canvas;
+  if (window.__TEST) return;
+  if (S.mode === "play" && !UI.scr) pauseGame();
+  if (UI.scr && document.pointerLockElement) document.exitPointerLock();
+}
+function uiSyncFocus() {
+  IN.locked = document.pointerLockElement === canvas;
+  if (window.__TEST) return;
+  if (S.mode === "play" && !UI.scr && !IN.locked && !UI.capture.pending) uiRecoverFocus();
+  else if (UI.scr && IN.locked) { uiClearInput(); document.exitPointerLock(); }
+}
 function uiBind() {
   UI.cv = document.getElementById("hud"); UI.ctx = UI.cv.getContext("2d"); uiResize();
   const toUI = (e) => { const sx = R.outW / Math.max(1, innerWidth), sy = R.outH / Math.max(1, innerHeight); return [(e.clientX * sx) / UI.k, (e.clientY * sy) / UI.k]; };
@@ -231,7 +251,16 @@ function uiBind() {
   });
   addEventListener("paste", (e) => { if (!UI.scr) return; const t = (e.clipboardData || window.clipboardData).getData("text"); if (t) UI.q.push({ t: "paste", text: t.trim() }); e.preventDefault(); });
   canvas.addEventListener("click", () => { if (S.mode === "play" && !IN.locked && !UI.scr) lockPointer(); });
-  document.addEventListener("pointerlockchange", () => { IN.locked = document.pointerLockElement === canvas; if (!IN.locked) UI.lockLost = performance.now(); if (!IN.locked && S.mode === "play" && !window.__TEST && UI.scr !== "upgrade" && !f11EatUnlock()) pauseGame(); });
+  addEventListener("blur", uiRecoverFocus);
+  addEventListener("focus", uiSyncFocus);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) uiRecoverFocus(); else uiSyncFocus(); });
+  document.addEventListener("pointerlockerror", () => { if (UI.capture.pending && UI.capture.promised) return; UI.capture.pending = false; uiSyncFocus(); });
+  document.addEventListener("pointerlockchange", () => {
+    IN.locked = document.pointerLockElement === canvas;
+    if (IN.locked) { UI.capture.pending = false; uiSyncFocus(); return; }
+    UI.lockLost = performance.now();
+    if (!UI.capture.pending && S.mode === "play" && !window.__TEST && UI.scr !== "upgrade" && !f11EatUnlock()) pauseGame();
+  });
 }
 // ---------- layout checks (used by tests and the in-game debug view) ----------
 function uiCheck() {

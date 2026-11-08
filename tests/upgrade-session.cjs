@@ -28,6 +28,7 @@ function session(storage = new Map()) {
     const P = {}, AUDIO = { init() {}, ok() { return false; }, pauseFx() {} };
     const TAU = Math.PI * 2;
     function uiGo(screen) { S.screen = screen; }
+    function uiClearInput() { IN.keys.clear(); IN.mouse = false; }
     function coopEndRun() { NET.run = false; }
     function bossLaserOff() {}
     function railChargeSnd() {}

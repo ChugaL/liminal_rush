@@ -2,8 +2,7 @@
 const DEBUG_MENU = { returnScreen: null, resume: false };
 
 function debugClearInput() {
-  IN.keys.clear(); IN.hit.clear(); IN.mouse = false;
-  IN.dx = 0; IN.dy = 0; IN.wheel = 0;
+  clearGameInput();
   UI.q.length = 0;
 }
 

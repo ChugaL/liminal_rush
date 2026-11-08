@@ -120,10 +120,29 @@ function batchShape(B, n0) {
 const css = (c, a = 1) => `rgba(${(c[0] * 255) | 0},${(c[1] * 255) | 0},${(c[2] * 255) | 0},${a})`;
 function project(x, y, z, out) { const m = R.vp; const cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], cw = m[3] * x + m[7] * y + m[11] * z + m[15]; if (cw < 0.1) return false; out[0] = (cx / cw * 0.5 + 0.5) * R.W; out[1] = (1 - (cy / cw * 0.5 + 0.5)) * R.H; return true; }
 // ===== game flow <-> screens =====
-function lockPointer() { if (window.__TEST) return; try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(() => { try { canvas.requestPointerLock(); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} } }
+function lockPointer() {
+  if (window.__TEST || document.pointerLockElement === canvas || UI.capture.pending) return;
+  const id = ++UI.capture.id;
+  UI.capture.pending = true;
+  const failed = () => { if (id !== UI.capture.id) return; UI.capture.pending = false; uiSyncFocus(); };
+  const request = (raw) => {
+    if (id !== UI.capture.id || S.mode !== "play" || UI.scr) { failed(); return; }
+    try {
+      const result = raw ? canvas.requestPointerLock({ unadjustedMovement: true }) : canvas.requestPointerLock();
+      UI.capture.promised = !!(result && result.then);
+      if (UI.capture.promised) result.then(() => { if (id === UI.capture.id) { UI.capture.pending = false; uiSyncFocus(); } }).catch((error) => {
+        if (id !== UI.capture.id) return;
+        if (raw && error.name === "NotSupportedError") request(false); else failed();
+      });
+    } catch (error) {
+      if (raw && error.name === "NotSupportedError") request(false); else failed();
+    }
+  };
+  request(true);
+}
 // in co-op the world keeps running while the menu is open (it is only an overlay)
-function pauseGame() { if (S.mode !== "play") return; S.mode = "pause"; IN.mouse = false; IN.keys.clear(); uiGo("pause"); if (!NET.run) AUDIO.pauseFx(true); if (document.pointerLockElement) document.exitPointerLock(); }
-function resumeGame() { if (S.mode !== "pause") return; AUDIO.pauseFx(false); S.mode = "play"; IN.keys.clear(); IN.mouse = false; uiGo(null); lockPointer(); }
+function pauseGame() { if (S.mode !== "play") return; S.mode = "pause"; uiClearInput(); uiGo("pause"); if (!NET.run) AUDIO.pauseFx(true); if (document.pointerLockElement) document.exitPointerLock(); }
+function resumeGame() { if (S.mode !== "pause") return; AUDIO.pauseFx(false); S.mode = "play"; uiClearInput(); uiGo(null); lockPointer(); }
 // back to the main menu (solo quit or leaving a co-op room)
 function toMenu() {
   upReset();
