@@ -128,7 +128,7 @@ SCREENS.debug = {
     this.page = clamp(this.page, 0, this.pageCount - 1);
     const enabled = debugCanAct();
     let status = "СОЛО · ИГРА НА ПАУЗЕ";
-    if (NET.on || NET.run) status = NET.debug ? "КООП · МИР ПРОДОЛЖАЕТСЯ" : "ЧИТЫ ВЫКЛЮЧЕНЫ НА СЕРВЕРЕ";
+    if (NET.on || NET.run) status = NET.debug ? "КООП · МИР ПРОДОЛЖАЕТСЯ" : "ЧИТЫ ВЫКЛЮЧЕНЫ В КОМНАТЕ";
     if (debugAvailable() && !enabled) status = "СНАЧАЛА НАЧНИТЕ ЗАБЕГ";
     txt(c, status, p.x, p.y, PAL.amb, { maxW: p.w });
     const gap = 4, bw = Math.floor((p.w - gap) / 2);

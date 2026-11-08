@@ -101,7 +101,7 @@ SCREENS.join = { draw: (c) => connScreen(c, true), back: connBack };
 // ---------- lobby ----------
 SCREENS.lobby = {
   draw(c) {
-    const W = UI.W, r = NET.room, A = osd(c, "rec", "ENTER ВЫБОР · ССЫЛКА — ПРИГЛАСИТЬ");
+    const W = UI.W, r = NET.room, A = osd(c, "rec", NET.debug ? "ЧИТЫ ВКЛЮЧЕНЫ · F2 В ЗАБЕГЕ" : "ENTER ВЫБОР · ССЫЛКА - ПРИГЛАСИТЬ");
     if (!r) { txt(c, "НЕТ ДАННЫХ КОМНАТЫ…", W / 2, (A.top + A.bot) / 2, PAL.gry, { al: 0.5 }); return; }
     const me = r.pl.find((p) => p.id === NET.id), host = NET.host, q = netQuality(), pw = Math.round(Math.min(W - 2 * U_M - 6, 340));
     const avail = A.bot - A.top, rowH = avail >= 230 ? 15 : avail >= 200 ? 13 : 12, bh = avail >= 200 ? 14 : 12;

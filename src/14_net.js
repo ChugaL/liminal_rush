@@ -16,6 +16,15 @@ function localizeMsg(k, n, txt) { return MSGK[k] ? MSGK[k] + (n || "") : String(
 // notices about myself are redundant (my own connection state is shown by the HUD)
 function aboutMe(k, n) { const me = NET.room && NET.room.pl.find((p) => p.id === NET.id); return !!(k && k !== "host" && n && me && me.n === n); }
 function netSend(m) { const ws = NET.ws; if (ws && ws.readyState === 1) { const s = typeof m === "string" ? m : JSON.stringify(m); ws.send(s); NET.sentB += s.length; return true; } return false; }
+// Room policy is authoritative: only the host can change it before a run.
+function netCheats(on) {
+  if (typeof on !== "boolean") throw new TypeError("Используйте G.cheats(true) или G.cheats(false)");
+  if (!NET.on || !NET.room) throw new Error("Сначала создайте комнату");
+  if (!NET.host) throw new Error("Только хост может переключать читы");
+  if (NET.state !== "lobby") throw new Error("Переключать читы можно только в лобби до начала забега");
+  if (!netSend({ t: "cheats", on })) throw new Error("Нет соединения с сервером");
+  return "Запрос отправлен. Состояние читов: G.net.NET.debug";
+}
 function netOpen(url, onOpen) {
   let ws; try { ws = new WebSocket(url); } catch (e) { netFail("НЕВЕРНЫЙ АДРЕС СЕРВЕРА"); return; }
   NET.ws = ws; NET.url = url;
@@ -40,6 +49,11 @@ function netResume() {
 }
 function netFail(txt) { NET.state = "off"; NET.on = false; netStatus(txt + " — ОДИНОЧНАЯ ИГРА ДОСТУПНА", true); }
 const ERRK = { full: "КОМНАТА ЗАПОЛНЕНА", nf: "КОМНАТА НЕ НАЙДЕНА", ver: "НЕСОВМЕСТИМАЯ ВЕРСИЯ СЕРВЕРА", resume: "СЕССИЯ ИСТЕКЛА", run: "ЗАБЕГ УЖЕ ИДЁТ", name: "НЕВЕРНОЕ ИМЯ" };
+Object.assign(ERRK, {
+  cheats_host: "ТОЛЬКО ХОСТ МОЖЕТ ПЕРЕКЛЮЧАТЬ ЧИТЫ",
+  cheats_lobby: "ПЕРЕКЛЮЧАТЬ ЧИТЫ МОЖНО ТОЛЬКО В ЛОББИ",
+  cheats_value: "УКАЖИТЕ G.cheats(true) ИЛИ G.cheats(false)",
+});
 function netPing() { NET.pingT = performance.now(); NET.pingN++; netSend({ t: "p", c: Math.round(performance.now() * 10) / 10, rtt: Math.round(NET.rtt) }); }
 function netSaveSession() { try { sessionStorage.setItem("lr_session", JSON.stringify({ code: NET.code, token: NET.token, url: NET.url, t: Date.now() })); } catch (e) {} }
 function netMsg(m) {

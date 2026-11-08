@@ -9,7 +9,7 @@ import { launch, mkPage, uiCreate, pressWhen } from "./uilib.mjs";
 const port = process.env.PORT || "8197";
 const server = spawn(process.execPath, ["server.js"], {
   cwd: new URL("..", import.meta.url), windowsHide: true,
-  env: { ...process.env, PORT: port, HOST: "127.0.0.1", LR_DEBUG: "1", LR_QUIET: "1" },
+  env: { ...process.env, PORT: port, HOST: "127.0.0.1", LR_DEBUG: "0", LR_QUIET: "1" },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let output = "", browser, page;
@@ -69,6 +69,21 @@ try {
   await page.evaluate(() => G.menu());
 
   assert(await uiCreate(page, "DEBUG", `127.0.0.1:${port}`));
+  assert.equal(await page.evaluate(() => G.net.NET.debug), false);
+  await page.evaluate(() => G.cheats(true));
+  await page.waitForFunction(() => G.net.NET.debug);
+  await page.waitForFunction(() => G.ui.texts().includes("ЧИТЫ ВКЛЮЧЕНЫ · F2 В ЗАБЕГЕ"));
+  for (const [width, height] of [[320, 200], [960, 600]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const layout = await page.evaluate(() => G.ui.check());
+    assert.deepEqual(layout.out, [], "lobby text outside the viewport");
+    assert.deepEqual(layout.ov, [], "overlapping lobby text");
+  }
+  await page.evaluate(() => G.cheats(false));
+  await page.waitForFunction(() => !G.net.NET.debug);
+  await page.evaluate(() => G.cheats(true));
+  await page.waitForFunction(() => G.net.NET.debug);
   await pressWhen(page, "bStart");
   await page.waitForFunction(() => G.net.NET.run && G.S.mode === "play", null, { timeout: 15000 });
   assert.equal(await page.evaluate(() => G.net.NET.debug), true);

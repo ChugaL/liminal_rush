@@ -183,7 +183,7 @@ function boot() {
     cass: { X: CASS_X, info: () => cassInfo(), phase: (ph) => (NET.run ? false : cassJump(S.boss, ph, CASS_X)), rw: () => (CASS_H ? { count: CASS_H.count, n: CASS_H.n, span: rwSpan(CASS_H) } : null),
       shape: () => { const b = S.boss; if (!cassIs(b)) return null; const n0 = R.cube.n; poseBoss(1); const r = batchShape(R.cube, n0); r.n = R.cube.n - n0; R.cube.n = n0; return r; },
       post: () => Object.assign({}, cassPost()), env: () => ({ amb: Array.from(ENV.ambSky), fog: Array.from(ENV.fogCol), f1: ENV.fog1 }) },
-    build: BUILD, checkBuild: () => checkBuild(true), debug: () => debugToggle(),
+    build: BUILD, checkBuild: () => checkBuild(true), debug: () => debugToggle(), cheats: netCheats,
     step: (sec, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) tick(dt); render(); return G.info(); },
     ticks: (sec, fn, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { tick(dt); if (fn) fn(i); } }, // no render: long simulations
     renderNow: () => { render(); }, auto: () => { S.manual = false; },
