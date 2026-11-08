@@ -150,6 +150,22 @@ await page.waitForFunction(() => G.touch.info().keys.includes("KeyV"), null, { t
 ok(true, "RUSH button presses V");
 await touchEnd();
 
+await page.waitForFunction(() => G.P.ground, null, { timeout: 4000 });
+await touchStart(z.slide.x * k, z.slide.y * k);
+await page.waitForFunction(() => G.P.slideT > 0, null, { timeout: 3000 });
+ok(true, "slide button starts a slide");
+await touchEnd();
+
+await page.evaluate(() => { G.WP.mags[0] = 5; G.WP.rel = 0; G.WP.next = -1; G.WP.sw = 0; });
+await tap(z.reload.x * k, z.reload.y * k);
+await page.waitForFunction(() => G.WP.rel > 0, null, { timeout: 3000 });
+ok(true, "reload button starts a reload");
+
+await page.evaluate(() => G.give("shotgun"));
+await tap(z.swap.x * k, z.swap.y * k);
+await page.waitForFunction(() => G.items().next >= 0 || G.items().cur === 1, null, { timeout: 3000 });
+ok(true, "weapon button switches to the shotgun");
+
 await page.screenshot({ path: path.join(OUT, "01_play.png") });
 const py = z.pause.y * k, px = z.pause.x * k;
 await tap(px, py);
