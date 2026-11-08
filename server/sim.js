@@ -262,9 +262,11 @@ class Run {
       if (tg) { p.revive.t += CMD_DT; tg.rvBy = p.id; tg.rvT = 0.25; if (p.revive.t >= BALANCE.reviveHold) this.doRevive(tg, p); }
     } else p.revive = null;
   }
-  doRevive(t, by) {
-    t.downed = false; t.hp = 100 * BALANCE.reviveHp; t.inv = BALANCE.reviveInvuln; t.bleed = 0; t.rvBy = 0; by.revive = null; by.stats.revives++;
-    this.addRush(BALANCE.rush.revive); this.bc({ e: "rv", p: t.id, by: by.id });
+  doRevive(t, by, hp = 100 * BALANCE.reviveHp) {
+    t.downed = false; t.hp = hp; t.inv = BALANCE.reviveInvuln; t.bleed = 0; t.rvBy = 0; t.rvT = 0; t.revive = null;
+    for (const p of this.players()) if (p.revive && p.revive.tid === t.id) p.revive = null;
+    if (by) { by.revive = null; by.stats.revives++; this.addRush(BALANCE.rush.revive); }
+    this.bc({ e: "rv", p: t.id, by: by ? by.id : t.id });
   }
   updatePlayers(dt) {
     for (const p of this.players()) {
@@ -598,7 +600,15 @@ class Run {
     for (let i = this.picks.length - 1; i >= 0; i--) {
       const k = this.picks[i]; if (t - k.t0 > life) { this.picks.splice(i, 1); this.bc({ e: "pkx", i: k.id }); continue; }
       if (t - k.t0 < 350) continue;
-      for (const p of this.players()) { if (!this.alive(p) || p.hp >= 100 || k.taken.has(p.id)) continue; const b = p.body; if (Math.hypot(k.x - b.x, k.z - b.z, (k.y - (b.y + 0.9)) * 0.6) < 1.3) { k.taken.add(p.id); p.hp = Math.min(100, p.hp + BALANCE.medkit.heal * G.upMul(p.up, "med")); this.personal(p, { e: "pkt", i: k.id }); } }
+      for (const p of this.players()) {
+        if (p.spec || p.dead || !p.body || p.hp >= 100 || k.taken.has(p.id)) continue;
+        const b = p.body;
+        if (Math.hypot(k.x - b.x, k.z - b.z, (k.y - (b.y + 0.9)) * 0.6) >= 1.3) continue;
+        const hp = Math.min(100, p.hp + BALANCE.medkit.heal * G.upMul(p.up, "med"));
+        k.taken.add(p.id);
+        if (p.downed) this.doRevive(p, null, hp); else p.hp = hp;
+        this.personal(p, { e: "pkt", i: k.id });
+      }
     }
   }
   // ---------- BONE ARCHON (port of updateBoss with multi-target AI) ----------
