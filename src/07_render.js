@@ -1,7 +1,7 @@
 // ===== renderer =====
 const R = { lpos: new Float32Array(48), lcol: new Float32Array(48), nl: 0, view: m4.create(), proj: m4.create(), vp: m4.create(), camW: m4.create(), vmProj: m4.create(), vmVP: m4.create(), ident: m4.create(), tmp: m4.create() };
-const SETTINGS = { fov: 95, sens: 1.0, touchSens: 1.0, touchScale: 1, touchFull: false, res: 240, scan: true, ca: true, shake: true, music: 0.6, sfx: 0.85, alarm: 0.6, sting: 0.7, invert: false, uiSize: 0, vhs: true, netDebug: false };
-function loadSettings() { try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem("lr_settings") || "{}")); } catch (e) {} SETTINGS.fov = clamp(+SETTINGS.fov || 95, 90, 100); if (![180, 240, 360].includes(+SETTINGS.res)) SETTINGS.res = 240; SETTINGS.uiSize = clamp(SETTINGS.uiSize | 0, 0, 2); SETTINGS.touchSens = clamp(+SETTINGS.touchSens || 1, 0.4, 2.5); SETTINGS.touchScale = [0.85, 1, 1.15].includes(+SETTINGS.touchScale) ? +SETTINGS.touchScale : 1; SETTINGS.touchFull = !!SETTINGS.touchFull; for (const k of ["music", "sfx", "alarm", "sting"]) { const v = +SETTINGS[k]; SETTINGS[k] = isFinite(v) ? clamp(v, 0, 1) : 0.6; } }
+const SETTINGS = { fov: 95, sens: 1.0, touchSens: 1.0, touchScale: 1, touchFull: false, touchAssist: 2, mobileBloom: false, autoQ: true, res: 240, scan: true, ca: true, shake: true, music: 0.6, sfx: 0.85, alarm: 0.6, sting: 0.7, invert: false, uiSize: 0, vhs: true, netDebug: false };
+function loadSettings() { try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem("lr_settings") || "{}")); } catch (e) {} SETTINGS.fov = clamp(+SETTINGS.fov || 95, 90, 100); if (![120, 180, 240, 360].includes(+SETTINGS.res)) SETTINGS.res = 240; SETTINGS.uiSize = clamp(SETTINGS.uiSize | 0, 0, 2); SETTINGS.touchSens = clamp(+SETTINGS.touchSens || 1, 0.4, 2.5); SETTINGS.touchScale = [0.85, 1, 1.15].includes(+SETTINGS.touchScale) ? +SETTINGS.touchScale : 1; SETTINGS.touchFull = !!SETTINGS.touchFull; SETTINGS.touchAssist = clamp(SETTINGS.touchAssist | 0, 0, 2); SETTINGS.mobileBloom = !!SETTINGS.mobileBloom; SETTINGS.autoQ = SETTINGS.autoQ !== false; for (const k of ["music", "sfx", "alarm", "sting"]) { const v = +SETTINGS[k]; SETTINGS[k] = isFinite(v) ? clamp(v, 0, 1) : 0.6; } }
 function saveSettings() { try { localStorage.setItem("lr_settings", JSON.stringify(SETTINGS)); } catch (e) {} }
 function initRenderer() {
   const WFS = WAVE_GLSL + WORLD_FS; R.pW = new Program(WORLD_VS, WFS, ""); R.pI = new Program(WORLD_VS, WFS, "#define INSTANCED"); R.pA = new Program(WORLD_VS, WFS, "#define INSTANCED\n#define ADDITIVE");
@@ -11,6 +11,7 @@ function initRenderer() {
   const sky = new MB(); sky.box(-1, -1, -1, 1, 1, 1, { layer: T.storm, uv: "local", ru: 2, rv: 2, em: 1 }); R.sky = makeMesh(sky.data());
   waterInit();
   R.weapons = [buildPistol(), buildShotgun(), buildRail(), buildRPG()];
+  try { const ext = gl.getExtension("WEBGL_debug_renderer_info"); R.gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { R.gpu = ""; }
   R.uiTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, R.uiTex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.bindTexture(gl.TEXTURE_2D, null);
   resize();

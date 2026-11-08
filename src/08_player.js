@@ -1,10 +1,10 @@
 // ===== input =====
-const IN = { keys: new Set(), hit: new Set(), dx: 0, dy: 0, mouse: false, wheel: 0, locked: false, touch: false, touchAt: 0 };
+const IN = { keys: new Set(), hit: new Set(), dx: 0, dy: 0, mouse: false, autoFire: false, wheel: 0, locked: false, touch: false, touchAt: 0, lookAt: 0 };
 const TOUCH = { on: false, mode: "auto", inited: false, ptr: new Map(), keys: new Set(), rotDraw: 0,
   stick: { active: false, ox: 0, oy: 0, dx: 0, dy: 0, dirs: "" }, safe: { l: 0, r: 0, t: 0, b: 0 } };
 const kd = (c) => IN.keys.has(c), kh = (c) => IN.hit.has(c);
 function clearGameInput() {
-  IN.keys.clear(); IN.hit.clear(); IN.mouse = false;
+  IN.keys.clear(); IN.hit.clear(); IN.mouse = false; IN.autoFire = false; IN.lookAt = 0;
   IN.dx = 0; IN.dy = 0; IN.wheel = 0;
   if (typeof touchClear === "function") touchClear();
 }
@@ -17,7 +17,7 @@ function bindInput() {
   });
   addEventListener("keyup", (e) => IN.keys.delete(e.code));
   addEventListener("blur", clearGameInput);
-  addEventListener("mousemove", (e) => { if (touchMouse(e)) return; if (IN.locked || window.__TEST) { IN.dx += e.movementX || 0; IN.dy += e.movementY || 0; } });
+  addEventListener("mousemove", (e) => { if (touchMouse(e)) return; if (IN.locked || window.__TEST) { IN.dx += e.movementX || 0; IN.dy += e.movementY || 0; IN.lookAt = performance.now(); } });
   addEventListener("mousedown", (e) => { if (touchMouse(e)) return; if (S.mode === "play" && e.button === 0) IN.mouse = true; if (S.mode === "play" && e.button === 2) IN.hit.add("Mouse2"); if (S.mode === "play" && e.button === 1) { IN.hit.add("Mouse1"); e.preventDefault(); } });
   addEventListener("mouseup", (e) => { if (touchMouse(e)) return; if (e.button === 0) IN.mouse = false; });
   addEventListener("contextmenu", (e) => e.preventDefault());
@@ -335,7 +335,7 @@ function gaussR() { return (Math.random() + Math.random() + Math.random() - 1.5)
 function updateWeapons(dt) {
   let b = 0;
   b |= weaponKeys(); IN.wheel = 0;
-  if (IN.mouse && !P.dead) b |= IB.FIRE;
+  if ((IN.mouse || IN.autoFire) && !P.dead) b |= IB.FIRE;
   WP.recoil *= Math.exp(-dt * 11);
   wpnStep(WP, b, dt, upMul(UPG, "rate"), !P.dead, WFX);
   weaponVisuals(dt);

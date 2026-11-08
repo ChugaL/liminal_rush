@@ -6,7 +6,7 @@ node --test tests/upgrade-session.cjs tests/text-render.cjs  # session upgrades 
 node --test tests/debug-menu.cjs tests/coop-actions.cjs      # F2/Esc, курсор, права читов; V=RUSH, СКМ=метка
 node --test tests/touch-input.cjs                           # сенсор: мёртвая зона, 8 направлений, гистерезис, масштаб обзора, раскладка
 node tests/debug-browser.mjs                               # Chromium: настоящий Pointer Lock и кнопки читов; сам запускает debug-сервер на 8197
-node tests/touch_browser.mjs                               # Chromium 844x390, ?touch: старт без pointer lock, ник/код, стик/обзор/огонь/прыжок/подкат/E/R/оружие/граната/RUSH/пауза, shots/touch/
+node tests/touch_browser.mjs                               # Chromium 844x390, ?touch: старт без pointer lock, ник/код, стик/обзор/огонь/прыжок/подкат/E/R/оружие/граната/RUSH/АВТО/автоогонь/пауза, shots/touch/
 node tests/touch_layout.mjs                                # 844x390, 932x430, 667x375, 640x360, 1024x768: меню, настройки, управление, HUD, портретный оверлей
 node tests/touch_coop.mjs                                  # Chromium: 2 мобильных клиента, ник/код с экранной клавиатуры, лобби, старт, движение/обзор/огонь, подъём по E; debug-сервер на 8196
 PORT=8099 LR_DEBUG=1 node server.js &

@@ -93,6 +93,8 @@ try {
   await A.page.waitForFunction(() => G.S.mode === "play" && G.S.steps > 0, null, { timeout: 20000 });
   await B.page.waitForFunction(() => G.S.mode === "play" && G.S.steps > 0, null, { timeout: 20000 });
   ok(true, "co-op run started with two touch clients");
+  await A.page.evaluate(() => G.touch.assist(0));
+  await B.page.evaluate(() => G.touch.assist(0));
 
   const info = await A.page.evaluate(() => G.touch.info()), z = info.zones, k = info.k;
   await A.page.evaluate(() => G.net.freeYaw());

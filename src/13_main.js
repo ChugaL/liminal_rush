@@ -91,12 +91,15 @@ function drawViewModel() {
 function postProcess() {
   const th = S.L.th; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtA.fbo); gl.viewport(0, 0, R.bw, R.bh);
-  R.pBright.use(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.rtS.tex); R.pBright.i1("u_src", 1); R.pBright.f2("u_texel", 1 / R.W, 1 / R.H); R.pBright.f1("u_thr", 0.7); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (!window.__TEST_FAST) {
-    R.pBlur.use(); R.pBlur.i1("u_src", 1);
-    for (let i = 0; i < 2; i++) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtB.fbo); gl.bindTexture(gl.TEXTURE_2D, R.rtA.tex); R.pBlur.f2("u_dir", (1 + i * 1.5) / R.bw, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtA.fbo); gl.bindTexture(gl.TEXTURE_2D, R.rtB.tex); R.pBlur.f2("u_dir", 0, (1 + i * 1.5) / R.bh); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (TOUCH.on && !SETTINGS.mobileBloom) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  else {
+    R.pBright.use(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.rtS.tex); R.pBright.i1("u_src", 1); R.pBright.f2("u_texel", 1 / R.W, 1 / R.H); R.pBright.f1("u_thr", 0.7); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!window.__TEST_FAST) {
+      R.pBlur.use(); R.pBlur.i1("u_src", 1);
+      for (let i = 0; i < 2; i++) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtB.fbo); gl.bindTexture(gl.TEXTURE_2D, R.rtA.tex); R.pBlur.f2("u_dir", (1 + i * 1.5) / R.bw, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtA.fbo); gl.bindTexture(gl.TEXTURE_2D, R.rtB.tex); R.pBlur.f2("u_dir", 0, (1 + i * 1.5) / R.bh); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
     }
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.outW, R.outH);
@@ -177,6 +180,7 @@ function frame(now) {
   const raw = Math.max(0.0001, (now - lastT) / 1000 || 0.016), rdt = Math.min(0.05, raw); lastT = now; S.rawDt = Math.min(0.25, raw);
   fpsAcc += raw; fpsN++; if (fpsAcc > 0.5) { S.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   netUpdate();
+  if (typeof autoQuality === "function") autoQuality(rdt);
   if (S.manual) return;
   if (TRACE.on && TRACE.n === TRACE.pressAt) { IN.keys.add(TRACE.key); IN.hit.add(TRACE.key); } // input-latency probe: key goes down exactly at a frame start
   tick(rdt); if (!TRACE.noRender) render();
@@ -250,7 +254,7 @@ function boot() {
       slowed: EN.filter((e) => e.slowT > 0).length, bslow: S.boss ? +(S.boss.slowT || 0).toFixed(2) : 0 }),
     wheel: (d) => { IN.wheel += d; },
     touch: { info: () => touchInfo(), on: (v) => touchSetMode(v ? "on" : "off"), auto: () => touchSetMode("auto"), clear: () => touchClear(),
-      fullscreen: (on) => touchFullscreen(!!on), portrait: () => touchPortrait(), orient: () => touchOrient() },
+      fullscreen: (on) => touchFullscreen(!!on), portrait: () => touchPortrait(), orient: () => touchOrient(), assist: (m) => autoAimSet(m) },
     tracers: () => TR.map((t) => [t.ax + t.dx * t.len, t.ay + t.dy * t.len, t.az + t.dz * t.len]), lasers: () => AUDIO.lasers || 0,
     grenAt: (x, y, z) => { const g = grenNew(x, y, z, 0, 0); g.x = x; g.y = y; g.z = z; g.vx = g.vy = g.vz = 0; S.grens.push(g); return S.grens.length; },
     f11: { info: () => ({ st: F11.st, why: F11.why, x: F11.x, y: F11.y, w: F11.w, h: F11.h, compact: F11.compact, shown: F11.shown, how: F11.how, moves: F11.moves, fs: isFullscreen(), seen: f11Seen() }), arm: (why) => f11Arm(why || "test") },
@@ -260,7 +264,7 @@ function boot() {
       grab: () => { if (!TAPE.on) return false; const a = Math.atan2(P.x - TAPE.x, P.z - TAPE.z) || 0; const nx = TAPE.x + Math.sin(a) * 1.3, nz = TAPE.z + Math.cos(a) * 1.3;
         if (S.L.free(Math.floor(nx), Math.floor(nz))) { P.x = nx; P.z = nz; } else { P.x = TAPE.x + 0.01; P.z = TAPE.z + 1.2; } G.shop.lookAt(TAPE.x, TAPE.y + 0.42, TAPE.z); return usePress(); },
       aim: () => { const t = G.shop.lookAt(TAPE.x, TAPE.y + 0.42, TAPE.z); return t && t.kind; } },
-    info: () => ({ mode: S.mode, ti: S.ti, enemies: EN.length, voxels: VX.n, parts: PT.n, steps: Math.round(S.steps), hp: Math.round(P.hp), score: S.score, boss: S.boss ? { st: S.boss.state, hp: Math.round(S.boss.hp) } : null, wave: S.wave ? S.wave.phase : -1, fps: S.fps, build: Math.round(S.L.buildMs), verts: S.L.vcount, pos: [P.x.toFixed(1), P.y.toFixed(1), P.z.toFixed(1)] }) };
+    info: () => ({ mode: S.mode, ti: S.ti, enemies: EN.length, voxels: VX.n, parts: PT.n, steps: Math.round(S.steps), hp: Math.round(P.hp), score: S.score, boss: S.boss ? { st: S.boss.state, hp: Math.round(S.boss.hp) } : null, wave: S.wave ? S.wave.phase : -1, fps: S.fps, gpu: R.gpu || "", build: Math.round(S.L.buildMs), verts: S.L.vcount, pos: [P.x.toFixed(1), P.y.toFixed(1), P.z.toFixed(1)] }) };
 }
 window.addEventListener("load", () => { try { boot(); } catch (e) { const el = document.getElementById("err"); if (el) { el.style.display = "block"; el.textContent = "Ошибка запуска: " + e.message; } console.error(e); } });
 window.addEventListener("error", (e) => { const el = document.getElementById("err"); if (el && S.mode !== "play") { el.style.display = "block"; el.textContent = "Ошибка: " + e.message; } });

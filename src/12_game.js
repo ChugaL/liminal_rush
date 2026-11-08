@@ -180,6 +180,7 @@ function tickGame(rdt) {
     const dt = rdt * S.timeScale; S.time += dt;
     updateClock(rdt);
     if (!P.dead) { const k = 0.0022 * SETTINGS.sens; P.yaw -= IN.dx * k; P.pitch = clamp(P.pitch - IN.dy * k * (SETTINGS.invert ? -1 : 1), -1.53, 1.53); }
+    if (!P.dead && typeof autoAimStep === "function") autoAimStep(dt);
     if (!P.dead) playerInputBuffers();
     // КАССЕТНИК rewind: bodies, enemies and projectiles are driven by the history buffer (only looking around stays live)
     const rw = cassRewinding(S.boss);

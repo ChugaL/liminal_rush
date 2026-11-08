@@ -75,6 +75,7 @@ test("hit testing routes thumbs to controls, look and stick", () => {
   const W = 422, H = 195, { touchZones, touchButtonAt, touchZoneAt } = api({ W, H });
   const z = touchZones(W, H);
   assert.equal(touchButtonAt(z.fire.x, z.fire.y).id, "fire");
+  assert.equal(touchButtonAt(z.auto.x, z.auto.y).id, "auto");
   assert.equal(touchButtonAt(z.pause.x, z.pause.y).id, "pause");
   assert.equal(touchZoneAt(z.stick.x, z.stick.y), "stick");
   assert.equal(touchZoneAt(W * 0.55, H * 0.25), "look");

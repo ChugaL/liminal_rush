@@ -91,7 +91,7 @@ function touchClear() {
   for (const code of TOUCH.keys) IN.keys.delete(code);
   TOUCH.keys.clear(); TOUCH.ptr.clear();
   TOUCH.stick.active = false; TOUCH.stick.dirs = ""; TOUCH.stick.dx = TOUCH.stick.dy = 0;
-  IN.mouse = false;
+  IN.mouse = false; IN.autoFire = false; IN.lookAt = 0;
 }
 // a compatibility mouse event produced by a tap must not fire, click or move the desktop cursor
 function touchMouse(e) { return !!(IN.touch && (performance.now() - IN.touchAt < 900 || (e && e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents))); }
@@ -138,9 +138,10 @@ function touchZones(W, H) {
   const swap = { id: "swap", x: reload.x, y: Math.round(fire.y - smallR * 2 - 8), r: smallR, label: "ОРУЖ", kind: "swap" };
   const gren = { id: "gren", x: reload.x, y: Math.round(fire.y - smallR * 4 - 16), r: smallR, label: "ГРАН", code: "KeyG", kind: "tap" };
   const rush = { id: "rush", x: slide.x, y: gren.y, r: smallR, label: "RUSH", code: "KeyV", kind: "tap" };
+  const auto = { id: "auto", x: Math.round(gren.x - smallR * 2 - 8), y: gren.y, r: smallR, label: "АВТО", kind: "assist" };
   const pauseX = clamp(Math.round(W / 2 - 44), Math.round(stick.x + stickR + 24), Math.round(reload.x - smallR - 24));
   const pause = { id: "pause", x: pauseX, y: Math.round(baseY - 6), w: 34, h: 12, label: "II", kind: "pause", rect: true };
-  return { W, H, stick, fire, jump, slide, use, reload, swap, gren, rush, pause, buttons: [fire, jump, slide, use, reload, swap, gren, rush, pause] };
+  return { W, H, stick, fire, jump, slide, use, reload, swap, gren, rush, auto, pause, buttons: [fire, jump, slide, use, reload, swap, gren, rush, auto, pause] };
 }
 function touchButtonAt(x, y) {
   const z = touchZones(UI.W, UI.H);
@@ -166,6 +167,7 @@ function touchDown(e) {
   const [x, y] = uiPoint(e), btn = touchButtonAt(x, y);
   if (btn) {
     if (btn.kind === "pause") { touchClear(); pauseGame(); return; }
+    if (btn.kind === "assist") { if (typeof autoAimToggle === "function") autoAimToggle(); if (typeof uiSfx === "function") uiSfx("tog"); TOUCH.ptr.set(e.pointerId, { kind: "assist" }); return; }
     if (btn.kind === "fire") { TOUCH.ptr.set(e.pointerId, { kind: "fire", x, y }); IN.mouse = true; return; }
     if (btn.kind === "swap") { IN.wheel += 1; TOUCH.ptr.set(e.pointerId, { kind: "swap" }); return; }
     touchPressCode(btn.code, true); TOUCH.ptr.set(e.pointerId, { kind: "btn", code: btn.code }); return;
@@ -193,7 +195,7 @@ function touchMove(e) {
     if (dirs !== TOUCH.stick.dirs) { TOUCH.stick.dirs = dirs; touchSetStickKeys(dirs); }
   } else {
     const [lx, ly] = touchLookStep(x - role.x, y - role.y); role.x = x; role.y = y;
-    if (lx || ly) { IN.dx += lx; IN.dy += ly; }
+    if (lx || ly) { IN.dx += lx; IN.dy += ly; IN.lookAt = performance.now(); }
   }
 }
 function touchUp(e) {
@@ -224,7 +226,7 @@ function touchDraw(c) {
   touchRing(c, sx, sy, st.r, "rgba(10,10,5,0.28)", edge);
   touchRing(c, sx + clamp(TOUCH.stick.dx, -st.r, st.r), sy + clamp(TOUCH.stick.dy, -st.r, st.r), 10, "rgba(242,212,58,0.22)", PAL.yel);
   for (const b of z.buttons) {
-    const down = b.rect ? false : b.id === "fire" ? IN.mouse : !!b.code && IN.keys.has(b.code);
+    const down = b.rect ? false : b.id === "fire" ? IN.mouse : b.id === "auto" ? !!SETTINGS.touchAssist : !!b.code && IN.keys.has(b.code);
     if (b.rect) {
       c.fillStyle = off; c.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
       c.strokeStyle = edge; c.lineWidth = 1; c.strokeRect(b.x - b.w / 2 + 0.5, b.y - b.h / 2 + 0.5, b.w - 1, b.h - 1);
@@ -310,6 +312,7 @@ function touchInfo() {
   const z = touchZones(UI.W, UI.H);
   return { on: TOUCH.on, mode: TOUCH.mode, k: UI.k, W: UI.W, H: UI.H, safe: Object.assign({}, TOUCH.safe), portrait: touchPortrait(), full: touchIsFullscreen(), canFull: touchCanFullscreen(), rotDraw: TOUCH.rotDraw | 0, inkeys: Array.from(IN.keys),
     kbd: UI.kbd ? { open: !!UI.kbdOpen, id: UI.kbdItem && UI.kbdItem.id, active: document.activeElement === UI.kbd, value: UI.kbd.value } : null,
+    assist: SETTINGS.touchAssist | 0, autoFire: !!IN.autoFire, aim: typeof autoAimInfo === "function" ? autoAimInfo() : null,
     keys: Array.from(TOUCH.keys), ptr: TOUCH.ptr.size, mouse: IN.mouse, stick: { active: TOUCH.stick.active, dx: TOUCH.stick.dx, dy: TOUCH.stick.dy, dirs: TOUCH.stick.dirs },
     zones: z, lock: !!document.pointerLockElement };
 }
