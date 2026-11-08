@@ -62,6 +62,8 @@ class Level {
   setWall(x, z, h) { if (!this.inb(x, z)) return; const i = this.idx(x, z); this.wall[i] = 1; this.topH[i] = h || this.wallH; }
   clearCell(x, z) { if (!this.inner(x, z)) return; const i = this.idx(x, z); this.wall[i] = 0; this.topH[i] = 0; this.band[i] = -1; }
   reserve(x, z) { (this.resv || (this.resv = new Set())).add(this.idx(x, z)); } // free floor kept for a prop part that does not block (office chairs)
+  // props bolted to the lid (lamp rows, hanging signs): the open КАССЕТНИК world has no ceiling to hold them
+  ceilProp(fn) { if (!this.open && this.hasCeil) this.props.push(fn); }
   canPlace(x0, z0, w, d, m = 0) {
     for (let z = z0 - m; z < z0 + d + m; z++) for (let x = x0 - m; x < x0 + w + m; x++) { if (!this.inner(x, z) || this.topH[this.idx(x, z)] > 0 || this.isKeep(x, z) || (this.resv && this.resv.has(this.idx(x, z)))) return false; }
     return true;
@@ -293,7 +295,7 @@ GEN.parking = (L, r) => {
     const x = 7.5 + i * 9, z = 7.5 + j * 9; const roll = r(); if (roll < 0.12) continue;
     const sodium = roll > 0.82, col = sodium ? [1, 0.62, 0.25] : [0.8, 0.88, 1], fl = roll < 0.35 ? 1 : 0;
     L.dyn(x, L.ceilH - 0.3, z, col, sodium ? 1.6 : 1.5, 10.5, fl);
-    L.props.push((mb) => mb.box(x - 0.6, L.ceilH - 0.1, z - 0.08, x + 0.6, L.ceilH, z + 0.08, O("white", { col, em: 2.6, sp: fl })));
+    L.ceilProp((mb) => mb.box(x - 0.6, L.ceilH - 0.1, z - 0.08, x + 0.6, L.ceilH, z + 0.08, O("white", { col, em: 2.6, sp: fl })));
   }
   let ex = 0; for (let t = 0; t < 200 && ex < 8; t++) { const x = 2 + Math.floor(r() * (n - 4)), z = 2 + Math.floor(r() * (n - 4)); const i = L.idx(x, z);
     if (!L.wall[i] || L.free(x, z + 1) === false) continue; ex++; L.props.push((mb) => mb.box(x + 0.25, 2.3, z + 1, x + 0.75, 2.55, z + 1.06, Object.assign(O("white", { col: [0.1, 0.6, 0.2] }), { faces: { pz: O("exit", { em: 1.8 }) } }))); L.bake(x + 0.5, 2.4, z + 1.3, [0.2, 1, 0.4], 0.5, 3.5); }
@@ -371,7 +373,7 @@ GEN.market = (L, r) => {
   for (let x = 5; x < n - 5; x += 3) for (const [z0, z1] of [[7, 25], [29, 47]]) {
     let ok = true; for (let z = z0; z < z1; z++) if (L.isKeep(x, z)) ok = false; if (!ok) continue;
     for (let z = z0; z < z1; z++) L.occupy(x, z, 1, 1, 2.25); const tex = ptx[Math.floor(r() * 3)]; L.props.push((mb) => buildShelf(mb, x, z0, z1, tex));
-    L.props.push((mb) => { mb.box(x - 0.4, 3.1, z0 - 0.06, x + 1.4, 3.6, z0 - 0.02, Object.assign(O("white", { col: [0.2, 0.4, 1] }), { faces: { nz: O("sign", { em: 0.9 }) } }));
+    L.ceilProp((mb) => { mb.box(x - 0.4, 3.1, z0 - 0.06, x + 1.4, 3.6, z0 - 0.02, Object.assign(O("white", { col: [0.2, 0.4, 1] }), { faces: { nz: O("sign", { em: 0.9 }) } }));
       for (const hx of [x - 0.25, x + 1.25]) mb.box(hx - 0.01, 3.6, z0 - 0.05, hx + 0.01, L.ceilH, z0 - 0.03, O("metal", { col: [0.35, 0.35, 0.35] })); }); // aisle sign hangs on two wires (used to float)
   }
   for (let x = 2; x < n - 2; x++) if (L.canPlace(x, n - 2, 1, 1)) { L.occupy(x, n - 2, 1, 1, 2.0); L.props.push((mb) => mb.box(x, 0, n - 2 + 0.1, x + 1, 2.0, n - 1, Object.assign(O("white", { col: [0.85, 0.87, 0.9] }), { faces: { nz: O("milk", { em: 0.55, gloss: 1, col: [0.85, 0.95, 1] }) } }))); if (x % 4 === 0) L.bake(x + 0.5, 1.3, n - 2.6, [0.7, 0.9, 1], 0.6, 4); }
@@ -379,7 +381,7 @@ GEN.market = (L, r) => {
   for (let k = 0; k < 6; k++) { const x = 3 + Math.floor(r() * (n - 6)), z = r() < 0.5 ? 26 : 50; if (!L.canPlace(x, z, 2, 2, 0)) continue; if (z === 26) continue; L.occupy(x, z, 2, 2, 0.9);
     L.props.push((mb) => { mb.box(x + 0.05, 0, z + 0.05, x + 1.95, 0.14, z + 1.95, O("wood")); for (let ly = 0; ly < 2; ly++) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const jx = x + 0.28 + a * 0.47, jz = z + 0.28 + b * 0.47, jy = 0.14 + ly * 0.37; mb.box(jx - 0.17, jy, jz - 0.17, jx + 0.17, jy + 0.33, jz + 0.17, O("grain", { col: [0.97, 0.97, 0.95] })); mb.box(jx - 0.05, jy + 0.33, jz - 0.05, jx + 0.05, jy + 0.37, jz + 0.05, O("white", { col: [0.15, 0.3, 0.9] })); } }); }
   for (let x = 6.5; x < n - 4; x += 3) for (let z = 6; z < n - 4; z += 5) L.bake(x + 0.5, L.ceilH - 0.2, z, [0.96, 1, 0.94], 0.85, 7);
-  L.props.push((mb) => { for (let x = 6.5; x < n - 4; x += 3) mb.box(x + 0.4, L.ceilH - 0.08, 4, x + 0.6, L.ceilH, n - 4, O("white", { col: [1, 1, 0.95], em: 2.4 })); });
+  L.ceilProp((mb) => { for (let x = 6.5; x < n - 4; x += 3) mb.box(x + 0.4, L.ceilH - 0.08, 4, x + 0.6, L.ceilH, n - 4, O("white", { col: [1, 1, 0.95], em: 2.4 })); });
 };
 GEN.under = (L, r) => {
   L.border(); const n = L.N;
