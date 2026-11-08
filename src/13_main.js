@@ -15,9 +15,16 @@ function setupEnv(ex, ey, ez) {
   ENV.caustic = th.caustic || 0; ENV.emBoost = 1; ENV.affine = 1;
   cassEnvApply(); // КАССЕТНИК VHS scenes (stateless override, nothing to reset)
 }
+let _uiTickN = 0;
+function uiThrottle() {
+  // The mobile HUD is a 2D canvas; its JS calls are cheap, but the actual rasterization/compositing is not
+  // captured by renderMs. Keep input/3D at frame rate and repaint the in-game HUD at ~15 Hz.
+  if (!TOUCH.on || !SETTINGS.touchLite || S.mode !== "play" || UI.scr) { uiFrame(); return; }
+  if ((_uiTickN++ & 3) === 0) uiFrame();
+}
 function render() {
   const L = S.L; if (!L) return; const t = S.time; const direct = !!(TOUCH.on && SETTINGS.touchLite);
-  if (S.noScene) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); uiFrame(); return; } // ?noscene: isolate UI/browser cost from the 3D scene
+  if (S.noScene) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); uiThrottle(); return; } // ?noscene: isolate UI/browser cost from the 3D scene
   KICK = AUDIO.ok() && AUDIO.playing ? AUDIO.kickEnv() : Math.exp(-(S.steps % 4) * STEP_DUR * 7);
   const sh = SETTINGS.shake ? S.trauma * S.trauma : 0, nt = S.real * 22, dk = P.dead ? Math.min(1, S.deadT * 1.5) : 0;
   const ex = P.x + CAM.ox + CAM.ix, ez = P.z + CAM.oz + CAM.iz, ey = P.cy + CAM.oy + CAM.iy + P.eyeCur - dk * 1.25 - P.land * 0.5 + (Math.abs(Math.sin(P.bob)) * 0.045 - 0.02) * P.bobAmp + noise1(nt, 4) * 0.06 * sh;
@@ -49,7 +56,7 @@ function render() {
   gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
   lookPreviewRender();
   if ((S.mode === "play" || S.mode === "pause") && !P.dead && !S.hideVM) drawViewModel();
-  uiFrame();
+  uiThrottle();
   if (!direct) postProcess();
 }
 function drawViewModel() {
