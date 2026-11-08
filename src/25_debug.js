@@ -78,7 +78,7 @@ const DEBUG_ACTIONS = [
   ["clear", "УБРАТЬ ВРАГОВ", "killall", {}],
   ["coins", "+100 КОИНОВ", "coins", { d: 100 }],
   ["rail", "РЕЛЬСОТРОН", "items", { k: "rail" }],
-  ["bazooka", "БАЗУКА", "items", { k: "bazooka" }],
+  ["bazooka", "РПГ", "items", { k: "bazooka" }],
   ["archon", "BONE ARCHON", "boss", { kind: "archon" }],
   ["cassette", "КАССЕТНИК", "boss", { kind: "cassette" }],
   ["wave", "ПРИЛИВНАЯ ВОЛНА", "wave", {}],

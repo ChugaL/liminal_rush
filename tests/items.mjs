@@ -16,10 +16,13 @@ const I = () => ev("JSON.stringify(G.items())");
 const notes = async () => ev("JSON.stringify((G.AUDIO.log || []).map((n) => n.k))");
 // ---------------- solo ----------------
 await ev("G.coins.set(1000); G.AUDIO.log = []; G.start(); G.god(true); G.noSpawn(true); G.clear(); G.step(0.1)");
-let i = await I(); ok(i.own[2] === 0 && i.gren === 0 && i.cur === 1, "new run: pistol + shotgun only");
+let i = await I(); ok(i.own[0] === 1 && i.own[1] === 0 && i.own[2] === 0 && i.gren === 0 && i.cur === 0 && i.mags[1] === 0, "new run: pistol only, no shotgun or shells");
+await ev("G.key('Digit2', true); G.step(0.05); G.key('Digit2', false); G.step(0.3)"); i = await I();
+ok(i.cur === 0 && i.own[1] === 0 && i.mags[1] === 0, "2 before buying the shotgun: pistol stays selected");
 await ev("G.key('Digit3', true); G.key('KeyG', true); G.step(0.05); G.key('Digit3', false); G.key('KeyG', false); G.step(0.3)"); i = await I();
-ok(i.cur === 1 && i.grens === 0 && i.gn === 0, "3 / G without the items: nothing happens");
-await ev("G.give('rail'); G.give('gren')"); i = await I();
+ok(i.cur === 0 && i.grens === 0 && i.gn === 0, "3 / G without the items: nothing happens");
+await ev("G.give('shotgun'); G.give('rail'); G.give('gren')"); i = await I();
+ok(i.own[1] === 1 && i.mags[1] === SH.shotgun.mag && i.sres + i.mags[1] === SH.shotgun.add, "explicit shotgun acquisition gives four magazines");
 ok(i.own[2] === 1 && i.mags[2] === SH.rail.mag && i.rres === SH.rail.add && i.gren === SH.gren.n, "got NEON RAIL (" + i.mags[2] + " + " + i.rres + " charges) + STATIC GRENADE x" + i.gren);
 const sw = async (k) => { await ev(`G.key('${k}', true); G.step(0.05); G.key('${k}', false); G.step(0.3)`); return (await I()).cur; };
 const wh = async (d) => { await ev(`G.wheel(${d}); G.step(0.05); G.step(0.3)`); return (await I()).cur; };
@@ -48,7 +51,7 @@ ok(i.own[2] === 0 && i.cur === 1 && i.mags[2] === 0, "last charge spent: rail le
 // grenade: lethal damage + slow on a surviving target, cooldown between throws
 { const r = await ev(`G.clear(); G.look(G.P.yaw, -0.6); G.spawnK(0, 3.2); G.spawnK(2, 3.2, 0.5); const targets = G.EN.slice(); for (const e of targets) if (e.kind === 2) e.hp += ${GR.dmg}; G.S.freezeT = 3; G.step(0.05); const h0 = targets.map((e) => e.hp);
     G.key('KeyG', true); G.step(1 / 30); G.key('KeyG', false); G.key('KeyG', true); G.step(1 / 30); G.key('KeyG', false); const t = G.items();
-    G.step(${GR.fuse + 0.1}); const x = G.items(); G.S.freezeT = 0; JSON.stringify({ t, x, h0, h1: targets.map((e) => e.hp), dead: targets.map((e) => e.dead), sl: G.EN.map((e) => +e.slowT.toFixed(2)) })`);
+    G.step(${GR.fuse + 0.1}); const x = G.items(); G.S.freezeT = 0; JSON.stringify({ t, x, h0, h1: targets.map((e) => e.hp), dead: targets.map((e) => e.dead), sl: G.EN.map((e) => +(e.slowT || 0).toFixed(2)) })`);
   ok(r.t.grens === 1 && r.t.gren === SH.gren.n - 1 && r.t.gcd > 0, "G throws one grenade (cooldown blocks the 2nd press), " + r.t.gren + " left");
   ok(r.x.grens === 0 && r.x.statics >= 1, "grenade exploded after the " + GR.fuse + " s fuse");
   ok(r.x.slowed >= 1 && r.sl.some((s) => s > GR.slow * 0.5), "enemies in the blast are slowed (" + r.sl.join(", ") + " s)");
@@ -88,8 +91,8 @@ await bot.wait((x) => x.w, 8000).catch(() => {});
 const pid = await ev("G.net.NET.id");
 await ev("G.net.dbg('godall', { on: true }); G.net.dbg('nospawn', { on: true }); G.net.dbg('cycle'); G.net.dbg('killall')"); await sleep(500);
 // forged input from the bot: weapon / grenade bits without owning the items, bits outside IB_ALL
-{ const e0 = bot.events.length; bot.extraBits = IB.W2 | IB.GREN; await sleep(500); bot.extraBits = 0; await sleep(400);
-  ok(bot.w && bot.w[0] === 1 && bot.w[10] === 0 && !bot.events.slice(e0).some((e) => e.e === "gn"), "server: W2 / GREN bits without the items are ignored");
+{ const e0 = bot.events.length; bot.extraBits = IB.W1 | IB.W2 | IB.GREN; await sleep(500); bot.extraBits = 0; await sleep(400);
+  ok(bot.w && bot.w[0] === 0 && bot.w[23] === 0 && bot.w[10] === 0 && !bot.events.slice(e0).some((e) => e.e === "gn"), "server: W1 / W2 / GREN bits without the items are ignored");
   const s0 = bot.events.length; bot.extraBits = (G.IB_ALL + 1) | IB.FIRE; await sleep(700); bot.extraBits = 0; await sleep(300);
   ok(!bot.events.slice(s0).some((e) => e.e === "sh" && e.p === bot.id), "server: commands with bits > IB_ALL are dropped (no shot)"); }
 await ev("G.net.dbg('items', { k: 'rail' })"); await sleep(400); await ev("G.net.dbg('items', { k: 'gren' })"); await sleep(500);
@@ -125,7 +128,7 @@ await ev("G.net.dbg('spawn', { n: 4, d: 6 })"); await sleep(700); await ev("G.ne
   for (const h of [5.5, 7.5, 4, 9]) { bot.aimH = h; await sleep(300); const h0 = bot.boss ? bot.boss[11] : 0, e0 = bot.events.length; bot.extraBits = IB.FIRE; await sleep(1100); bot.extraBits = 0; await sleep(500);
     const sh = bot.events.slice(e0).find((e) => e.e === "sh" && e.p === bot.id && e.w === 2), h1 = bot.boss ? bot.boss[11] : 0; if (sh && sh.m && h0 - h1 > 0) { best = h0 - h1; break; } }
   ok(best && best <= Math.ceil(R.dmg * R.bossMul * R.headMul) + 1 && best < R.dmg, "co-op: rail vs BONE ARCHON " + best + " dmg (enemies: " + R.dmg + ")");
-  bot.send({ t: "dbg", cmd: "bosshp", f: 0.01 }); await sleep(200); bot.aimH = 5.5; bot.extraBits = IB.W1; await sleep(200); bot.extraBits = IB.FIRE;
+  bot.send({ t: "dbg", cmd: "bosshp", f: 0.01 }); await sleep(200); bot.aimH = 5.5; bot.extraBits = IB.W0; await sleep(200); bot.extraBits = IB.FIRE;
   const okRes = await bot.wait((x) => x.results, 30000).then(() => true).catch(() => false); bot.extraBits = 0; await sleep(500);
   ok(okRes, "co-op: boss killed -> results"); ok(bot.w && bot.w[12] > 0, "co-op victory: the run goes on, server keeps the shop items (w=" + JSON.stringify(bot.w && bot.w.slice(9)) + ")");
   ok(!bot.sp, "co-op: no shop on the results screen");

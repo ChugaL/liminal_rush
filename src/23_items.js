@@ -98,13 +98,13 @@ function updateRockets(dt) {
 }
 function rocketBlastSP(g) {
   const w = WEAPONS[3], L = S.L, dm = upMul(UPG, "dmg"); let hit = false, kill = false;
-  for (const e of EN.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = rocketDamage(L, g, e.x, y, e.z, 0.35) * dm; if (!dmg) continue;
+  for (const e of EN.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = rocketDamage(L, g, e.x, y, e.z, 0.35, e) * dm; if (!dmg) continue;
     const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hit = true;
     if (hitEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, w.kb, false, e.x, y, e.z)) kill = true; }
   const b = S.boss; let best = null, dmg = 0;
-  if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) { const n = rocketDamage(L, g, sp.x, sp.y, sp.z, sp.r); if (n > dmg) { dmg = n; best = sp; } }
+  if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) { const n = rocketDamage(L, g, sp.x, sp.y, sp.z, sp.r, b); if (n > dmg) { dmg = n; best = sp; } }
     if (best) { hit = true; hitBoss(dmg * dm * w.bossMul, best.x, best.y, best.z, false); } }
-  if (L.ti === 6) for (const s of S.sharks.slice()) { if (s.dead) continue; const n = rocketDamage(L, g, s.x, s.y, s.z, 0.8); if (!n) continue;
+  if (L.ti === 6) for (const s of S.sharks.slice()) { if (s.dead) continue; const n = rocketDamage(L, g, s.x, s.y, s.z, 0.8, s); if (!n) continue;
     const d = Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) || 1; hit = true; hitFish(s, n * dm, (s.x - g.x) / d, (s.y - g.y) / d, (s.z - g.z) / d, s.x, s.y, s.z); }
   if (hit) { S.hitT = 0.12; if (!kill) AUDIO.hit(false); } if (kill) S.killT = 0.18;
   coopExplodeFx(g.x, g.y, g.z);

@@ -45,7 +45,7 @@ const DEBUG_COMMANDS = [
   ["level7", "LEVEL 7", "zone", { ti: 7 }, () => G.setLevel(7)],
   ["info", "SHOW INFO", null, {}, () => toast((NET.run ? "COOP" : "SOLO") + "  ZONE " + S.ti + "  EN " + EN.length + "  FPS " + S.fps, PAL.grnL)],
 ];
-const DEBUG_KIT = ["rail", "gren", "vest", "water", "take"];
+const DEBUG_KIT = ["shotgun", "rail", "gren", "vest", "water", "take"];
 
 function debugLegacyAction(key) {
   const command = DEBUG_COMMANDS.find(([id]) => id === key);

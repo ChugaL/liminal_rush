@@ -149,6 +149,8 @@ function hudBR(c) {
     const k = clamp(WP.chg, 0, 1), y = H - m - 30, bw = 60; c.fillStyle = "#000"; c.fillRect(x - bw - 1, y - 1, bw + 2, 5); c.fillStyle = "#1d3436"; c.fillRect(x - bw, y, bw, 3);
     c.fillStyle = k >= 0.98 || (k > 0 && S.real % 0.1 < 0.05) ? "#ffffff" : "#5af2ff"; c.fillRect(x - Math.round(bw * k), y, Math.round(bw * k), 3); top = y - 2;
     const rr = WP.rres | 0, ry = top - 9; txt(c, LOC.items.rail.res + " " + rr, x, ry, rr > 0 ? "#5af2ff" : mag === 0 || blinkOn() ? PAL.red : PAL.redD, { al: 1 }); top = ry - 1; } // reserve charges
+  if (w.reserve && WP.next < 0) {
+    const rr = WP[w.reserve], ry = top - 9; txt(c, LOC.items.shotgun.res + " " + rr, x, ry, rr > 0 ? PAL.yel : PAL.red, { al: 1 }); top = ry - 1; }
   if (w.rocket && WP.next < 0) { // BAZOOKA: rockets in reserve above the loaded one
     const rr = WP.rres3 | 0, ry = top - 9; txt(c, LOC.items.bazooka.res + " " + rr, x, ry, rr > 0 ? PAL.yel : mag === 0 || blinkOn() ? PAL.red : PAL.redD, { al: 1 }); top = ry - 1; }
   if (WP.gren > 0) { const y = top - 9, gw = txt(c, "G ×" + WP.gren, x, y, WP.gcd > 0 ? PAL.gry : "#5af2ff", { al: 1 }); grenIcon(c, x - gw - 10, y, WP.gcd > 0 ? PAL.gry : "#5af2ff"); top = y - 1; }

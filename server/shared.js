@@ -4,7 +4,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const SRC = path.join(__dirname, "..", "src");
-const FILES = ["00_config.js", "01_util.js", "03_textures.js", "04_mesh.js", "05_levels.js", "08_player.js", "10_enemies.js", "11_boss.js", "11b_cassette.js"];
+const FILES = ["00_config.js", "01_util.js", "03_textures.js", "04_mesh.js", "05_levels.js", "08_player.js", "08a_rockets.js", "08b_inventory.js", "10_enemies.js", "11_boss.js", "11b_cassette.js"];
 const noop = () => {};
 const AUDIO_STUB = new Proxy({}, { get: (t, k) => (k === "ok" ? () => false : noop) });
 const ctx = vm.createContext({ console, Math, performance: require("perf_hooks").performance, Float32Array, Float64Array, Int16Array, Int32Array, Uint8Array, Uint16Array, Map, Set, Array, Object, JSON,

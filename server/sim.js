@@ -16,7 +16,7 @@ const ZLABEL = { shift: 1, flood: 2, surface: 3, boss: 1, storm: 4, shop: 6, sho
 const DIRS = new Float32Array(64);
 
 function newBody(x, z, yaw) { return { x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw: yaw || 0, pitch: 0, ground: true, coyote: 0, jbuf: 0, slideT: 0, slideCd: 0, sbuf: 0, airT: 0, swim: 0, sliding: false }; }
-const newWeapons = G.newWeapons; // pistol + shotgun (+ LEVEL SHOP item slots: rail, grenades, water, vest, take), same as the client
+const newWeapons = G.newWeapons; // pistol (+ LEVEL SHOP shotgun and item slots: rail, grenades, water, vest, take), same as the client
 function newStats() { return { kills: 0, assists: 0, bossDmg: 0, revives: 0, downs: 0, score: 0, combo: 0, comboT: 0, maxCombo: 0, shots: 0, hits: 0 }; }
 
 class Run {
@@ -62,7 +62,7 @@ class Run {
     this.grens.length = 0; this.rockets.length = 0; this.shop = null;
   }
   spawnPlayer(p, x, z, hp, yaw) {
-    p.body = newBody(x, z, yaw !== undefined ? yaw : Math.random() * TAU); if (!p.w) p.w = newWeapons(); else { p.w.mags[0] = WEAPONS[0].mag; p.w.mags[1] = WEAPONS[1].mag; p.w.rel = 0; p.w.next = -1; p.w.sw = 0; }
+    p.body = newBody(x, z, yaw !== undefined ? yaw : Math.random() * TAU); if (!p.w) p.w = newWeapons(); else { p.w.mags[0] = WEAPONS[0].mag; p.w.rel = 0; p.w.next = -1; p.w.sw = 0; }
     p.w.chg = 0;
     p.hp = hp; p.regenT = 0; p.inv = BALANCE.spawnInvuln; p.downed = false; p.dead = false; p.bleed = 0; p.revive = null; p.rvBy = 0; p.rvT = 0; p.tp = (p.tp || 0) + 1; p.spec = false;
     if (!p.stats) p.stats = newStats(); p.stats.combo = 0; p.q.length = 0; p.budget = 0;
@@ -377,12 +377,12 @@ class Run {
   rocketBlast(g) {
     const p = this.room.byId(g.p) || null, wd = WEAPONS[3], dmul = p ? G.upMul(p.up, "dmg") : 1; let hits = 0, kills = 0, bh = 0;
     this.bc({ e: "rx", i: g.id, p: g.p, s: g.s, x: cm(g.x), y: cm(g.y), z: cm(g.z) });
-    for (const e of this.en.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = G.rocketDamage(this.L, g, e.x, y, e.z, 0.35) * dmul; if (!dmg) continue;
+    for (const e of this.en.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = G.rocketDamage(this.L, g, e.x, y, e.z, 0.35, e) * dmul; if (!dmg) continue;
       const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hits++;
       this.bc({ e: "ed", i: e.id, p: g.p, x: cm(e.x), y: cm(y), z: cm(e.z) });
       if (this.damageEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, wd.kb, false, p)) kills++; }
     const b = this.boss;
-    if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) bh = Math.max(bh, G.rocketDamage(this.L, g, sp.x, sp.y, sp.z, sp.r)); if (bh) this.hitBoss(bh * dmul * wd.bossMul, p, false); }
+    if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) bh = Math.max(bh, G.rocketDamage(this.L, g, sp.x, sp.y, sp.z, sp.r, b)); if (bh) this.hitBoss(bh * dmul * wd.bossMul, p, false); }
     if (p && (hits || bh)) { p.stats.hits++; this.personal(p, { e: "hc", k: kills, hd: 0, b: bh ? 1 : 0 }); }
   }
   // enemy hit distance on the (optionally rewound) body, G.RHEAD.v = head
@@ -792,7 +792,7 @@ class Run {
     return [r4(b.x), r4(b.y), r4(b.z), r4(b.vx), r4(b.vy), r4(b.vz), b.ground ? 1 : 0, r4(b.coyote), r4(b.jbuf), r4(b.slideT), r4(b.slideCd), r4(b.sbuf), r4(b.airT), Math.round(p.hp * 10) / 10, p.inv > 0 ? r4(p.inv) : 0,
       (p.downed ? 1 : 0) | (p.dead ? 2 : 0) | (p.spec ? 4 : 0), r4(p.bleed), p.tp];
   }
-  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0, w.mags[3] | 0, w.own[3] | 0, w.rres3 | 0]; }
+  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0, w.mags[3] | 0, w.own[3] | 0, w.rres3 | 0, w.own[1], w.sres]; }
   statsArr(p) { const s = p.stats || (p.stats = newStats()); return [s.kills, s.assists, Math.round(s.bossDmg), s.revives, s.combo, s.score, r4(Math.max(0, s.comboT)), s.maxCombo, s.downs]; }
   sharedSnap() {
     const t = this.snapT || now(); const si = this.shiftInfo();

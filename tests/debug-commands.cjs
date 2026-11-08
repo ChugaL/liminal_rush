@@ -64,7 +64,7 @@ for (const key of [...Object.keys(packets), "kit", "aim", "yaw", "info"]) {
     const row = g.DEBUG_ACTIONS.find((action) => action[0] === "legacy_" + key);
     assert.equal(row[4](), true);
     if (key === "kit") {
-      assert.deepEqual(g.packets, ["rail", "gren", "vest", "water", "take"].map((k) => ({ t: "dbg", cmd: "items", k })));
+      assert.deepEqual(g.packets, ["shotgun", "rail", "gren", "vest", "water", "take"].map((k) => ({ t: "dbg", cmd: "items", k })));
     } else if (packets[key]) {
       const [cmd, args] = packets[key]; assert.deepEqual(g.packets, [{ ...args, t: "dbg", cmd }]);
     } else {
@@ -79,7 +79,7 @@ const soloCalls = {
   hold: [["hold", true]], release: [["hold", false]], spawn: [["spawn", 3]], skip: [["shift"]],
   wave: [["wave"]], boss: [["boss"]], shop: [["shop", true]], shopend: [["shopend"]],
   tape: [["tape", 4]], tapeforce: [["tapeforce", true]], coins: [["coins", 117]],
-  kit: ["rail", "gren", "vest", "water", "take"].map((k) => ["give", k]),
+  kit: ["shotgun", "rail", "gren", "vest", "water", "take"].map((k) => ["give", k]),
   hurt: [["hurt", 10]], down: [["hurt", 999]], downall: [["hurt", 999]],
   aim: [["aim"]], yaw: [["yaw"]], level0: [["level", 0]], level6: [["level", 6]], level7: [["level", 7]],
   kill: [["kill", 1, 0, 0, false], ["kill", 2, 0, 0, false]],
