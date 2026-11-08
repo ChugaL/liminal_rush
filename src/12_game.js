@@ -90,6 +90,7 @@ function shopExitSP() {
   const a = S.shop; S.shop = null; changeLevel(nextTheme(), { at: a.end }); S.cyc.next = bar() + pick([6, 8]); S.cyc.whoosh = false; AUDIO.sting("shift"); shopExitFx();
 }
 function updateCycle(dt) {
+  sceneHoldStep(S);
   let target = -1;
   if (S.wave) { updateWave(dt); if (S.wave && S.wave.phase === 1) target = S.wave.end; }
   else if (S.bossSeq) updateBossSeq(dt);
@@ -137,6 +138,7 @@ function updateBossSeq(dt) {
 }
 function onBossDead() {
   const q = S.bossSeq; if (q) { q.phase = 2; q.endAt = (bar() + 4) * 16; }
+  for (const e of EN.slice()) killEnemy(e, 0, 0, false);
   S.rockets.length = 0;
   S.banner = null; S.victory = { at: S.real, loop: S.loop + 1 }; AUDIO.setZone("victory", (bar() + 1) * 16);
   coinAdd(BALANCE.coins.boss, "b"); // victory: the run goes on (next loop) - coins and LEVEL SHOP items are kept until the run ends
@@ -153,7 +155,7 @@ function gameOver() {
 }
 function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s; }
 function updateSpawning(dt) {
-  if (S.noSpawn || S.shop) return; // nobody follows the player into the LEVEL SHOP
+  if (S.noSpawn || S.shop || (S.bossSeq && S.bossSeq.phase === 2)) return; // shops and the boss victory interlude stay clear
   S.diff = 1 + S.time / 80 + S.loop * 0.7;
   let target = Math.min(ENEMY_CAP, Math.floor(9 + S.diff * 4)); if (S.boss) target = Math.min(target, 8 + S.loop * 3); if (S.L.ti === 6) target = Math.floor(target * 0.6);
   S.spawnCd -= dt; if (EN.length < target && S.spawnCd <= 0) { spawnRandomEnemy(); S.spawnCd = Math.max(0.12, 0.6 / S.diff); }

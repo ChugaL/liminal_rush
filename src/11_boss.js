@@ -85,6 +85,7 @@ function poseBoss(mode) {
   MS.pop();
 }
 function spawnBoss() {
+  bossLaserOff(); // release the old boss before replacing its sound owner
   const kind = S.bossForce || bossKindFor(S.loop); S.bossKind = kind;
   if (kind === "cassette") { const hp = BALANCE.cassette.hp * (1 + BALANCE.bossLoopHealth * S.loop); cassSpawnSP(hp); AUDIO.cassInsert(28, 28); S.bossLight = { x: 28, y: 7, z: 28, r: 1, g: 0.3, b: 0.75, i: 2.2, range: 16, life: 1, max: 1, sticky: true }; S.trans.push(S.bossLight); return; }
   const hp = BALANCE.baseBossHealth * (1 + BALANCE.bossLoopHealth * S.loop);
@@ -155,7 +156,7 @@ function updateBoss(dt) {
     b.volT -= dt; if (b.vol < N && b.volT <= 0 && b.st > 0.35) { b.vol++; b.volT = iv; fireball(b); }
     if (b.vol >= N && b.st > 0.35 + N * iv + 0.4) { b.state = "idle"; b.st = 0; b.next = en ? rand(0.6, 1.0) : rand(1.1, 1.8); }
   } else if (b.state === "summon") {
-    if (b.st > 0.7 && !b.summoned) { b.summoned = true; const n = en ? 7 : 5; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, rr = rand(5, 9), x = Math.floor(28 + Math.cos(a) * rr), z = Math.floor(28 + Math.sin(a) * rr); if (S.L.free(x, z)) spawnEnemy(Math.random() < 0.35 ? 1 : 0, x + 0.5, z + 0.5, true); } S.flash = 0.25; S.flashCol = [1, 0.2, 0.1]; }
+    if (b.st > 0.7 && !b.summoned) { b.summoned = true; const n = en ? 7 : 5; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, rr = rand(5, 9), x = Math.floor(28 + Math.cos(a) * rr), z = Math.floor(28 + Math.sin(a) * rr); if (!S.noSpawn && S.L.free(x, z)) spawnEnemy(Math.random() < 0.35 ? 1 : 0, x + 0.5, z + 0.5, true); } S.flash = 0.25; S.flashCol = [1, 0.2, 0.1]; }
     if (b.st > 1.6) { b.summoned = false; b.state = "idle"; b.st = 0; b.next = rand(0.8, 1.4); }
   } else if (b.state === "slam") {
     if (b.st > 1.0 && !b.slammed) { b.slammed = true; const hx = b.handR[0], hz = b.handR[2]; addTrauma(0.75); AUDIO.explode(hx, hz, 1); AUDIO.crash(0.7);

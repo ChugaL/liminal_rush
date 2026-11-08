@@ -47,7 +47,7 @@ function hudDraw(c) {
   if (fin) { hudResults(c, fin); return; }
   if (tab) { if (mp) hudTable(c); else hudSoloTable(c); return; }
   hudCross(c);
-  hudTL(c); hudTR(c); hudBoss(c); hudBL(c); hudBR(c); hudShift(c); hudShopTimer(c); if (mp) hudCards(c);
+  hudTL(c); hudTR(c); hudBoss(c); drawCassPauseHud(c); hudBL(c); hudBR(c); hudShift(c); hudShopTimer(c); if (mp) hudCards(c);
   hudDebug(c);
   const vic = hudVictory(c);
   if (!vic) hudCenter(c);
@@ -149,6 +149,8 @@ function hudBR(c) {
     const k = clamp(WP.chg, 0, 1), y = H - m - 30, bw = 60; c.fillStyle = "#000"; c.fillRect(x - bw - 1, y - 1, bw + 2, 5); c.fillStyle = "#1d3436"; c.fillRect(x - bw, y, bw, 3);
     c.fillStyle = k >= 0.98 || (k > 0 && S.real % 0.1 < 0.05) ? "#ffffff" : "#5af2ff"; c.fillRect(x - Math.round(bw * k), y, Math.round(bw * k), 3); top = y - 2;
     const rr = WP.rres | 0, ry = top - 9; txt(c, LOC.items.rail.res + " " + rr, x, ry, rr > 0 ? "#5af2ff" : mag === 0 || blinkOn() ? PAL.red : PAL.redD, { al: 1 }); top = ry - 1; } // reserve charges
+  if (w.reserve && WP.next < 0) {
+    const rr = WP[w.reserve], ry = top - 9; txt(c, LOC.items.shotgun.res + " " + rr, x, ry, rr > 0 ? PAL.yel : PAL.red, { al: 1 }); top = ry - 1; }
   if (w.rocket && WP.next < 0) { // BAZOOKA: rockets in reserve above the loaded one
     const rr = WP.rres3 | 0, ry = top - 9; txt(c, LOC.items.bazooka.res + " " + rr, x, ry, rr > 0 ? PAL.yel : mag === 0 || blinkOn() ? PAL.red : PAL.redD, { al: 1 }); top = ry - 1; }
   if (WP.gren > 0) { const y = top - 9, gw = txt(c, "G ×" + WP.gren, x, y, WP.gcd > 0 ? PAL.gry : "#5af2ff", { al: 1 }); grenIcon(c, x - gw - 10, y, WP.gcd > 0 ? PAL.gry : "#5af2ff"); top = y - 1; }
@@ -224,7 +226,9 @@ function hudMsgs() {
 function hudCenter(c) {
   const L = hudMsgs(); if (!L.length) return; L.sort((a, b) => b.p - a.p); const M = L[0];
   const W = UI.W, H = UI.H, m = U_M, cx = uiCX(), side = NET.run && NET.room && NET.room.pl.length > 1 ? 90 : 4, maxW = W - 2 * (m + side);
-  let y = Math.round(Math.max(m + 44, H * 0.2)); const x0 = y;
+  let y = Math.round(Math.max(m + 44, H * 0.2));
+  if (cassPauseStatus(S.boss, P, S.real)) y = Math.max(y, m + 88);
+  const x0 = y;
   c.globalAlpha = clamp(M.a === undefined ? 1 : M.a, 0, 1);
   if (M.card) { y += hudShopCard(c, M, cx, y, maxW); c.globalAlpha = 1; reserve(m + side, x0 - 6, maxW, y - x0 + 6); return; }
   if (M.big) { const s = fitScale(M.big, maxW, H >= 260 ? 3 : 2), j = M.jit && SETTINGS.vhs ? Math.round((hash2(Math.floor(S.real * 30), 3, 1) - 0.5) * 6) : 0; txt(c, M.big, cx + j, y, M.bc, { al: 0.5, s, maxW }); y += 7 * s + 4; }

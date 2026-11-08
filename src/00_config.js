@@ -1,6 +1,6 @@
 // ===== shared config: client + server (server loads this file too) =====
 // Network protocol version. Bump on any incompatible message change.
-const NET_PROTO = 8; // v8: КАССЕТНИК boss kind (bs.kd, boss array tail 20+, cp/ca/rwx events, snapshot "rw" lists)
+const NET_PROTO = 9; // v9: shop-only shotgun, ownership and finite reserve in the weapon snapshot
 // Which boss ends a loop: "archon" (BONE ARCHON), "cassette" (КАССЕТНИК) or "alt" (loop 0 archon, loop 1 cassette, ...).
 const BOSS_KIND = "alt";
 function bossKindFor(loop) { return BOSS_KIND === "alt" ? ((loop | 0) % 2 ? "cassette" : "archon") : BOSS_KIND === "cassette" ? "cassette" : "archon"; }
@@ -50,14 +50,15 @@ const BALANCE = {
   shop: { first: 5, every: [4, 6], steps: 280, useDist: 2.6, intro: 2.8 },
   // shop goods (per run, lost on death / run end): price in coins, what one purchase gives and the carry cap
   items: {
+    shotgun: { price: 45, mag: 6, add: 24, cap: 96 }, // four magazines per purchase, including the loaded magazine
     rail: { price: 70, mag: 4, add: 8, cap: 16 },             // NEON RAIL: charged piercing beam; mag 4, reserve up to `cap`
     vest: { price: 45, n: 50, cap: 100, absorb: 0.5 },       // БРОНЕЖИЛЕТ: armour points, takes `absorb` of every hit
     take: { price: 65, cap: 1, hp: 40, inv: 1.5 },           // ВТОРОЙ ДУБЛЬ: one-time save from a lethal hit / DOWNED
-    gren: { price: 35, n: 3, cap: 6 },                       // STATIC GRENADE: weak static blast, slows regular enemies
+    gren: { price: 35, n: 3, cap: 6 },                       // STATIC GRENADE: area damage and slow
     water: { price: 30, n: 1, cap: 2, at: 35, heal: 40 },    // МИНДАЛЬНАЯ ВОДА: drunk automatically below `at` HP
     bazooka: { price: 80, mag: 1, add: 6, more: 12, cap: 18 }, // БАЗУКА: 1 loaded + 6 reserve, each later purchase adds 12 reserve (cap 18)
   },
-  shopSlots: ["rail", "vest", "take", "gren", "water", "bazooka"],
+  shopSlots: ["rail", "vest", "take", "gren", "water", "bazooka", "shotgun"],
   // BONE ARCHON eye lasers (solo + co-op): damage per second per beam hit, beam time (normal / enraged), pause before the next
   // laser may be chosen (normal / enraged). v1.2: 42 dps, 2.5 / 3.0 s, no pause. Telegraph, tracking speed and width unchanged.
   bossLaser: { dps: 33, dur: 2.2, durEnr: 2.6, cd: 6, cdEnr: 4.5 },
@@ -68,7 +69,7 @@ const BALANCE = {
     pause: { tele: 1.1, dur: 1.6, durEnr: 2.2, dps: 34, spd: 2.2 }, // STOP FRAME: horizontal speed above spd = damage
     ff: { tele: 0.85, out: 0.4, outEnr: 0.3, hold: 0.3, back: 0.55, len: 18, r: 1.8, dmg: 26 }, // ▶▶ dash out and back
     lash: { tele: 0.9, dur: 1.8, durEnr: 1.4, r: 13, h: 0.55, dmg: 22 } }, // tape ribbon sweep, jump above h
-  grenade: { fuse: 1.0, speed: 13, up: 3.5, radius: 5, dmg: 30, slow: 2.5, slowMul: 0.45, bossMul: 0.3, bossSlow: 0.8, bossSlowMul: 0.85, cooldown: 0.6 },
+  grenade: { fuse: 1.0, speed: 13, up: 3.5, radius: 5, dmg: 150, slow: 2.5, slowMul: 0.45, bossMul: 0.5, bossSlow: 0.8, bossSlowMul: 0.85, cooldown: 0.6 },
 };
 function coopScale(players) {
   const k = Math.max(0, Math.min(NETCFG.maxPlayers, players | 0 || 1) - 1), B = BALANCE, k1 = Math.min(k, 1), k2 = Math.max(0, k - 1);

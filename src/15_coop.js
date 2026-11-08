@@ -83,7 +83,7 @@ function coopSwap() {
 }
 // ---------- keyframe (run start / restart / join / resume) ----------
 function coopKeyframe(m) {
-  if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {}
+  coopLaserOff(S.boss);
   if (CR.nextL) freeLevel(CR.nextL);
   const prevYaw = P.yaw, resume = m.why === "resume" && NET.run;
   crReset(); tapeReset(); NET.run = true; CR.why = m.why; CR.cassRw = false; cassSndOff();
@@ -123,8 +123,8 @@ function coopKeyframe(m) {
   if (m.defeat && !CR.upPicked) { CR.upPicked = true; upOpen(); } // reconnect / join during the defeat screen: offer the progression pick
 }
 function coopEndRun() {
-  cassSndOff(); CR.cassRw = false;
-  NET.run = false; tapeReset(); CR.frz = 0; CR.sp = 0; railChargeSnd(false); clearItemsFX(); coinsReset(); wClearItems(WP); SHOP.aim = null; SHOP.wasIn = false; // run-only coins / items if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {} CR.laserSnd = null;
+  coopLaserOff(S.boss); CR.cassRw = false;
+  NET.run = false; tapeReset(); CR.frz = 0; CR.sp = 0; railChargeSnd(false); clearItemsFX(); coinsReset(); wClearItems(WP); SHOP.aim = null; SHOP.wasIn = false; // run-only coins / items
   if (CR.nextL) { freeLevel(CR.nextL); CR.nextL = null; }
   EN.length = 0; CR.rp.clear(); CR.em.clear(); CR.fb.clear(); CR.pings.length = 0;
   Object.assign(S, { boss: null, bossSeq: null, wave: null, flood: 0, floodY: 0, lightsOut: 0, picks: [], fbs: [], rings: [], pops: [], banner: null, warn: null, hideVM: false, hurt: 0, glitch: 0 });
@@ -136,7 +136,8 @@ function coopApplyMe(me, w) {
   if (w) { WP.cur = w[0]; WP.next = w[1]; WP.sw = w[2]; WP.cd = w[3]; WP.mags[0] = w[4]; WP.mags[1] = w[5]; WP.rel = w[6]; WP.relDur = w[7]; WP.heat = w[8];
     if (w.length > 9) { WP.mags[2] = w[9]; WP.own[2] = w[10]; WP.chg = w[11]; WP.gren = w[12]; WP.gcd = w[13]; WP.prev = w[14]; WP.gn = w[15]; }
     if (w.length > 16) { WP.rres = w[16]; WP.water = w[17]; WP.armor = w[18]; WP.take = w[19]; }
-    if (w.length > 20) { WP.mags[3] = w[20]; WP.own[3] = w[21]; if (w.length > 22) WP.rres3 = w[22]; } } // BAZOOKA ammo / owned / reserve (server-owned shop item)
+    if (w.length > 20) { WP.mags[3] = w[20]; WP.own[3] = w[21]; if (w.length > 22) WP.rres3 = w[22]; }
+    if (w.length > 24) { WP.own[1] = w[23]; WP.sres = w[24]; } } // BAZOOKA ammo / owned / reserve (server-owned shop item)
   if (!me) { CR.spec = true; CR.downed = false; CR.dead = false; return false; }
   const fl = me[15]; CR.downed = !!(fl & 1); CR.dead = !!(fl & 2); CR.spec = !!(fl & 4); CR.bleed = me[16]; P.hp = me[13]; P.inv = me[14]; P.dead = false;
   if (CR.dead || CR.spec) return false;
@@ -313,7 +314,7 @@ function coopBossSpawn(hp, quiet, kind) {
 function coopLaserOff(b) { cassSndOff(); if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {} CR.laserSnd = null; if (CR.laserLt) CR.laserLt.life = 0; CR.laserLt = null; if (b) b.laser = null; }
 function coopBossGone() { coopLaserOff(S.boss); if (S.bossLight) { S.bossLight.sticky = false; S.bossLight.life = 0.4; S.bossLight.max = 0.4; } S.bossLight = null; S.boss = null; CR.bbuf.length = 0; CR.cassRw = false; }
 function coopBossSnap(b, st) {
-  if (!b) { if (S.boss && !S.boss.gone) coopBossGone(); return; }
+  if (!b) { coopBossGone(); return; }
   const kind = b[20] === 1 ? "cassette" : "archon"; if (!S.boss || S.boss.gone || (S.boss.kind || "archon") !== kind) coopBossSpawn(b[11], true, kind);
   CR.cassRw = kind === "cassette" && b[10] === 7 && b[21] === 5; // latest server state (not the delayed display): gates prediction / firing
   const l = CR.bbuf[CR.bbuf.length - 1]; if (l && st <= l.t) l.a = b; else CR.bbuf.push({ t: st, a: b, snap: false }); if (CR.bbuf.length > 20) CR.bbuf.shift();
@@ -417,6 +418,7 @@ function coopReviveFx(x, y, z, col) {
 function coopEvent(e, st) {
   const me = e.p === NET.id;
   switch (e.e) {
+    case "zh": if (CR.nextL) freeLevel(CR.nextL); CR.pend = null; CR.nextL = null; break;
     case "es": coopEnemyNew(e.i, e.k, e.x / 100, e.y / 100, e.z / 100, e.yw / 1000, e.em ? 0 : 1, st, true); break;
     case "ed": { const en = CR.em.get(e.i), x = e.x / 100, y = e.y / 100, z = e.z / 100, sh = coopShooter(e.p), dl = Math.hypot(x - sh.x, z - sh.z) || 1, dx = (x - sh.x) / dl, dz = (z - sh.z) / dl, c = S.L.th.eyes;
       if (en) en.flash = 0.09;
@@ -429,7 +431,7 @@ function coopEvent(e, st) {
     case "sh": coopRemoteShot(e); break;
     case "hc": S.hitT = 0.12; if (e.k) { S.killT = 0.18; AUDIO.hit(true); } else AUDIO.hit(false); if (e.b) S.bossHitT = 0.1; break;
     case "as": { const k = CR.kills.get(e.i); AUDIO.blip(1760, 0.04); S.pops.push({ x: k ? k[0] : P.x - Math.sin(P.yaw) * 3, y: (k ? k[1] : P.y + 1.6) + 0.6, z: k ? k[2] : P.z - Math.cos(P.yaw) * 3, txt: "ПОМОЩЬ +25", t: 0.9 }); break; }
-    case "dm": { const a = e.a, cont = e.c; S.hurt = Math.min(1, S.hurt + a / 28); const fresh = !cont || S.real - (S.lastHurtFx || -9) > 0.22;
+    case "dm": { if (e.k === "pause_frame") cassPauseHit(); const a = e.a, cont = e.c; S.hurt = Math.min(1, S.hurt + a / 28); const fresh = !cont || S.real - (S.lastHurtFx || -9) > 0.22;
       if (fresh) { S.lastHurtFx = S.real; addTrauma(cont ? 0.1 : Math.min(0.45, 0.12 + a / 60)); AUDIO.hurt(); S.hurtDirs.push({ x: e.x / 100, z: e.z / 100, t: 0.9 }); } break; }
     case "dn": { const q = me ? P : CR.rp.get(e.p);
       if (me) { CR.downed = true; S.flash = 0.5; S.flashCol = [0.7, 0, 0]; addTrauma(0.5); }
@@ -536,13 +538,8 @@ function netTick(rdt) {
     if (kd("KeyW") || kd("ArrowUp")) held |= IB.F; if (kd("KeyS") || kd("ArrowDown")) held |= IB.B; if (kd("KeyA") || kd("ArrowLeft")) held |= IB.L; if (kd("KeyD") || kd("ArrowRight")) held |= IB.R;
     if (kd("Space")) held |= IB.JUMP; if (IN.mouse && (IN.locked || window.__TEST)) held |= IB.FIRE; if (kd("KeyE")) held |= IB.USE;
   }
+  coopActions(rdt);
   if (play) {
-    CR.pingCd -= rdt;
-    if ((kh("KeyV") || kh("Mouse1")) && !CR.spec) {
-      if (kh("KeyV") && CR.ru[0] >= BALANCE.rush.max && !rushOn() && !CR.downed && !CR.dead) netSend({ t: "ru" });
-      else if (CR.pingCd <= 0) { CR.pingCd = BALANCE.pingCooldown; camBasis(CB); const ey = P.cy + P.eyeCur, h = traceShot(P.x, ey, P.z, CB.fx, CB.fy, CB.fz, 90), d = Math.max(0, h.t - 0.15);
-        netSend({ t: "pi", x: Math.round((P.x + CB.fx * d) * 100) / 100, y: Math.round((ey + CB.fy * d) * 100) / 100, z: Math.round((P.z + CB.fz * d) * 100) / 100, k: h.kind === 1 || h.kind === 2 ? 1 : 0 }); }
-    }
     if ((kh("Enter") || kh("NumpadEnter")) && (CR.results || CR.defeat)) netSend({ t: "nx", force: NET.host && !!CR.results });
     shopFrame(); if (kh("KeyE") && !CR.downed && !reviveNear()) usePress(); // [E]: LEVEL SHOP goods, LOST TAPE (reviving keeps priority; holding E still revives)
   }

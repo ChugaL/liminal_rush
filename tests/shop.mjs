@@ -20,7 +20,7 @@ const until = async (f, ms = 8000, step = 60) => { const t0 = Date.now(); while 
 const near = (a, b, e = 0.35) => Math.abs(a - b) <= e;
 const front = (i) => ({ x: SLOTS[i].x, z: SLOTS[i].z + 1.35 }); // standing spot in front of counter i (south side)
 const minPrice = Math.min(...SL.map((k) => IT[k].price));
-const wI = { rres: 16, water: 17, armor: 18, take: 19, gren: 12, rail: 10 }; // indices in the personal "w" array
+const wI = { rres: 16, water: 17, armor: 18, take: 19, gren: 12, rail: 10, shotgun: 23, sres: 24 }; // indices in the personal "w" array
 
 // ---- grid (no server): the shop layout must not depend on where the players stand when the zone is generated
 // (v1.4.1 fix: co-op passes the players' current positions as keeps; outside the room they used to wall up the whole shop)
@@ -286,7 +286,7 @@ if (ONLY.includes("C")) {
     ok(aim && aim.kind === "item" && aim.slot === i && okb && (await coins()) === 1000 - spent && !c.ov.length, "aim + E: " + SL[i] + " bought for " + IT[SL[i]].price + " (hint clean, " + (await coins()) + " left)");
   }
   let it = await I();
-  ok(it.own[2] === 1 && it.mags[2] === IT.rail.mag && it.rres === IT.rail.add && it.armor === IT.vest.n && it.take === 1 && it.gren === IT.gren.n && it.water === 1, "inventory: rail " + it.mags[2] + "+" + it.rres + ", armour " + it.armor + ", take " + it.take + ", gren " + it.gren + ", water " + it.water);
+  ok(it.own[1] === 1 && it.mags[1] === IT.shotgun.mag && it.sres + it.mags[1] === IT.shotgun.add && it.own[2] === 1 && it.mags[2] === IT.rail.mag && it.rres === IT.rail.add && it.armor === IT.vest.n && it.take === 1 && it.gren === IT.gren.n && it.water === 1, "inventory: rail " + it.mags[2] + "+" + it.rres + ", armour " + it.armor + ", take " + it.take + ", gren " + it.gren + ", water " + it.water);
   { const n = await notes(); ok(n.filter((k) => k === "register").length >= 5 && n.includes("buy"), "register sound on every purchase"); }
   // deny cases: cap (take), not enough coins, far away
   { const f = front(2); await ev(`G.P.x = ${f.x}; G.P.z = ${f.z}; G.step(0.05)`); await ev(`G.shop.lookAt(${SLOTS[2].x}, 0.9, ${SLOTS[2].z})`); const c0 = await coins();
@@ -333,7 +333,7 @@ if (ONLY.includes("C")) {
     if (upg) { const picks = await ev("JSON.stringify(G.ui.items().filter(i=>/^up_/.test(i.id)))"); if (picks.length) await pressWhen(page, picks[0].id); }
     const ov = await waitScr(page, "over", 8000); await sleep(400); it = await I();
     ok(hd.dead && upg && ov, "lethal hit without ВТОРОЙ ДУБЛЬ -> upgrade pick -> game over");
-    ok((await coins()) === 0 && it.armor === 0 && it.rres === 0 && it.own[2] === 0 && it.gren === 0 && it.water === 0, "death: coins 0, every shop item gone");
+    ok((await coins()) === 0 && it.armor === 0 && it.rres === 0 && it.own[1] === 0 && it.sres === 0 && it.own[2] === 0 && it.gren === 0 && it.water === 0, "death: coins 0, every shop item gone");
     const ids = await noShopUI("game over"); ok(ids.includes("bAgain") && ids.includes("bMenu"), "game over: ЕЩЁ РАЗ + МЕНЮ");
     await pressWhen(page, "bAgain"); await sleep(800); ok((await coins()) === 0 && (await info()).shopIn === B.shop.first, "ЕЩЁ РАЗ: new run from 0 coins, shop counter reset"); }
   ok((await ev("JSON.stringify(G.coins.ls())")).length === 0, "still nothing coin-related in localStorage");

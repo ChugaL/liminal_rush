@@ -33,7 +33,7 @@ const rooms = new Map();
 function makeCode() { for (;;) { let c = ""; for (let i = 0; i < 5; i++) c += ROOM_ALPHABET[crypto.randomInt(ROOM_ALPHABET.length)]; if (!rooms.has(c)) return c; } }
 function cleanName(n) { n = String(n || "").toUpperCase().replace(/[^A-Z0-9_\-А-ЯЁ]/g, "").slice(0, NETCFG.nameMax); return n || "PLAYER"; }
 class Room {
-  constructor(code) { this.code = code; this.players = new Map(); this.arr = []; this.state = "lobby"; this.run = null; this.nextId = 1; this.hostId = 0; this.startAt = 0; this.created = now(); }
+  constructor(code) { this.code = code; this.players = new Map(); this.arr = []; this.state = "lobby"; this.debug = DEBUG; this.run = null; this.nextId = 1; this.hostId = 0; this.startAt = 0; this.created = now(); }
   list() { return this.arr; }
   byId(id) { return this.players.get(id); }
   refresh() { this.arr = [...this.players.values()]; }
@@ -65,7 +65,7 @@ class Room {
   // the wanted glow colour was taken -> tell that player which one they got
   lookNote(p) { if (p.lkNote && p.conn) send(p, { t: "lk", w: p.lkNote[0], g: p.lkNote[1] }); p.lkNote = null; }
   roomMsg(p) {
-    return { t: "room", code: this.code, you: p.id, token: p.token, host: this.hostId, st: this.state, max: NETCFG.maxPlayers, v: NET_PROTO, debug: DEBUG ? 1 : 0,
+    return { t: "room", code: this.code, you: p.id, token: p.token, host: this.hostId, st: this.state, max: NETCFG.maxPlayers, v: NET_PROTO, debug: this.debug ? 1 : 0,
       pl: this.arr.map((q) => ({ id: q.id, n: q.name, c: q.look.g, b: q.look.b, v: q.look.v, r: q.ready ? 1 : 0, cn: q.conn ? 1 : 0, pg: q.ping | 0, h: q.id === this.hostId ? 1 : 0, sp: q.spec ? 1 : 0 })) };
   }
   sendRoom() { for (const p of this.arr) if (p.conn) send(p, this.roomMsg(p)); }
@@ -175,6 +175,13 @@ function handle(ws, msg) {
   if (!room || !p) return;
   const run = room.run, isHost = room.hostId === p.id;
   switch (msg.t) {
+    case "cheats":
+      if (!isHost) return err(ws, "cheats_host", "ONLY THE HOST CAN CHANGE ROOM CHEATS");
+      if (room.state !== "lobby") return err(ws, "cheats_lobby", "CHANGE ROOM CHEATS IN THE LOBBY");
+      if (typeof msg.on !== "boolean") return err(ws, "cheats_value", "CHEATS MUST BE TRUE OR FALSE");
+      room.debug = msg.on;
+      if (!room.debug) for (const q of room.arr) q.god = false;
+      room.sendRoom(); return;
     case "ready": if (room.state !== "lobby") return; p.ready = !!msg.on; room.sendRoom(); if (room.allReady()) room.startAt = now() + 700; else room.startAt = 0; return;
     case "look": if (room.state !== "lobby") return; if (room.setLook(p, msg)) room.sendRoom(); else send(p, room.roomMsg(p)); room.lookNote(p); return;
     case "up": p.up = G.upClean(msg.u); return; // permanent progression: client reports the pick, applied by the next run
@@ -202,7 +209,7 @@ function handle(ws, msg) {
     case "gridreq": if (run) send(p, { t: "grid", ti: run.ti, h: run.zone.h, d: run.gridRLE() }); return;
     case "buy": if (run) { if (run.buy(p, msg.s)) log(`[${room.code}] ${p.name} bought ${G.BALANCE.shopSlots[msg.s]} (${p.coins} left)`); } return; // LEVEL SHOP (validated by the run)
     case "use": if (run && msg.k === "tape" && Number.isInteger(msg.i)) run.useTape(p, msg.i); return; // [E] on the LOST TAPE
-    case "dbg": if (!DEBUG) return;
+    case "dbg": if (!room.debug) return;
       if (run) debugCmd(room, run, p, msg); return;
   }
 }
@@ -213,7 +220,7 @@ function debugCmd(room, run, p, m) {
     case "godall": for (const q of room.arr) q.god = !!m.on; break;
     case "nospawn": run.noSpawn = !!m.on; break;
     case "killall": for (const e of run.en.slice()) run.killEnemy(e, 0, 0, false, null); break;
-    case "hold": c.next = m.on === false ? run.bar() + 4 : 1e9; break; // tests: keep the current zone (no regular changes) / release
+    case "hold": G.sceneHold(run, m.on !== false); if (run.cyc.hold && run.pend && run.pend.kind === "shopx") { run.pend = null; run.bc({ e: "zh" }); } break; // tests: keep the current zone (no regular changes) / release
     case "skip": if (!run.pend && !run.wave && !run.bseq && !run.results) { c.next = run.bar() + 1; run.ensureLead(); } break;
     case "zone": if (!run.pend && !run.wave && !run.bseq && !run.results) { const at = Math.ceil(run.steps) + G2.NETCFG.countdownSteps + 1; run.schedZone(m.ti | 0, at, "shift"); } break;
     case "wave": if (!run.pend && !run.wave && !run.bseq) { c.count = c.waveAt - 1; c.next = run.bar() + 1; run.ensureLead(); } break;

@@ -122,7 +122,7 @@ function project(x, y, z, out) { const m = R.vp; const cx = m[0] * x + m[4] * y 
 // ===== game flow <-> screens =====
 function lockPointer() { if (window.__TEST) return; try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(() => { try { canvas.requestPointerLock(); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} } }
 // in co-op the world keeps running while the menu is open (it is only an overlay)
-function pauseGame() { if (S.mode !== "play") return; S.mode = "pause"; IN.mouse = false; IN.keys.clear(); uiGo("pause"); if (!NET.run) AUDIO.pauseFx(true); }
+function pauseGame() { if (S.mode !== "play") return; S.mode = "pause"; IN.mouse = false; IN.keys.clear(); uiGo("pause"); if (!NET.run) AUDIO.pauseFx(true); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumeGame() { if (S.mode !== "pause") return; AUDIO.pauseFx(false); S.mode = "play"; IN.keys.clear(); IN.mouse = false; uiGo(null); lockPointer(); }
 // back to the main menu (solo quit or leaving a co-op room)
 function toMenu() {
@@ -183,12 +183,12 @@ function boot() {
     cass: { X: CASS_X, info: () => cassInfo(), phase: (ph) => (NET.run ? false : cassJump(S.boss, ph, CASS_X)), rw: () => (CASS_H ? { count: CASS_H.count, n: CASS_H.n, span: rwSpan(CASS_H) } : null),
       shape: () => { const b = S.boss; if (!cassIs(b)) return null; const n0 = R.cube.n; poseBoss(1); const r = batchShape(R.cube, n0); r.n = R.cube.n - n0; R.cube.n = n0; return r; },
       post: () => Object.assign({}, cassPost()), env: () => ({ amb: Array.from(ENV.ambSky), fog: Array.from(ENV.fogCol), f1: ENV.fog1 }) },
-    build: BUILD, checkBuild: () => checkBuild(true),
+    build: BUILD, checkBuild: () => checkBuild(true), debug: () => debugToggle(), cheats: netCheats,
     step: (sec, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) tick(dt); render(); return G.info(); },
     ticks: (sec, fn, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { tick(dt); if (fn) fn(i); } }, // no render: long simulations
     renderNow: () => { render(); }, auto: () => { S.manual = false; },
     look: (yaw, pitch) => { P.yaw = yaw; P.pitch = pitch || 0; }, fire: (on) => { IN.mouse = on; }, key: (code, on) => { if (on) { IN.keys.add(code); IN.hit.add(code); } else IN.keys.delete(code); },
-    god: (on) => { S.god = on; }, noSpawn: (on) => { S.noSpawn = on; }, hold: (on) => { on = !!on; if (NET.run) { netSend({ t: "dbg", cmd: "hold", on }); return true; } if (!S.cyc) return false; if (on) { if (!S.cyc._hold) S.cyc._hold = { next: S.cyc.next, waveAt: S.cyc.waveAt, bossAt: S.cyc.bossAt }; S.cyc.next = S.cyc.waveAt = S.cyc.bossAt = 1e9; } else if (S.cyc._hold) { const h = S.cyc._hold; delete S.cyc._hold; Object.assign(S.cyc, h); } return true; }, debug: () => debugMenu(), clear: () => { EN.length = 0; }, spawn: (n, d = 6) => { for (let i = 0; i < n; i++) { const a = P.yaw + rand(-0.5, 0.5); const x = P.x - Math.sin(a) * d, z = P.z - Math.cos(a) * d; if (S.L.free(Math.floor(x), Math.floor(z))) spawnEnemy(0, x, z, false); } },
+    god: (on) => { S.god = on; }, noSpawn: (on) => { S.noSpawn = on; }, hold: (on) => { if (NET.run) return netSend({ t: "dbg", cmd: "hold", on: !!on }); return sceneHold(S, !!on); }, clear: () => { EN.length = 0; }, spawn: (n, d = 6) => { for (let i = 0; i < n; i++) { const a = P.yaw + rand(-0.5, 0.5); const x = P.x - Math.sin(a) * d, z = P.z - Math.cos(a) * d; if (S.L.free(Math.floor(x), Math.floor(z))) spawnEnemy(0, x, z, false); } },
     net: { NET, CR, CAM,
       aim: () => { let best = null, bd = 1e9; for (const e of EN) { const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } } if (!best) return false; const hy = best.hy || best.y + 1.2;
         P.yaw = Math.atan2(-(best.x - P.x), -(best.z - P.z)); P.pitch = Math.atan2(hy - 0.25 - (P.cy + P.eyeCur), bd); return true; },
@@ -220,7 +220,7 @@ function boot() {
     give: (k) => wGive(WP, k),
     up: () => Object.assign({}, UPG), upOpen: () => upOpen(),
     hurt: (a) => { const inv = P.inv; P.inv = 0; damagePlayer(a, P.x + 1, P.z, false); if (!P.dead && P.inv <= 0) P.inv = inv; return { hp: +P.hp.toFixed(1), dead: P.dead, armor: +(WP.armor || 0).toFixed(2), water: WP.water, take: WP.take, inv: +(P.inv || 0).toFixed(2) }; },
-    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, rres3: WP.rres3, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
+    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, rres3: WP.rres3, sres: WP.sres, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
       slowed: EN.filter((e) => e.slowT > 0).length, bslow: S.boss ? +(S.boss.slowT || 0).toFixed(2) : 0 }),
     wheel: (d) => { IN.wheel += d; },
     tracers: () => TR.map((t) => [t.ax + t.dx * t.len, t.ay + t.dy * t.len, t.az + t.dz * t.len]), lasers: () => AUDIO.lasers || 0,

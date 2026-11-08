@@ -3,6 +3,8 @@
 Для тестов сервер нужно запускать с `LR_DEBUG=1`.
 ```bash
 node --test tests/upgrade-session.cjs tests/text-render.cjs  # session upgrades and pixel-exact cached HUD text
+node --test tests/debug-menu.cjs tests/coop-actions.cjs      # F2/Esc, курсор, права читов; V=RUSH, СКМ=метка
+node tests/debug-browser.mjs                               # Chromium: настоящий Pointer Lock и кнопки читов; сам запускает debug-сервер на 8197
 PORT=8099 LR_DEBUG=1 node server.js &
 PORT=8099 SOAK_MIN=10 node tests/bots.mjs  # 5 ботов: лобби, 6-й отклонён, READY, миграция хоста, реконнект,
                                            # грейс 15 с, наблюдатель, все 7 зон + волна, босс, ярость, победа,
