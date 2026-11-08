@@ -192,15 +192,16 @@ function hudCards(c) {
   }
 }
 // ---------- debug line (settings: ОТЛАДКА СЕТИ) ----------
+function gpuShort() { const g = String(R.gpu || ""); const m = /ANGLE \([^,]+,\s*[^,]+,\s*([^,)]+)/.exec(g); return (m ? m[1] : g).replace(/SwiftShader Device.*/i, "SWIFTSHADER").trim().slice(0, 22) || "?"; }
 function hudDebug(c) {
-  if (!SETTINGS.netDebug) return; const W = UI.W, m = U_M, w = W - 2 * (m + 104); if (w < 60) return;
+  if (!SETTINGS.netDebug && !SETTINGS.touchPerf) return; const W = UI.W, m = U_M, w = W - 2 * (m + 104); if (w < 60) return;
   const y = S.boss && !S.boss.gone ? m + 19 : shopActive() ? m + 26 : m;
   if (NET.run) { // link + frame metrics: RTT, playout delay, last correction, server tick rate, snapshots/s, corrections, gaps/dups
-    const a = "RTT " + Math.round(NET.rtt) + " · ЗАДЕРЖКА " + Math.round(CR.dly) + " · ERR " + CR.err.toFixed(2) + " · " + NET.kbIn.toFixed(1) + "КБ/С · EN " + CR.ne + " · " + S.fps + "FPS";
+    const a = "RTT " + Math.round(NET.rtt) + " · ЗАДЕРЖКА " + Math.round(CR.dly) + " · ERR " + CR.err.toFixed(2) + " · " + NET.kbIn.toFixed(1) + "КБ/С · EN " + CR.ne + " · " + S.fps + "FPS · " + R.H + "P";
     const b = "КАДР " + NST.fAvg.toFixed(1) + "/" + Math.round(NST.fMax) + " · ТИК " + Math.round(NST.hz) + " · СНАП " + Math.round(NST.sps) + "/С · КОРР " + CR.corr + " · ПРОП " + CR.gaps + "/" + CR.dups;
     txt(c, a, W / 2, y, PAL.gry, { al: 0.5, maxW: w }); txt(c, b, W / 2, y + 9, PAL.gryD, { al: 0.5, maxW: w }); reserve((W - w) / 2, y - 1, w, 18); return;
   }
-  const s = "FPS " + S.fps + " · EN " + EN.length + " · ЗОНА " + S.ti + (S.god ? " · GOD" : "");
+  const s = "FPS " + S.fps + " · " + R.H + "P" + (SETTINGS.touchPerf ? " · " + gpuShort() : "") + " · EN " + EN.length + " · ЗОНА " + S.ti + (S.god ? " · GOD" : "");
   txt(c, s, W / 2, y, PAL.gry, { al: 0.5, maxW: w }); reserve((W - w) / 2, y - 1, w, 9);
 }
 // ---------- centre message slot ----------

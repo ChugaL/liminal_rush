@@ -88,8 +88,22 @@ function drawViewModel() {
   }
   pW.use(); pW.f3("u_addLight", 0, 0, 0); pW.f3("u_tint", 1, 1, 1); pW.f1("u_emBoost", 1); pW.m("u_model", R.ident);
 }
+function uploadUI() {
+  if (!UI.cv) return;
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.uiTex);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, UI.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+}
 function postProcess() {
-  const th = S.L.th; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+  // Light touch profile: one scene + UI fetch, no bloom/CRT/VHS/water. This is the difference between a
+  // software WebGL driver spending its frame in COMP_FS and staying playable; effects stay one switch away.
+  if (TOUCH.on && SETTINGS.touchLite) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.outW, R.outH);
+    const p = R.pLite; p.use(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.rtS.tex); p.i1("u_scene", 1);
+    uploadUI(); p.i1("u_ui", 3); p.f2("u_uiRes", UI.W, UI.H); p.f1("u_uiK", UI.k); p.f2("u_out", R.outW, R.outH);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); return;
+  }
+  const th = S.L.th;
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtA.fbo); gl.viewport(0, 0, R.bw, R.bh);
   if (TOUCH.on && !SETTINGS.mobileBloom) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
   else {
@@ -111,9 +125,7 @@ function postProcess() {
   p.f1("u_vig", 0.5 + rk * 0.25); p.f1("u_scan", SETTINGS.scan ? 0.16 + rk * 0.14 : rk * 0.1); p.f1("u_hurt", S.hurt * 0.85 + (P.hp < 30 && !CR.downed && S.mode === "play" ? 0.12 + 0.08 * Math.sin(S.real * 6) : 0)); p.f1("u_flash", S.flash * 0.7);
   p.v3("u_flashCol", S.flashCol); p.f1("u_glitch", Math.max(S.glitch, cp.g)); p.f1("u_water", S.L.ti === 6 ? 1 : 0); p.f1("u_time", S.real); p.f1("u_flood", S.flood); waterPost(p); p.v3("u_tintCol", th.tintRGB);
   // pixel UI layer
-  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.uiTex);
-  if (UI.cv) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, UI.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
-  p.i1("u_ui", 3); p.f2("u_uiRes", UI.W, UI.H); p.f1("u_uiK", UI.k); p.f1("u_uiFx", SETTINGS.vhs ? 1 : 0); p.f1("u_uiScan", SETTINGS.scan ? 1 : 0);
+  uploadUI(); p.i1("u_ui", 3); p.f2("u_uiRes", UI.W, UI.H); p.f1("u_uiK", UI.k); p.f1("u_uiFx", SETTINGS.vhs ? 1 : 0); p.f1("u_uiScan", SETTINGS.scan ? 1 : 0);
   const vhs = UI.scr === "pause" || UI.scr === "net" || ((UI.scr === "settings" || UI.scr === "controls") && S.mode === "pause") ? (NET.run ? 0.22 : 0.6) : UI.scr === "over" ? 0.45 : 0;
   const vk = Math.max(vhs, tapeK() * 0.85, cp.v); p.f1("u_vhs", SETTINGS.vhs ? vk : vk * 0.35); p.f1("u_menu", SETTINGS.vhs && (S.mode === "menu" || S.mode === "lobby") ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
@@ -162,7 +174,7 @@ function toMenu() {
   if (AUDIO.ctx) { AUDIO.pauseFx(false); AUDIO.stopMusic(); AUDIO.rush = false; AUDIO.setUnderwater(false); AUDIO.setAmbience("none"); }
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); uiGo("main");
 }
-function applySettings(key) { if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "touchFull") touchFullscreen(!!SETTINGS.touchFull); if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
+function applySettings(key) { if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "touchFull") touchFullscreen(!!SETTINGS.touchFull); if (key === "mobileBloom" && SETTINGS.mobileBloom) SETTINGS.touchLite = false; if (key === "touchLite" && SETTINGS.touchLite) SETTINGS.mobileBloom = false; if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
 function applyVolumes() { AUDIO.setVolumes(SETTINGS.music, SETTINGS.sfx, SETTINGS.alarm, SETTINGS.sting); }
 // ===== boot =====
 let lastT = 0, fpsAcc = 0, fpsN = 0;
@@ -264,7 +276,7 @@ function boot() {
       grab: () => { if (!TAPE.on) return false; const a = Math.atan2(P.x - TAPE.x, P.z - TAPE.z) || 0; const nx = TAPE.x + Math.sin(a) * 1.3, nz = TAPE.z + Math.cos(a) * 1.3;
         if (S.L.free(Math.floor(nx), Math.floor(nz))) { P.x = nx; P.z = nz; } else { P.x = TAPE.x + 0.01; P.z = TAPE.z + 1.2; } G.shop.lookAt(TAPE.x, TAPE.y + 0.42, TAPE.z); return usePress(); },
       aim: () => { const t = G.shop.lookAt(TAPE.x, TAPE.y + 0.42, TAPE.z); return t && t.kind; } },
-    info: () => ({ mode: S.mode, ti: S.ti, enemies: EN.length, voxels: VX.n, parts: PT.n, steps: Math.round(S.steps), hp: Math.round(P.hp), score: S.score, boss: S.boss ? { st: S.boss.state, hp: Math.round(S.boss.hp) } : null, wave: S.wave ? S.wave.phase : -1, fps: S.fps, gpu: R.gpu || "", build: Math.round(S.L.buildMs), verts: S.L.vcount, pos: [P.x.toFixed(1), P.y.toFixed(1), P.z.toFixed(1)] }) };
+    info: () => ({ mode: S.mode, ti: S.ti, enemies: EN.length, voxels: VX.n, parts: PT.n, steps: Math.round(S.steps), hp: Math.round(P.hp), score: S.score, boss: S.boss ? { st: S.boss.state, hp: Math.round(S.boss.hp) } : null, wave: S.wave ? S.wave.phase : -1, fps: S.fps, gpu: R.gpu || "", res: R.H, out: [R.outW, R.outH], lite: !!SETTINGS.touchLite, build: Math.round(S.L.buildMs), verts: S.L.vcount, pos: [P.x.toFixed(1), P.y.toFixed(1), P.z.toFixed(1)] }) };
 }
 window.addEventListener("load", () => { try { boot(); } catch (e) { const el = document.getElementById("err"); if (el) { el.style.display = "block"; el.textContent = "Ошибка запуска: " + e.message; } console.error(e); } });
 window.addEventListener("error", (e) => { const el = document.getElementById("err"); if (el && S.mode !== "play") { el.style.display = "block"; el.textContent = "Ошибка: " + e.message; } });

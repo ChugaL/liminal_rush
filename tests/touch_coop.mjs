@@ -97,6 +97,9 @@ try {
   await B.page.evaluate(() => G.touch.assist(0));
 
   const info = await A.page.evaluate(() => G.touch.info()), z = info.zones, k = info.k;
+  const rushFull = await A.page.evaluate(() => G.net.info().ru[0] >= G.BALANCE.rush.max);
+  const rushShown = await A.page.evaluate(() => G.touch.info().zones.buttons.some((b) => b.id === "rush"));
+  ok(rushShown === rushFull, "RUSH button follows the co-op meter");
   await A.page.evaluate(() => G.net.freeYaw());
   const before = await A.page.evaluate(() => ({ x: G.P.x, z: G.P.z }));
   await A.cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pt(z.stick.x * k, z.stick.y * k)] });
@@ -125,11 +128,16 @@ try {
   const aPos = await A.page.evaluate(() => G.net.info().pos);
   await B.page.evaluate(([id, x, z]) => { G.net.dbg("down", { p: id }); G.net.dbg("tp", { x, z }); }, [aId, aPos[0] + 0.5, aPos[2]]);
   await A.page.waitForFunction(() => G.net.info().downed, null, { timeout: 6000 });
-  const zb = await B.page.evaluate(() => G.touch.info()), kz = zb.zones, kb = zb.k;
-  await B.cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pt(kz.use.x * kb, kz.use.y * kb)] });
-  await A.page.waitForFunction(() => !G.net.info().downed, null, { timeout: 8000 });
-  await B.cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  ok(true, "guest revives the downed host with the E button");
+  let revived = false;
+  for (let attempt = 0; attempt < 3 && !revived; attempt++) {
+    await B.page.waitForFunction(() => G.touch.info().zones.buttons.some((b) => b.id === "use"), null, { timeout: 5000 });
+    const zi = await B.page.evaluate(() => G.touch.info()), kz = zi.zones, kb = zi.k;
+    await B.cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pt(kz.use.x * kb, kz.use.y * kb)] });
+    await B.page.waitForFunction(() => G.touch.info().keys.includes("KeyE"), null, { timeout: 1000 }).catch(() => {});
+    try { await A.page.waitForFunction(() => !G.net.info().downed, null, { timeout: 5000 }); revived = true; } catch (e) {}
+    await B.cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+  ok(revived, "guest revives the downed host with the E button");
   await A.page.screenshot({ path: path.join(OUT, "03_coop_play.png") });
 } finally {
   await browser.close();

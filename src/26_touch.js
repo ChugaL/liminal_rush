@@ -123,6 +123,27 @@ function touchLookStep(dx, dy) {
   return [clamp(dx * k, -TOUCH_MAX_STEP, TOUCH_MAX_STEP), clamp(dy * k, -TOUCH_MAX_STEP, TOUCH_MAX_STEP)];
 }
 
+// ---------- context: only controls that can do something right now ----------
+function touchCanReload() {
+  if (typeof WP === "undefined" || typeof WEAPONS === "undefined") return true;
+  const d = WEAPONS[WP.cur]; if (!d) return false;
+  if (WP.rel > 0 || WP.next >= 0 || (WP.mags[WP.cur] | 0) >= d.mag) return false;
+  if (d.reserve) return (WP[d.reserve] | 0) > 0;
+  if (d.rail) return (WP.rres | 0) > 0;
+  if (d.rocket) return (WP.rres3 | 0) > 0;
+  return true;
+}
+function touchAvail() {
+  // Layout tests call touchZones without a running world: keep every control so they can test the geometry.
+  if (typeof WP === "undefined" || typeof S === "undefined") return { use: true, reload: true, swap: true, gren: true, rush: true };
+  const mp = typeof NET !== "undefined" && !!NET.run;
+  const canAct = mp ? !!(typeof CR !== "undefined" && CR && !CR.downed && !CR.dead && !CR.spec) : !(typeof P !== "undefined" && P.dead);
+  const own = WP.own ? WP.own.reduce((n, v) => n + (v ? 1 : 0), 0) : 1;
+  const use = canAct && ((typeof reviveNear === "function" && reviveNear()) || (typeof SHOP !== "undefined" && !!SHOP.aim));
+  const rush = mp && canAct && typeof CR !== "undefined" && !!CR.ru && CR.ru[0] >= BALANCE.rush.max && !rushOn();
+  return { use, reload: canAct && touchCanReload(), swap: canAct && own > 1, gren: canAct && (WP.gren | 0) > 0, rush: !!rush };
+}
+
 // ---------- layout (virtual UI px) ----------
 function touchZones(W, H) {
   const s = TOUCH.safe || { l: 0, r: 0, t: 0, b: 0 }, m = U_M + 2, baseY = H - s.b - m, baseX = W - s.r - m;
@@ -141,7 +162,9 @@ function touchZones(W, H) {
   const auto = { id: "auto", x: Math.round(gren.x - smallR * 2 - 8), y: gren.y, r: smallR, label: "АВТО", kind: "assist" };
   const pauseX = clamp(Math.round(W / 2 - 44), Math.round(stick.x + stickR + 24), Math.round(reload.x - smallR - 24));
   const pause = { id: "pause", x: pauseX, y: Math.round(baseY - 6), w: 34, h: 12, label: "II", kind: "pause", rect: true };
-  return { W, H, stick, fire, jump, slide, use, reload, swap, gren, rush, auto, pause, buttons: [fire, jump, slide, use, reload, swap, gren, rush, auto, pause] };
+  const all = [fire, jump, slide, use, reload, swap, gren, rush, auto, pause], av = touchAvail();
+  const buttons = all.filter((b) => b.id === "use" ? av.use : b.id === "reload" ? av.reload : b.id === "swap" ? av.swap : b.id === "gren" ? av.gren : b.id === "rush" ? av.rush : true);
+  return { W, H, stick, fire, jump, slide, use, reload, swap, gren, rush, auto, pause, buttons, avail: av };
 }
 function touchButtonAt(x, y) {
   const z = touchZones(UI.W, UI.H);
@@ -310,7 +333,7 @@ function touchRotateDraw(c) {
 // ---------- test / debug API ----------
 function touchInfo() {
   const z = touchZones(UI.W, UI.H);
-  return { on: TOUCH.on, mode: TOUCH.mode, k: UI.k, W: UI.W, H: UI.H, safe: Object.assign({}, TOUCH.safe), portrait: touchPortrait(), full: touchIsFullscreen(), canFull: touchCanFullscreen(), rotDraw: TOUCH.rotDraw | 0, inkeys: Array.from(IN.keys),
+  return { on: TOUCH.on, mode: TOUCH.mode, k: UI.k, W: UI.W, H: UI.H, safe: Object.assign({}, TOUCH.safe), portrait: touchPortrait(), full: touchIsFullscreen(), canFull: touchCanFullscreen(), rotDraw: TOUCH.rotDraw | 0, inkeys: Array.from(IN.keys), avail: z.avail, fps: typeof S !== "undefined" ? S.fps : 0, res: typeof R !== "undefined" ? R.H : 0, gpu: typeof R !== "undefined" ? R.gpu || "" : "", lite: !!SETTINGS.touchLite,
     kbd: UI.kbd ? { open: !!UI.kbdOpen, id: UI.kbdItem && UI.kbdItem.id, active: document.activeElement === UI.kbd, value: UI.kbd.value } : null,
     assist: SETTINGS.touchAssist | 0, autoFire: !!IN.autoFire, aim: typeof autoAimInfo === "function" ? autoAimInfo() : null,
     keys: Array.from(TOUCH.keys), ptr: TOUCH.ptr.size, mouse: IN.mouse, stick: { active: TOUCH.stick.active, dx: TOUCH.stick.dx, dy: TOUCH.stick.dy, dirs: TOUCH.stick.dirs },

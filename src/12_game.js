@@ -68,6 +68,7 @@ function startGame() {
   if (AUDIO.ok()) AUDIO.startMusic();
   for (let i = 0; i < 6; i++) spawnRandomEnemy();
   S.mode = "play"; uiGo(null); tapeZoneSP(S.L);
+  if (typeof TOUCH !== "undefined" && TOUCH.on && typeof R !== "undefined" && typeof hudFeed === "function" && /swiftshader|llvmpipe|softpipe|software/i.test(R.gpu || "")) hudFeed("WEBGL: " + (typeof gpuShort === "function" ? gpuShort() : "SOFT") + " · СОФТВЕРНЫЙ РЕНДЕР", PAL.red);
 }
 // what the next regular zone change will be (solo): "boss" / "flood" / "shop" / "shift"
 function soloNextKind() { const c = S.cyc; if (!c) return "shift"; const n = c.count + 1; return n >= c.bossAt ? "boss" : n >= c.waveAt ? "flood" : c.shopIn <= 1 ? "shop" : "shift"; }

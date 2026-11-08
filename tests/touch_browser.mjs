@@ -95,7 +95,12 @@ await page.waitForFunction(() => G.S.mode === "play" && !G.ui.scr, null, { timeo
 const t0 = await page.evaluate(() => G.S.real);
 await page.waitForFunction((t) => G.S.real > t + 1.2, t0, { timeout: 8000 });
 ok(await page.evaluate(() => !document.pointerLockElement && G.S.mode === "play" && !G.ui.scr), "solo starts on touch and stays playing (no false pause)");
-await page.evaluate(() => { G.god(true); G.noSpawn(true); G.clear(); G.net.freeYaw(); });
+await page.evaluate(() => { G.god(true); G.noSpawn(true); G.clear(); G.net.freeYaw(); G.touch.assist(0); G.WP.mags[0] = 18; G.WP.rel = 0; G.WP.next = -1; });
+const startInfo = await info(), startIds = startInfo.zones.buttons.map((b) => b.id);
+ok(!startIds.includes("swap") && !startIds.includes("gren") && !startIds.includes("use") && !startIds.includes("rush") && !startIds.includes("reload"), "context buttons are hidden until available");
+ok(startIds.includes("fire") && startIds.includes("jump") && startIds.includes("slide") && startIds.includes("auto") && startIds.includes("pause"), "core touch controls stay visible");
+ok(startInfo.lite === true, "touch starts in the lite graphics profile");
+await page.evaluate(() => G.touch.assist(2));
 ok((await info()).assist === 2, "auto-aim defaults to AUTO on touch");
 const gpu = await page.evaluate(() => G.info().gpu);
 ok(!!gpu, "GPU renderer is exposed (" + gpu + ")");
@@ -150,21 +155,22 @@ await tap(jx, jy);
 await page.waitForFunction(() => G.P.y > 0.01 || G.P.vy > 0.5, null, { timeout: 3000 });
 ok(true, "jump button lifts the player");
 
+ok(!(await info()).zones.buttons.some((b) => b.id === "use"), "E is hidden without a use target");
+await page.evaluate(() => { G.tape.spawn(2); G.tape.aim(); });
+await page.waitForFunction(() => G.touch.info().zones.buttons.some((b) => b.id === "use"), null, { timeout: 4000 });
 await touchStart(z.use.x * k, z.use.y * k);
 await page.waitForFunction(() => G.touch.info().keys.includes("KeyE"), null, { timeout: 3000 });
-ok(true, "E button holds KeyE for use / revive");
+ok(true, "E appears near a usable target and holds KeyE");
 await touchEnd();
 
 await page.evaluate(() => G.give("gren"));
+await page.waitForFunction(() => G.touch.info().zones.buttons.some((b) => b.id === "gren"), null, { timeout: 3000 });
 const gren0 = await page.evaluate(() => G.items().gren);
 await tap(z.gren.x * k, z.gren.y * k);
 await page.waitForFunction((n) => G.items().gren < n || G.items().grens > 0, gren0, { timeout: 4000 });
-ok(true, "grenade button throws a grenade");
+ok(true, "grenade button appears only with grenades and throws one");
 
-await touchStart(z.rush.x * k, z.rush.y * k);
-await page.waitForFunction(() => G.touch.info().keys.includes("KeyV"), null, { timeout: 3000 });
-ok(true, "RUSH button presses V");
-await touchEnd();
+ok(!(await info()).zones.buttons.some((b) => b.id === "rush"), "RUSH is hidden in solo where it has no mechanic");
 
 await page.waitForFunction(() => G.P.ground, null, { timeout: 4000 });
 await touchStart(z.slide.x * k, z.slide.y * k);
@@ -173,11 +179,13 @@ ok(true, "slide button starts a slide");
 await touchEnd();
 
 await page.evaluate(() => { G.WP.mags[0] = 5; G.WP.rel = 0; G.WP.next = -1; G.WP.sw = 0; });
+await page.waitForFunction(() => G.touch.info().zones.buttons.some((b) => b.id === "reload"), null, { timeout: 3000 });
 await tap(z.reload.x * k, z.reload.y * k);
 await page.waitForFunction(() => G.WP.rel > 0, null, { timeout: 3000 });
-ok(true, "reload button starts a reload");
+ok(true, "reload button appears when the magazine is not full and starts a reload");
 
 await page.evaluate(() => G.give("shotgun"));
+await page.waitForFunction(() => G.touch.info().zones.buttons.some((b) => b.id === "swap"), null, { timeout: 3000 });
 await tap(z.swap.x * k, z.swap.y * k);
 await page.waitForFunction(() => G.items().next >= 0 || G.items().cur === 1, null, { timeout: 3000 });
 ok(true, "weapon button switches to the shotgun");

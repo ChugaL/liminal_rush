@@ -53,8 +53,8 @@ function autoAimInfo() {
 function autoQuality() {
   if (!TOUCH.on || !SETTINGS.autoQ || S.mode !== "play") return;
   if (S.real < _qNext) return; _qNext = S.real + 2;
-  if (S.fps > 0 && S.fps < 24 && SETTINGS.res > 120) {
-    SETTINGS.res = 120; SETTINGS.mobileBloom = false; saveSettings(); resize(true);
-    if (typeof hudFeed === "function") hudFeed("АВТОКАЧЕСТВО: 120P", PAL.amb);
+  if (S.fps > 0 && S.fps < 24 && SETTINGS.res > 60) {
+    SETTINGS.res = SETTINGS.res > 120 ? 120 : 60; SETTINGS.mobileBloom = false; saveSettings(); resize(true);
+    if (typeof hudFeed === "function") hudFeed("АВТОКАЧЕСТВО: " + SETTINGS.res + "P", PAL.amb);
   }
 }

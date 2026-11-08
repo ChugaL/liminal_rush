@@ -274,3 +274,10 @@ void main(){
   }
   o = vec4(c, 1.0);
 }`;
+// Cheap mobile composite: one scene fetch + one UI fetch, no CRT/VHS/water/bloom math. Used by the touch
+// "light graphics" profile so a software or low-end WebGL driver does not spend its whole budget in COMP_FS.
+const LITE_FS = `uniform sampler2D u_scene; uniform sampler2D u_ui; uniform vec2 u_uiRes; uniform float u_uiK; uniform vec2 u_out; in vec2 v_uv; out vec4 o;
+void main(){ vec3 c = clamp(texture(u_scene, v_uv).rgb, 0.0, 1.0); vec2 fc = gl_FragCoord.xy;
+  float ry = floor((u_out.y - fc.y) / u_uiK), rx = floor(fc.x / u_uiK);
+  if (rx < u_uiRes.x && ry < u_uiRes.y) { vec4 ui = texture(u_ui, vec2((rx + 0.5) / u_uiRes.x, (ry + 0.5) / u_uiRes.y)); c = c * (1.0 - ui.a) + ui.rgb; }
+  o = vec4(c, 1.0); }`;
