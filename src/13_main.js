@@ -15,12 +15,14 @@ function setupEnv(ex, ey, ez) {
   ENV.caustic = th.caustic || 0; ENV.emBoost = 1; ENV.affine = 1;
   cassEnvApply(); // КАССЕТНИК VHS scenes (stateless override, nothing to reset)
 }
-let _uiTickN = 0;
+let _uiTickN = 0, _uiFull = false;
 function uiThrottle() {
   // The mobile HUD is a 2D canvas; its JS calls are cheap, but the actual rasterization/compositing is not
-  // captured by renderMs. Keep input/3D at frame rate and repaint the in-game HUD at ~15 Hz.
+  // captured by renderMs. Keep input/3D at frame rate; on slow devices repaint the HUD at ~15 Hz, on fast
+  // ones every frame. The 40/50 Hz band is hysteresis so the mode does not flip back and forth.
   if (!TOUCH.on || !SETTINGS.touchLite || S.mode !== "play" || UI.scr) { uiFrame(); return; }
-  if ((_uiTickN++ & 3) === 0) uiFrame();
+  if (S.fps >= 50) _uiFull = true; else if (S.fps > 0 && S.fps < 40) _uiFull = false;
+  if (_uiFull || (_uiTickN++ & 3) === 0) uiFrame();
 }
 function render() {
   const L = S.L; if (!L) return; const t = S.time; const direct = !!(TOUCH.on && SETTINGS.touchLite);
