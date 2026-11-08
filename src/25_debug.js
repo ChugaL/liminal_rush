@@ -18,6 +18,7 @@ function debugToggle() {
   if (UI.scr === "upgrade") return false;
   DEBUG_MENU.returnScreen = UI.scr;
   DEBUG_MENU.resume = S.mode === "play";
+  SCREENS.debug.page = 0;
   if (DEBUG_MENU.resume) pauseGame();
   debugClearInput();
   uiGo("debug");
@@ -85,21 +86,60 @@ const DEBUG_ACTIONS = [
 ];
 
 SCREENS.debug = {
+  page: 0,
+  pageCount: 1,
+  setPage(page) {
+    const next = clamp(page, 0, this.pageCount - 1);
+    if (next === this.page) return;
+    this.page = next;
+    UI.focus = ""; UI.needFocus = true; UI.press = ""; UI.drag = "";
+    // Queued input must wait for the new page's buttons to be drawn.
+    UI.items.length = 0;
+    uiSfx("move");
+  },
+  key(code) {
+    if (this.pageCount <= 1) return false;
+    switch (code) {
+      case "PageUp": this.setPage(this.page - 1); break;
+      case "PageDown": this.setPage(this.page + 1); break;
+      case "Home": this.setPage(0); break;
+      case "End": this.setPage(this.pageCount - 1); break;
+      default: return false;
+    }
+    return true;
+  },
+  wheel(direction) {
+    if (this.pageCount <= 1) return false;
+    this.setPage(this.page + direction);
+    return true;
+  },
   draw(c) {
     c.fillStyle = "rgba(0,0,0,0.8)"; c.fillRect(0, 0, UI.W, UI.H);
-    const A = osd(c, "pause", "F2 / ESC ЗАКРЫТЬ · ENTER ВЫБРАТЬ");
-    const w = Math.min(UI.W - 2 * U_M - 6, 370), h = Math.min(A.bot - A.top, 190);
+    const A = osd(c, "pause", "F2 / ESC ЗАКРЫТЬ · PGUP/PGDN / КОЛЕСО СТРАНИЦЫ");
+    const rowStep = 20, buttonH = 16, statusH = 13, footerH = 38;
+    const totalRows = Math.ceil(DEBUG_ACTIONS.length / 2);
+    const w = Math.min(UI.W - 2 * U_M - 6, 390);
+    const panelPaddingH = 28; // panel() reserves 22 px for its title and 6 px at the bottom.
+    const h = Math.min(A.bot - A.top, panelPaddingH + statusH + totalRows * rowStep + footerH);
     const p = panel(c, Math.round((UI.W - w) / 2), Math.round(A.top + (A.bot - A.top - h) / 2), w, h, "DEBUG / ЧИТЫ");
+    const rows = Math.max(1, Math.floor((p.h - statusH - footerH) / rowStep));
+    const capacity = rows * 2, gridY = p.y + statusH, footerY = p.b - footerH;
+    this.pageCount = Math.max(1, Math.ceil(DEBUG_ACTIONS.length / capacity));
+    this.page = clamp(this.page, 0, this.pageCount - 1);
     const enabled = debugCanAct();
     let status = "СОЛО · ИГРА НА ПАУЗЕ";
     if (NET.on || NET.run) status = NET.debug ? "КООП · МИР ПРОДОЛЖАЕТСЯ" : "ЧИТЫ ВЫКЛЮЧЕНЫ НА СЕРВЕРЕ";
     if (debugAvailable() && !enabled) status = "СНАЧАЛА НАЧНИТЕ ЗАБЕГ";
     txt(c, status, p.x, p.y, PAL.amb, { maxW: p.w });
-    const gap = 4, bw = Math.floor((p.w - gap) / 2), rowH = Math.min(20, Math.floor((p.h - 30) / 6));
-    DEBUG_ACTIONS.forEach(([id, label, cmd, args], i) => {
-      btn(c, "dbg_" + id, p.x + i % 2 * (bw + gap), p.y + 13 + Math.floor(i / 2) * rowH, bw, label,
-        () => { if (debugAction(cmd, args)) toast("КОМАНДА: " + label, PAL.grnL); }, { h: rowH - 2, dis: !enabled });
+    const gap = 4, bw = Math.floor((p.w - gap) / 2);
+    DEBUG_ACTIONS.slice(this.page * capacity, (this.page + 1) * capacity).forEach(([id, label, cmd, args], i) => {
+      btn(c, "dbg_" + id, p.x + i % 2 * (bw + gap), gridY + Math.floor(i / 2) * rowStep, bw, label,
+        () => { if (debugAction(cmd, args)) toast("КОМАНДА: " + label, PAL.grnL); }, { h: buttonH, dis: !enabled });
     });
+    hline(c, p.x, footerY, p.w, PAL.edge);
+    btn(c, "dbg_prev", p.x, footerY + 4, 66, "◀ СТР.", () => this.setPage(this.page - 1), { h: 14, dis: this.page === 0 });
+    txt(c, (this.page + 1) + " / " + this.pageCount, p.x + p.w / 2, footerY + 8, PAL.gryL, { al: 0.5, maxW: p.w - 144 });
+    btn(c, "dbg_next", p.r - 66, footerY + 4, 66, "СТР. ▶", () => this.setPage(this.page + 1), { h: 14, dis: this.page === this.pageCount - 1 });
     btn(c, "dbg_close", p.x, p.b - 14, p.w, "ВЕРНУТЬСЯ · F2 / ESC", () => debugClose(), { h: 14 });
   },
   back() { debugClose(); },

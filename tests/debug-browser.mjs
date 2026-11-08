@@ -51,6 +51,17 @@ try {
   await page.waitForFunction(() => G.ui.scr === "debug" && document.pointerLockElement === null);
   fs.mkdirSync(new URL("../shots/", import.meta.url), { recursive: true });
   await page.screenshot({ path: fileURLToPath(new URL("../shots/debug-menu.png", import.meta.url)) });
+  for (const [width, height] of [[320, 200], [2048, 871]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => G.ui.UI.cv.width === G.ui.UI.W && G.ui.scr === "debug");
+    // Wait for a completed render at the new viewport before checking its boxes.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const layout = await page.evaluate(() => G.ui.check());
+    assert.deepEqual(layout.out, [], "debug text outside the viewport");
+    assert.deepEqual(layout.ov, [], "overlapping debug text");
+    await page.screenshot({ path: fileURLToPath(new URL(`../shots/debug-menu-${width}x${height}.png`, import.meta.url)) });
+  }
+  await page.setViewportSize({ width: 960, height: 600 });
   await page.keyboard.press("F2");
   await page.waitForFunction(() => G.S.mode === "play" && document.pointerLockElement !== null);
   await page.keyboard.press("KeyP");

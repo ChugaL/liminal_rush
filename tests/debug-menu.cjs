@@ -25,7 +25,7 @@ function game() {
     performance: { now: () => 1000 }, innerWidth: 800, innerHeight: 450,
     addEventListener: (type, fn) => register(listeners, type, fn),
   });
-  const player = read("08_player.js"), main = read("13_main.js");
+  const player = read("08_player.js"), main = read("13_main.js"), screens = read("17_screens.js");
   vm.runInContext(`
     const S = { mode: "play", L: { ti: 0 }, god: false, noSpawn: false, real: 0 };
     const P = { dead: false }, NET = { on: false, run: false, debug: false };
@@ -40,7 +40,7 @@ function game() {
     function f11EatUnlock() { return false; }
     function netSend(m) { sent.push(m); }
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-    function osd() { return { top: 24, bot: UI.H - 24 }; }
+    function tc() { return "0:00:00"; }
     function drawText(c, t, x, y, s, col, al) {
       if (TXT.on) TXT.boxes.push({ t, x: x - tw(t, s) * al, y, w: tw(t, s), h: 7 * s });
     }
@@ -57,6 +57,7 @@ function game() {
     window.G = G;
     ${player.slice(0, player.indexOf("// ===== player ====="))}
     ${read("16_ui.js")}
+    ${screens.slice(screens.indexOf("function osd("), screens.indexOf("const HINT_NAV"))}
     ${main.slice(main.indexOf("function pauseGame("), main.indexOf("// back to the main menu"))}
     ${read("25_debug.js")}
     bindInput(); uiBind();
@@ -250,30 +251,140 @@ test("unknown commands and malformed arguments do not mutate game state", () => 
   }
 });
 
-test("menu buttons remain reachable without overlap across supported window sizes", () => {
-  const { run } = game();
-  run("debugToggle()");
-  for (const [w, h] of [[320, 200], [400, 225], [640, 360], [800, 450]]) {
-    run(`UI.W = ${w}; UI.H = ${h}; UI.items = []; TXT.boxes = []; UI.rects = []; UI.res = []; TXT.on = true; SCREENS.debug.draw({ fillRect() {} })`);
-    const items = JSON.parse(run("JSON.stringify(UI.items)"));
-    assert.equal(items.length, 13);
-    assert.equal(items.every((item) => !item.dis), true);
-    for (let i = 0; i < items.length; i++) {
-      const a = items[i];
-      assert(a.x >= 0 && a.y >= 0 && a.x + a.w <= w && a.y + a.h <= h, a.id);
-      assert(a.h >= 10, "click target too short: " + a.id);
-      for (const b of items.slice(i + 1)) {
-        assert(!(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h), a.id + " / " + b.id);
-      }
+function extendActions(run, count) {
+  run(`while (DEBUG_ACTIONS.length < ${count}) DEBUG_ACTIONS.push(["extra" + DEBUG_ACTIONS.length, "КОМАНДА " + DEBUG_ACTIONS.length, "killall", {}])`);
+}
+
+function drawMenu(run, w, h) {
+  run(`UI.W = ${w}; UI.H = ${h}; UI.items = []; TXT.boxes = []; UI.rects = []; UI.res = []; TXT.on = true; SCREENS.debug.draw({ fillRect() {} })`);
+  return JSON.parse(run("JSON.stringify({ items: UI.items, boxes: TXT.boxes })"));
+}
+
+function assertSeparate(boxes, w, h) {
+  for (let i = 0; i < boxes.length; i++) {
+    const a = boxes[i], name = a.id || a.t;
+    assert(a.x >= 0 && a.y >= 0 && a.x + a.w <= w && a.y + a.h <= h, "outside: " + name);
+    for (const b of boxes.slice(i + 1)) {
+      assert(!(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h), name + " / " + (b.id || b.t));
     }
-    const boxes = JSON.parse(run("JSON.stringify(TXT.boxes)"));
-    for (const b of boxes) assert(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, b.t);
+  }
+}
+
+test("all actions fit separate pages without overlapping status or footer", () => {
+  for (const count of [12, 34, 35, 80]) {
+    for (const [w, h] of [[320, 200], [400, 225], [640, 360], [800, 450], [2048, 871], [682, 290]]) {
+      const { run } = game();
+      extendActions(run, count);
+      run("debugToggle()");
+      const seen = new Set();
+      drawMenu(run, w, h);
+      const pages = run("SCREENS.debug.pageCount");
+      for (let page = 0; page < pages; page++) {
+        run(`SCREENS.debug.setPage(${page})`);
+        const { items, boxes } = drawMenu(run, w, h);
+        assertSeparate(items, w, h);
+        assertSeparate(boxes, w, h);
+        for (const text of boxes) for (const item of items) {
+          const intersects = text.x < item.x + item.w && item.x < text.x + text.w && text.y < item.y + item.h && item.y < text.y + text.h;
+          if (intersects) assert(text.x >= item.x && text.y >= item.y && text.x + text.w <= item.x + item.w && text.y + text.h <= item.y + item.h,
+            "text crosses a button boundary: " + text.t + " / " + item.id);
+        }
+        for (const item of items) assert(item.h >= 14, "click target too short: " + item.id);
+        for (const item of items.filter(item => !["dbg_prev", "dbg_next", "dbg_close"].includes(item.id))) {
+          assert.equal(!!item.dis, false);
+          seen.add(item.id);
+        }
+        assert(items.some(item => item.id === "dbg_close" && !item.dis));
+      }
+      assert.equal(seen.size, count, `${count} actions at ${w}x${h}`);
+    }
   }
 });
 
 test("normal servers disable cheat buttons while preserving the close button", () => {
   const { run } = game();
   run("NET.on = NET.run = true; debugToggle(); SCREENS.debug.draw({ fillRect() {} })");
-  assert.equal(run('UI.items.filter(i => i.id !== "dbg_close").every(i => i.dis)'), true);
+  assert.equal(run('UI.items.filter(i => !["dbg_close", "dbg_prev", "dbg_next"].includes(i.id)).every(i => i.dis)'), true);
   assert.equal(run('!!UI.items.find(i => i.id === "dbg_close").dis'), false);
+});
+
+test("keyboard page navigation reaches the last action without firing stale buttons", () => {
+  const { run, event } = game();
+  extendActions(run, 35);
+  run("debugToggle()");
+  drawMenu(run, 320, 200);
+  event("keydown", { code: "PageDown" });
+  event("keydown", { code: "Enter" });
+  run("uiInput()");
+  assert.equal(run("SCREENS.debug.page"), 1);
+  assert.equal(run("calls.length"), 0, "Enter queued before redraw must not activate an old page");
+  drawMenu(run, 320, 200);
+  event("keydown", { code: "End" });
+  run("uiInput()");
+  assert.equal(run("SCREENS.debug.page"), run("SCREENS.debug.pageCount - 1"));
+  const { items } = drawMenu(run, 320, 200);
+  assert(items.some(item => item.id === "dbg_extra34" && !item.dis));
+  run('UI.focus = "dbg_extra34"');
+  event("keydown", { code: "Enter" });
+  run("uiInput()");
+  assert.equal(run("calls.length"), 1);
+  event("keydown", { code: "PageUp" });
+  run("uiInput()");
+  assert.equal(run("SCREENS.debug.page"), run("SCREENS.debug.pageCount - 2"));
+  drawMenu(run, 320, 200);
+  event("keydown", { code: "Home" });
+  run("uiInput()");
+  assert.equal(run("SCREENS.debug.page"), 0);
+  assert.equal(run('SCREENS.debug.key("ArrowDown")'), false, "normal focus navigation remains available");
+});
+
+test("wheel and page buttons respect both ends of the command list", () => {
+  const { run, event } = game();
+  run("debugToggle()");
+  drawMenu(run, 320, 200);
+  event("wheel", { deltaY: -1 });
+  run("uiInput()");
+  assert.equal(run("SCREENS.debug.page"), 0);
+  run('UI.q.push({ t: "press", id: "dbg_next" }); uiInput()');
+  assert.equal(run("SCREENS.debug.page"), 1);
+  drawMenu(run, 320, 200);
+  event("wheel", { deltaY: 1 });
+  run("uiInput()");
+  assert.equal(run("SCREENS.debug.page"), 1);
+  run('UI.q.push({ t: "press", id: "dbg_prev" }); uiInput()');
+  assert.equal(run("SCREENS.debug.page"), 0);
+  drawMenu(run, 320, 200);
+  event("wheel", { deltaY: 1 });
+  run("uiInput()");
+  assert.equal(run("SCREENS.debug.page"), 1);
+  drawMenu(run, 320, 200);
+  event("wheel", { deltaY: -1 });
+  run("uiInput()");
+  assert.equal(run("SCREENS.debug.page"), 0);
+});
+
+test("resizing clamps the page; reopening starts at the first page", () => {
+  const { run } = game();
+  extendActions(run, 35);
+  run("debugToggle()");
+  drawMenu(run, 320, 200);
+  run('SCREENS.debug.key("End")');
+  drawMenu(run, 2048, 871);
+  assert.equal(run("SCREENS.debug.page"), 0);
+  assert.equal(run("SCREENS.debug.pageCount"), 1);
+  assert.equal(run('SCREENS.debug.key("PageDown")'), false);
+  assert.equal(run("SCREENS.debug.wheel(1)"), false);
+  drawMenu(run, 320, 200);
+  run('SCREENS.debug.key("End"); debugClose(); debugToggle()');
+  assert.equal(run("SCREENS.debug.page"), 0);
+});
+
+test("empty command lists keep status and footer separated", () => {
+  const { run } = game();
+  run("DEBUG_ACTIONS.length = 0; debugToggle()");
+  const { items, boxes } = drawMenu(run, 320, 200);
+  assert.equal(items.length, 3);
+  assertSeparate(items, 320, 200);
+  assertSeparate(boxes, 320, 200);
+  assert.equal(run("SCREENS.debug.pageCount"), 1);
 });
