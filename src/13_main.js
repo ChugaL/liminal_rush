@@ -196,6 +196,7 @@ function frame(now) {
   if (S.manual) return;
   if (TRACE.on && TRACE.n === TRACE.pressAt) { IN.keys.add(TRACE.key); IN.hit.add(TRACE.key); } // input-latency probe: key goes down exactly at a frame start
   const t0 = performance.now(); tick(rdt); const t1 = performance.now(); if (!TRACE.noRender) render(); const t2 = performance.now(); S.tickMs = t1 - t0; S.renderMs = t2 - t1;
+  if (SETTINGS.touchPerf) { const g0 = performance.now(); try { gl.finish(); } catch (e) {} S.gpuMs = performance.now() - g0; }
   if (TRACE.on) traceFrame(now, f0);
 }
 const BUILD = (document.querySelector('meta[name="lr-build"]') || {}).content || "";
@@ -276,7 +277,7 @@ function boot() {
       grab: () => { if (!TAPE.on) return false; const a = Math.atan2(P.x - TAPE.x, P.z - TAPE.z) || 0; const nx = TAPE.x + Math.sin(a) * 1.3, nz = TAPE.z + Math.cos(a) * 1.3;
         if (S.L.free(Math.floor(nx), Math.floor(nz))) { P.x = nx; P.z = nz; } else { P.x = TAPE.x + 0.01; P.z = TAPE.z + 1.2; } G.shop.lookAt(TAPE.x, TAPE.y + 0.42, TAPE.z); return usePress(); },
       aim: () => { const t = G.shop.lookAt(TAPE.x, TAPE.y + 0.42, TAPE.z); return t && t.kind; } },
-    info: () => ({ mode: S.mode, ti: S.ti, enemies: EN.length, voxels: VX.n, parts: PT.n, steps: Math.round(S.steps), hp: Math.round(P.hp), score: S.score, boss: S.boss ? { st: S.boss.state, hp: Math.round(S.boss.hp) } : null, wave: S.wave ? S.wave.phase : -1, fps: S.fps, cpu: [+(S.tickMs || 0).toFixed(1), +(S.renderMs || 0).toFixed(1)], gpu: R.gpu || "", res: R.H, out: [R.outW, R.outH], lite: !!SETTINGS.touchLite, build: Math.round(S.L.buildMs), verts: S.L.vcount, pos: [P.x.toFixed(1), P.y.toFixed(1), P.z.toFixed(1)] }) };
+    info: () => ({ mode: S.mode, ti: S.ti, enemies: EN.length, voxels: VX.n, parts: PT.n, steps: Math.round(S.steps), hp: Math.round(P.hp), score: S.score, boss: S.boss ? { st: S.boss.state, hp: Math.round(S.boss.hp) } : null, wave: S.wave ? S.wave.phase : -1, fps: S.fps, cpu: [+(S.tickMs || 0).toFixed(1), +(S.renderMs || 0).toFixed(1)], gpuMs: +(S.gpuMs || 0).toFixed(1), gpu: R.gpu || "", res: R.H, out: [R.outW, R.outH], lite: !!SETTINGS.touchLite, build: Math.round(S.L.buildMs), verts: S.L.vcount, pos: [P.x.toFixed(1), P.y.toFixed(1), P.z.toFixed(1)] }) };
 }
 window.addEventListener("load", () => { try { boot(); } catch (e) { const el = document.getElementById("err"); if (el) { el.style.display = "block"; el.textContent = "Ошибка запуска: " + e.message; } console.error(e); } });
 window.addEventListener("error", (e) => { const el = document.getElementById("err"); if (el && S.mode !== "play") { el.style.display = "block"; el.textContent = "Ошибка: " + e.message; } });
