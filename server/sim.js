@@ -280,12 +280,12 @@ class Run {
       if (!p.conn) { p.body.vx = 0; p.body.vz = 0; }
     }
   }
-  damagePlayer(p, amount, sx, sz, cont) {
+  damagePlayer(p, amount, sx, sz, cont, source) {
     if (!this.alive(p) || !p.conn || p.inv > 0 || p.god || this.steps < 0) return false;
     amount /= G.upMul(p.up, "resist"); // permanent progression: -4% damage taken per level
     const a0 = p.w ? p.w.armor : 0; amount = G.armorAbsorb(p.w, amount); // БРОНЕЖИЛЕТ takes its share first
     if (a0 > 0) { const gone = !(p.w.armor > 0); if (gone || now() - (p.vhT || 0) > 350) { p.vhT = now(); this.personal(p, { e: "it", k: gone ? "vx" : "vh", p: p.id }); } }
-    p.hp -= amount; p.regenT = 4.5; this.personal(p, { e: "dm", a: Math.round(amount * 10) / 10, x: cm(sx), z: cm(sz), c: cont ? 1 : 0 });
+    p.hp -= amount; p.regenT = 4.5; this.personal(p, { e: "dm", a: Math.round(amount * 10) / 10, x: cm(sx), z: cm(sz), c: cont ? 1 : 0, k: source });
     if (!cont) p.stats.combo = Math.max(0, p.stats.combo - 2);
     const used = G.itemsAfterHit(p.w, p); // ВТОРОЙ ДУБЛЬ (instead of DOWNED) / МИНДАЛЬНАЯ ВОДА (low HP)
     if (used) { if (used === "take") p.inv = Math.max(p.inv, BALANCE.items.take.inv); this.bc({ e: "it", k: used, p: p.id }); }
@@ -692,7 +692,7 @@ class Run {
       mkFb: () => ({}), mkRing: () => ({ id: run.ringId++, hit: new Set() }), fixRing: (r) => r.hit.clear(), mkGr: () => ({}), mkRk: () => ({}) };
     const ls = { en: null, fbs: null, rings: null, grens: null, rockets: null };
     return (this._cx = { targets: [], L: null,
-      damage: (id, a, sx, sz, cont) => { const p = run.room.byId(id); if (p) run.damagePlayer(p, a * run.scale().dmg, sx, sz, cont); },
+      damage: (id, a, sx, sz, cont) => { const p = run.room.byId(id); if (p) run.damagePlayer(p, a * run.scale().dmg, sx, sz, cont, cont && run.boss.attack === "pause_frame" ? "pause_frame" : undefined); },
       ev: (n, a) => run.cassEv(n, a),
       rwBegin: () => G.rwSpan(run.rwH),
       rwApply: (back) => { ls.en = run.en; ls.fbs = run.fbs; ls.rings = run.rings; ls.grens = run.grens; ls.rockets = run.rockets; G.rwApply(run.rwH, back, hk, ls); },

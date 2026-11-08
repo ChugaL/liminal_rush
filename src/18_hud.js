@@ -47,7 +47,7 @@ function hudDraw(c) {
   if (fin) { hudResults(c, fin); return; }
   if (tab) { if (mp) hudTable(c); else hudSoloTable(c); return; }
   hudCross(c);
-  hudTL(c); hudTR(c); hudBoss(c); hudBL(c); hudBR(c); hudShift(c); hudShopTimer(c); if (mp) hudCards(c);
+  hudTL(c); hudTR(c); hudBoss(c); drawCassPauseHud(c); hudBL(c); hudBR(c); hudShift(c); hudShopTimer(c); if (mp) hudCards(c);
   hudDebug(c);
   const vic = hudVictory(c);
   if (!vic) hudCenter(c);
@@ -226,7 +226,9 @@ function hudMsgs() {
 function hudCenter(c) {
   const L = hudMsgs(); if (!L.length) return; L.sort((a, b) => b.p - a.p); const M = L[0];
   const W = UI.W, H = UI.H, m = U_M, cx = uiCX(), side = NET.run && NET.room && NET.room.pl.length > 1 ? 90 : 4, maxW = W - 2 * (m + side);
-  let y = Math.round(Math.max(m + 44, H * 0.2)); const x0 = y;
+  let y = Math.round(Math.max(m + 44, H * 0.2));
+  if (cassPauseStatus(S.boss, P, S.real)) y = Math.max(y, m + 88);
+  const x0 = y;
   c.globalAlpha = clamp(M.a === undefined ? 1 : M.a, 0, 1);
   if (M.card) { y += hudShopCard(c, M, cx, y, maxW); c.globalAlpha = 1; reserve(m + side, x0 - 6, maxW, y - x0 + 6); return; }
   if (M.big) { const s = fitScale(M.big, maxW, H >= 260 ? 3 : 2), j = M.jit && SETTINGS.vhs ? Math.round((hash2(Math.floor(S.real * 30), 3, 1) - 0.5) * 6) : 0; txt(c, M.big, cx + j, y, M.bc, { al: 0.5, s, maxW }); y += 7 * s + 4; }

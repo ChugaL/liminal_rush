@@ -430,7 +430,7 @@ function coopEvent(e, st) {
     case "sh": coopRemoteShot(e); break;
     case "hc": S.hitT = 0.12; if (e.k) { S.killT = 0.18; AUDIO.hit(true); } else AUDIO.hit(false); if (e.b) S.bossHitT = 0.1; break;
     case "as": { const k = CR.kills.get(e.i); AUDIO.blip(1760, 0.04); S.pops.push({ x: k ? k[0] : P.x - Math.sin(P.yaw) * 3, y: (k ? k[1] : P.y + 1.6) + 0.6, z: k ? k[2] : P.z - Math.cos(P.yaw) * 3, txt: "ПОМОЩЬ +25", t: 0.9 }); break; }
-    case "dm": { const a = e.a, cont = e.c; S.hurt = Math.min(1, S.hurt + a / 28); const fresh = !cont || S.real - (S.lastHurtFx || -9) > 0.22;
+    case "dm": { if (e.k === "pause_frame") cassPauseHit(); const a = e.a, cont = e.c; S.hurt = Math.min(1, S.hurt + a / 28); const fresh = !cont || S.real - (S.lastHurtFx || -9) > 0.22;
       if (fresh) { S.lastHurtFx = S.real; addTrauma(cont ? 0.1 : Math.min(0.45, 0.12 + a / 60)); AUDIO.hurt(); S.hurtDirs.push({ x: e.x / 100, z: e.z / 100, t: 0.9 }); } break; }
     case "dn": { const q = me ? P : CR.rp.get(e.p);
       if (me) { CR.downed = true; S.flash = 0.5; S.flashCol = [0.7, 0, 0]; addTrauma(0.5); }
