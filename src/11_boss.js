@@ -85,6 +85,7 @@ function poseBoss(mode) {
   MS.pop();
 }
 function spawnBoss() {
+  bossLaserOff(); // release the old boss before replacing its sound owner
   const kind = S.bossForce || bossKindFor(S.loop); S.bossKind = kind;
   if (kind === "cassette") { const hp = BALANCE.cassette.hp * (1 + BALANCE.bossLoopHealth * S.loop); cassSpawnSP(hp); AUDIO.cassInsert(28, 28); S.bossLight = { x: 28, y: 7, z: 28, r: 1, g: 0.3, b: 0.75, i: 2.2, range: 16, life: 1, max: 1, sticky: true }; S.trans.push(S.bossLight); return; }
   const hp = BALANCE.baseBossHealth * (1 + BALANCE.bossLoopHealth * S.loop);

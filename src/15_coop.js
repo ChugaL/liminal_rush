@@ -83,7 +83,7 @@ function coopSwap() {
 }
 // ---------- keyframe (run start / restart / join / resume) ----------
 function coopKeyframe(m) {
-  if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {}
+  coopLaserOff(S.boss);
   if (CR.nextL) freeLevel(CR.nextL);
   const prevYaw = P.yaw, resume = m.why === "resume" && NET.run;
   crReset(); tapeReset(); NET.run = true; CR.why = m.why; CR.cassRw = false; cassSndOff();
@@ -123,8 +123,8 @@ function coopKeyframe(m) {
   if (m.defeat && !CR.upPicked) { CR.upPicked = true; upOpen(); } // reconnect / join during the defeat screen: offer the progression pick
 }
 function coopEndRun() {
-  cassSndOff(); CR.cassRw = false;
-  NET.run = false; tapeReset(); CR.frz = 0; CR.sp = 0; railChargeSnd(false); clearItemsFX(); coinsReset(); wClearItems(WP); SHOP.aim = null; SHOP.wasIn = false; // run-only coins / items if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {} CR.laserSnd = null;
+  coopLaserOff(S.boss); CR.cassRw = false;
+  NET.run = false; tapeReset(); CR.frz = 0; CR.sp = 0; railChargeSnd(false); clearItemsFX(); coinsReset(); wClearItems(WP); SHOP.aim = null; SHOP.wasIn = false; // run-only coins / items
   if (CR.nextL) { freeLevel(CR.nextL); CR.nextL = null; }
   EN.length = 0; CR.rp.clear(); CR.em.clear(); CR.fb.clear(); CR.pings.length = 0;
   Object.assign(S, { boss: null, bossSeq: null, wave: null, flood: 0, floodY: 0, lightsOut: 0, picks: [], fbs: [], rings: [], pops: [], banner: null, warn: null, hideVM: false, hurt: 0, glitch: 0 });
@@ -314,7 +314,7 @@ function coopBossSpawn(hp, quiet, kind) {
 function coopLaserOff(b) { cassSndOff(); if (CR.laserSnd) try { CR.laserSnd.stop(); } catch (e) {} CR.laserSnd = null; if (CR.laserLt) CR.laserLt.life = 0; CR.laserLt = null; if (b) b.laser = null; }
 function coopBossGone() { coopLaserOff(S.boss); if (S.bossLight) { S.bossLight.sticky = false; S.bossLight.life = 0.4; S.bossLight.max = 0.4; } S.bossLight = null; S.boss = null; CR.bbuf.length = 0; CR.cassRw = false; }
 function coopBossSnap(b, st) {
-  if (!b) { if (S.boss && !S.boss.gone) coopBossGone(); return; }
+  if (!b) { coopBossGone(); return; }
   const kind = b[20] === 1 ? "cassette" : "archon"; if (!S.boss || S.boss.gone || (S.boss.kind || "archon") !== kind) coopBossSpawn(b[11], true, kind);
   CR.cassRw = kind === "cassette" && b[10] === 7 && b[21] === 5; // latest server state (not the delayed display): gates prediction / firing
   const l = CR.bbuf[CR.bbuf.length - 1]; if (l && st <= l.t) l.a = b; else CR.bbuf.push({ t: st, a: b, snap: false }); if (CR.bbuf.length > 20) CR.bbuf.shift();
