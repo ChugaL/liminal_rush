@@ -122,7 +122,7 @@ function project(x, y, z, out) { const m = R.vp; const cx = m[0] * x + m[4] * y 
 // ===== game flow <-> screens =====
 function lockPointer() { if (window.__TEST) return; try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(() => { try { canvas.requestPointerLock(); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} } }
 // in co-op the world keeps running while the menu is open (it is only an overlay)
-function pauseGame() { if (S.mode !== "play") return; S.mode = "pause"; IN.mouse = false; IN.keys.clear(); uiGo("pause"); if (!NET.run) AUDIO.pauseFx(true); }
+function pauseGame() { if (S.mode !== "play") return; S.mode = "pause"; IN.mouse = false; IN.keys.clear(); uiGo("pause"); if (!NET.run) AUDIO.pauseFx(true); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumeGame() { if (S.mode !== "pause") return; AUDIO.pauseFx(false); S.mode = "play"; IN.keys.clear(); IN.mouse = false; uiGo(null); lockPointer(); }
 // back to the main menu (solo quit or leaving a co-op room)
 function toMenu() {
@@ -183,7 +183,7 @@ function boot() {
     cass: { X: CASS_X, info: () => cassInfo(), phase: (ph) => (NET.run ? false : cassJump(S.boss, ph, CASS_X)), rw: () => (CASS_H ? { count: CASS_H.count, n: CASS_H.n, span: rwSpan(CASS_H) } : null),
       shape: () => { const b = S.boss; if (!cassIs(b)) return null; const n0 = R.cube.n; poseBoss(1); const r = batchShape(R.cube, n0); r.n = R.cube.n - n0; R.cube.n = n0; return r; },
       post: () => Object.assign({}, cassPost()), env: () => ({ amb: Array.from(ENV.ambSky), fog: Array.from(ENV.fogCol), f1: ENV.fog1 }) },
-    build: BUILD, checkBuild: () => checkBuild(true),
+    build: BUILD, checkBuild: () => checkBuild(true), debug: () => debugToggle(),
     step: (sec, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) tick(dt); render(); return G.info(); },
     ticks: (sec, fn, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { tick(dt); if (fn) fn(i); } }, // no render: long simulations
     renderNow: () => { render(); }, auto: () => { S.manual = false; },

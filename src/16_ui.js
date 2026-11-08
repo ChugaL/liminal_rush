@@ -224,6 +224,7 @@ function uiBind() {
   addEventListener("wheel", (e) => { if (UI.scr && !IN.locked) UI.q.push({ t: "wh", d: Math.sign(e.deltaY) }); }, { passive: true });
   document.addEventListener("mouseleave", () => { UI.mIn = false; });
   addEventListener("keydown", (e) => {
+    if (debugKey(e)) return;
     if (UI.scr) { gesture(); if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "Space", "Backspace", "Enter"].includes(e.code) || (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey)) e.preventDefault();
       if (!(e.ctrlKey && e.code === "KeyV")) UI.q.push({ t: "key", code: e.code, key: e.key, ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey }); return; }
     if ((e.code === "KeyP" || (e.code === "Escape" && !IN.locked)) && S.mode === "play") pauseGame();
