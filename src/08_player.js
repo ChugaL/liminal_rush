@@ -197,6 +197,7 @@ const WEAPONS = [
 function newWeapons() { return { cur: 0, next: -1, sw: 0, cd: 0, mags: [WEAPONS[0].mag, 0, 0, 0], own: [1, 0, 0, 0], rel: 0, relDur: 0, heat: 0, shotHeat: 0, chg: 0, gren: 0, gcd: 0, prev: 0, gn: 0,
   sres: 0, rres: 0, rres3: 0, water: 0, armor: 0, take: 0 }; }
 const WP = Object.assign(newWeapons(), { recoil: 0, swayX: 0, swayY: 0, lastShot: -9, flashes: [], shots: 0 });
+const WEAPON_BREAK_DUR = 0.62;
 function resetWeapons() { Object.assign(WP, newWeapons(), { recoil: 0, lastShot: -9, flashes: [] }); }
 // end of run (death / wipe / new run / lobby): temporary equipment is gone
 function wClearItems(w) { w.own[1] = 0; w.mags[1] = 0; w.sres = 0; w.own[2] = 0; w.mags[2] = 0; w.own[3] = 0; w.mags[3] = 0; w.rres = 0; w.rres3 = 0; w.chg = 0; w.gren = 0; w.gcd = 0; w.water = 0; w.armor = 0; w.take = 0;
@@ -217,6 +218,11 @@ function itemsAfterHit(w, o) {
 // ---- shared weapon state machine (solo, client prediction and server use the same rules) ----
 function wSwitch(w, i) { if (!w.own[i]) return; if (i === w.cur && w.next < 0) return; if (w.next === i) return; w.next = i; w.rel = 0; w.chg = 0; }
 function wReload(w, fx) { const d = WEAPONS[w.cur]; if (w.rel > 0 || w.mags[w.cur] >= d.mag || w.next >= 0 || (d.reserve && !(w[d.reserve] > 0)) || (d.rail && !(w.rres > 0)) || (d.rocket && !(w.rres3 > 0))) return; w.rel = w.relDur = d.reload; w.chg = 0; if (fx && fx.reload) fx.reload(w.cur, d.reload); }
+function wOut(w, i, fx) {
+  w.own[i] = 0; w.mags[i] = 0; w.rel = 0; w.chg = 0;
+  if (w.cur === i) w.next = w.own[w.prev] && w.prev !== i ? w.prev : 0;
+  if (fx && fx.weaponOut) fx.weaponOut(i);
+}
 // b: IB bits for this step. returns index of the weapon that fired, or -1. A thrown grenade bumps w.gn and calls fx.gren(w).
 function wpnStep(w, b, dt, rateMul, canFire, fx) {
   const chg0 = w.chg;
@@ -238,7 +244,7 @@ function wpnStep(w, b, dt, rateMul, canFire, fx) {
       if (w.chg >= 1) {
         w.chg = 0; w.mags[2]--; w.cd = d.rate / (rateMul || 1); w.shotHeat = 0; fired = 2;
         if (fx && fx.fire) fx.fire(w, 2);
-        if (w.mags[2] <= 0 && !(w.rres > 0)) { w.own[2] = 0; w.next = w.own[w.prev] && w.prev !== 2 ? w.prev : 0; w.rel = 0; if (fx && fx.railOut) fx.railOut(); } // out of rail ammo: the rail is gone
+        if (w.mags[2] <= 0 && !(w.rres > 0)) wOut(w, 2, fx); // out of rail ammo: the rail is gone
       }
     } else { if ((b & IB.FIRE) && ready && w.mags[2] <= 0) { if (fx && fx.empty) fx.empty(); w.cd = 0.3; wReload(w, fx); } w.chg = 0; }
   } else if ((b & IB.FIRE) && ready) {
@@ -247,7 +253,8 @@ function wpnStep(w, b, dt, rateMul, canFire, fx) {
       w.mags[w.cur]--; w.cd = d.rate / (rateMul || 1); w.shotHeat = w.heat; fired = w.cur;
       w.heat = Math.min(0.03, w.heat + d.heat); if (w.mags[w.cur] === 0) w.cd = Math.max(w.cd, 0.12);
       if (fx && fx.fire) fx.fire(w, fired);
-      if (d.rocket && w.mags[3] <= 0 && !(w.rres3 > 0)) { w.own[3] = 0; w.next = w.own[w.prev] && w.prev !== 3 ? w.prev : 0; w.rel = 0; if (fx && fx.rocketOut) fx.rocketOut(); } // last rocket: the launcher is gone
+      if (d.rocket && w.mags[3] <= 0 && !(w.rres3 > 0)) wOut(w, 3, fx); // last rocket: the launcher is gone
+      if (d.reserve && w.mags[w.cur] <= 0 && !(w[d.reserve] > 0)) wOut(w, w.cur, fx); // empty finite weapon leaves the hand immediately
     }
   }
   if (w.mags[w.cur] <= 0 && w.rel <= 0 && w.next < 0 && w.cd <= 0 && (!d.reserve || w[d.reserve] > 0) && (!d.rail || w.rres > 0) && (!d.rocket || w.rres3 > 0)) wReload(w, fx);
@@ -310,7 +317,7 @@ function shotSeed(pid, seq, salt) { return (Math.imul(pid + 1, 0x9e3779b1) ^ Mat
 function switchTo(i) { wSwitch(WP, i); }
 function startReload() { wReload(WP, WFX); }
 const WFX = { reload(cur, dur) { AUDIO.reload(cur, dur); }, swap() { AUDIO.swap(); }, empty() { AUDIO.empty(); }, fire(w, wi) { fireWeapon(WEAPONS[wi]); },
-  charge(on) { railChargeSnd(on); }, gren(w) { grenThrowSP(); }, railOut() { hudFeed(LOC.used.railOut, "#5af2ff"); }, rocketOut() { hudFeed(LOC.used.bazookaOut, PAL.amb); } };
+  charge(on) { railChargeSnd(on); }, gren(w) { grenThrowSP(); }, weaponOut(i) { weaponShatter(i); } };
 // rail charge hum (solo + co-op prediction): one looping voice while charging
 let _railSnd = null;
 function railChargeSnd(on) { if (_railSnd) { try { _railSnd.stop(); } catch (e) {} _railSnd = null; } if (on) _railSnd = AUDIO.railCharge(WEAPONS[2].charge); }
@@ -335,21 +342,23 @@ function weaponKeys() {
 }
 function weaponVisuals(dt) {
   WP.swayX += (clamp(-IN.dx * 0.0009, -0.05, 0.05) - WP.swayX) * Math.min(1, dt * 10); WP.swayY += (clamp(-IN.dy * 0.0009, -0.04, 0.04) - WP.swayY) * Math.min(1, dt * 10);
+  if (WP.breakT > 0) WP.breakT = Math.max(0, WP.breakT - dt);
   for (let i = WP.flashes.length - 1; i >= 0; i--) { WP.flashes[i].t -= dt; if (WP.flashes[i].t <= 0) WP.flashes.splice(i, 1); }
 }
 // view-model local matrix (camera space); recoil push-back / kick per weapon
 const VM_RECOIL = [[0.045, 0.09], [0.09, 0.2], [0.11, 0.16], [0.12, 0.18]];
 function vmMatrix(out) {
-  const w = R.weapons[WP.cur], t = S.time; const bob = P.bobAmp, ph = P.bob;
-  const rk = VM_RECOIL[WP.cur], ch = WP.cur === 2 ? WP.chg : 0, jit = ch > 0 ? (Math.random() - 0.5) * 0.004 * ch : 0;
+  const breaking = WP.breakT > 0 && WP.breakWi !== undefined, vi = breaking ? WP.breakWi : WP.cur, w = R.weapons[vi], t = S.time; const bob = P.bobAmp, ph = P.bob;
+  const rk = VM_RECOIL[vi], ch = vi === 2 ? WP.chg : 0, jit = ch > 0 ? (Math.random() - 0.5) * 0.004 * ch : 0;
   let ox = w.off[0] + Math.sin(ph) * 0.011 * bob + WP.swayX * 0.6 + jit, oy = w.off[1] - Math.abs(Math.cos(ph)) * 0.013 * bob + WP.swayY * 0.6 - P.land * 0.25 + Math.sin(t * 1.7) * 0.003 + jit, oz = w.off[2] + WP.recoil * rk[0] + ch * 0.025;
-  let rx = WP.recoil * rk[1] - WP.sw * 0.9, rz = 0, ry = WP.swayX * 1.2;
-  oy -= WP.sw * 0.25;
+  let rx = WP.recoil * rk[1] - (breaking ? 0 : WP.sw * 0.9), rz = 0, ry = WP.swayX * 1.2;
+  if (!breaking) oy -= WP.sw * 0.25;
   if (WP.rel > 0) { const r = 1 - WP.rel / WP.relDur, k = Math.sin(Math.PI * clamp(r * 1.15, 0, 1)); rz += 0.55 * k; rx -= 0.25 * k; oy -= 0.07 * k; ox -= 0.03 * k;
     if (WP.cur === 1) oy += Math.abs(Math.sin(r * Math.PI * 8)) * 0.012 * k; }
   if (P.slideT > 0) { rz += 0.18; ox -= 0.02; }
   rz += -P.roll * 0.5;
-  m4.fromTY(out, ox, oy, oz, ry); m4.rotX(out, rx); m4.rotZ(out, rz); return out;
+  m4.fromTY(out, ox, oy, oz, ry); m4.rotX(out, rx); m4.rotZ(out, rz);
+  return out;
 }
 function muzzleWorld(out) {
   const w = R.weapons[WP.cur]; vmMatrix(_vm); const m = w.muzzle;
@@ -386,4 +395,11 @@ function fireWeapon(w) {
   if (WP.cur === 1) { AUDIO.shotgun(); P.vx -= CB.fx * 1.2; P.vz -= CB.fz * 1.2; if (!P.ground && CB.fy < -0.6) P.vy += 2.5; } else AUDIO.pistol();
   for (let i = 0; i < (WP.cur === 1 ? 6 : 2); i++) spawnSpark(_mw[0], _mw[1], _mw[2], CB.fx * rand(3, 9) + rand(-1, 1), CB.fy * rand(3, 9) + rand(-0.5, 1.5), CB.fz * rand(3, 9) + rand(-1, 1), pal, 0.12, 0.02);
   S.shotsFired++;
+}
+function weaponShatter(i) {
+  WP.breakT = WEAPON_BREAK_DUR; WP.breakWi = i; AUDIO.shatter(undefined, undefined, true);
+  const col = i === 2 ? RAIL_COL : i === 3 ? [0.55, 0.65, 0.35] : [0.65, 0.68, 0.75];
+  muzzleWorld(_mw);
+  for (let n = 0; n < 10; n++) spawnSpark(_mw[0], _mw[1], _mw[2], rand(-2.5, 2.5), rand(-1.5, 3.2), rand(-2.5, 2.5), col, 0.55, 0.035);
+  for (let n = 0; n < 7; n++) addPart(_mw[0] + rand(-0.08, 0.08), _mw[1] + rand(-0.06, 0.06), _mw[2] + rand(-0.08, 0.08), rand(-1.8, 1.8), rand(-1.2, 2.8), rand(-1.8, 1.8), 0.55, rand(0.055, 0.1), 0.08, 0.09, 0.12, 0.35, 1 | 16, T.grain);
 }

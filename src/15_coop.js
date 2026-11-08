@@ -205,7 +205,7 @@ function coopPacket(m) {
 // ---------- local commands (fixed 60 Hz step, same physics as the server) ----------
 const CR_FX = { slide: MOVEFX.slide, jump: MOVEFX.jump, land: MOVEFX.land,
   reload(cur, dur) { AUDIO.reload(cur, dur); }, swap() { AUDIO.swap(); }, empty() { AUDIO.empty(); }, fire(w, wi) { coopFireFx(wi, w.shotHeat); },
-  charge(on) { railChargeSnd(on); }, gren(w) { coopGrenPred(w); } };
+  charge(on) { railChargeSnd(on); }, gren(w) { coopGrenPred(w); }, weaponOut(i) { weaponShatter(i); } };
 function coopCmd(held) {
   const b = held | CR.hb; CR.hb = 0;
   const yaw = Math.round(P.yaw * 1e4) / 1e4, pitch = Math.round(clamp(P.pitch, -1.53, 1.53) * 1e4) / 1e4, ru = rushOn();
@@ -457,7 +457,7 @@ function coopEvent(e, st) {
     case "ba": { const b = S.boss || { x: 28, z: 28 };
       if (e.a === "laser") AUDIO.charge(); else if (e.a === "summon") { AUDIO.roar(b.x, b.z, 2.2); S.flash = 0.25; S.flashCol = [1, 0.2, 0.1]; } else if (e.a === "volley") AUDIO.growl(b.x, b.z);
       if (e.tg === NET.id && (e.a === "laser" || e.a === "volley")) S.warn = { txt: e.a === "laser" ? "!! ЛАЗЕР НАВЕДЁН — ДВИГАЙСЯ !!" : "!! ЗАЛП !!", t: 1.3 }; break; }
-    case "be": { const b = S.boss; if (cassIs(b)) { S.banner = { t: 0, a: LOC.cass.name, b: LOC.cass.enr, pri: 55, col: PAL.red }; AUDIO.rageAlarm(); break; } S.banner = { t: 0, a: "BONE ARCHON", b: "В ЯРОСТИ", pri: 55, col: PAL.red }; if (b) AUDIO.roar(b.x, b.z, 2.4); S.flash = 0.45; S.flashCol = [1, 0.1, 0.05]; addTrauma(0.5); break; }
+    case "be": { const b = S.boss; if (cassIs(b)) { S.banner = { t: 0, a: LOC.cass.name, b: LOC.cass.enr, pri: 55, col: PAL.red }; AUDIO.rageAlarm(); break; } S.banner = { t: 0, a: LOC.boss.archon, b: "В ЯРОСТИ", pri: 55, col: PAL.red }; if (b) AUDIO.roar(b.x, b.z, 2.4); S.flash = 0.45; S.flashCol = [1, 0.1, 0.05]; addTrauma(0.5); break; }
     case "bd": { const b = S.boss; if (b) { coopLaserOff(b); b.dead = true; AUDIO.roar(b.x, b.z, 2.6); b.state = "dying"; b.dyingT = 0; } S.flash = 0.5; S.flashCol = [1, 1, 1]; CR.fb.clear(); break; }
     case "bx": coopShatter(e.pts); break;
     case "bh": if (S.boss) S.boss.flash = 0.05; break;

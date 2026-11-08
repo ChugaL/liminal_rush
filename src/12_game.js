@@ -143,7 +143,7 @@ function onBossDead() {
   S.banner = null; S.victory = { at: S.real, loop: S.loop + 1 }; AUDIO.setZone("victory", (bar() + 1) * 16);
   coinAdd(BALANCE.coins.boss, "b"); // victory: the run goes on (next loop) - coins and LEVEL SHOP items are kept until the run ends
 }
-function bossName() { return (S.boss ? S.boss.kind : S.bossKind) === "cassette" ? LOC.cass.name : "BONE ARCHON"; }
+function bossName() { return (S.boss ? S.boss.kind : S.bossKind) === "cassette" ? LOC.cass.name : LOC.boss.archon; }
 // BONE ARCHON below half HP: the music adds its rage layer (switches on bar lines)
 function bossRage() { const b = S.boss; return !!(b && b.enraged && !b.gone && b.state !== "dying" && b.state !== "descend"); }
 function playerDie() { bossLaserOff(); P.dead = true; S.rockets.length = 0; S.deadT = 0; S.slowT = 1.4; AUDIO.crash(0.6); S.flash = 0.5; S.flashCol = [0.6, 0, 0]; IN.mouse = false; }

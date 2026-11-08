@@ -43,6 +43,12 @@ test("shotgun reload consumes only available reserve; exhausted ammo cannot rege
   assert.equal(w.sres, 24);
 });
 
+test("last shotgun shell shatters the weapon and selects the pistol", () => {
+  const w = G.newWeapons(); G.wGive(w, "shotgun"); w.cur = 1; w.mags[1] = 1; w.sres = 0;
+  let out = -1; G.wpnStep(w, G.IB.FIRE, 0.2, 1, true, { weaponOut: (i) => { out = i; } });
+  assert.equal(out, 1); assert.equal(w.own[1], 0); assert.equal(w.next, 0);
+});
+
 test("run cleanup removes shotgun and returns to a usable pistol", () => {
   const w = G.newWeapons(); G.wGive(w, "shotgun");
   w.cur = 1; w.next = 1; w.prev = 1; w.rel = 1;
@@ -125,9 +131,9 @@ test("shop layout provides an accessible shotgun counter and renders its model",
   assert.ok(counter);
   assert.equal(G.cellH(L, Math.floor(counter.x), Math.floor(counter.z + 1.35)), 0);
   const geometry = fs.readFileSync(require.resolve("../src/05_levels.js"), "utf8");
-  const model = geometry.slice(geometry.indexOf("function buildShopItem("), geometry.indexOf("GEN.shop ="));
-  const boxes = [], context = vm.createContext({ SHOP_RAILC: [], O: name => ({ name }), mb: { box: (...args) => boxes.push(args) } });
+  const model = geometry.slice(geometry.indexOf("function buildShotgunHandModel("), geometry.indexOf("GEN.shop ="));
+  const boxes = [], context = vm.createContext({ SHOP_RAILC: [], O: name => ({ name }), m4: { create: () => ({}), fromTY: () => ({}), scale() {}, rotX() {} }, mb: { box: (...args) => boxes.push(args), withXf: (m, fn) => fn() } });
   vm.runInContext(model + '\nbuildShopItem(mb, "shotgun", 34, 0.95, 26.5);', context);
-  assert.equal(boxes.length, 8);
+  assert.equal(boxes.length, 13);
   for (const b of boxes) for (let i = 0; i < 3; i++) assert.ok(b[i] < b[i + 3]);
 });

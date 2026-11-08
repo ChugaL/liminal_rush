@@ -132,7 +132,7 @@ function pbox(M, ox, oy, oz, sx, sy, sz, r, g, b, em, lr, lg, lb, layer, B) { _e
 const EBONE = [0.6, 0.56, 0.48], _eh = new Float32Array(3);
 function drawEnemy(e) {
   const k = KINDS[e.kind], kd = e.kind, s = k.h / 2.15, w = k.w; const L = S.L; probeAt(L, e.x, e.z, _probe);
-  const fl = e.flash > 0 ? 1.8 : 0, sl = e.slowT > 0 ? 0.45 + 0.3 * Math.sin(S.real * 47 + e.id) : 0; // STATIC GRENADE slow: flickering cold-blue light
+  const fl = e.flash > 0 ? 1.8 : 0, sl = e.slowT > 0 ? 0.45 + 0.3 * Math.sin(S.real * 47 + (Number.isFinite(e.id) ? e.id : e.bob || 0)) : 0; // STATIC GRENADE slow: flickering cold-blue light
   const lr = _probe[0] * 0.8 + fl + sl * 0.25, lg = _probe[1] * 0.8 + fl + sl * 0.7, lb = _probe[2] * 0.8 + fl + sl;
   // dark zones (parking, arcade, unlit corners): the shadow body picks up a faint cold glow tinted by the zone's eye colour,
   // so the silhouette still separates from a black background; in lit zones they stay pitch-black figures

@@ -52,12 +52,19 @@ function render() {
   postProcess();
 }
 function drawViewModel() {
-  const w = R.weapons[WP.cur], pW = R.pW; vmMatrix(_vm); m4.mul(_vmw, R.camW, _vm);
+  const breaking = WP.breakT > 0 && WP.breakWi !== undefined, vi = breaking ? WP.breakWi : WP.cur, w = R.weapons[vi], pW = R.pW; vmMatrix(_vm); m4.mul(_vmw, R.camW, _vm);
   setCommon(pW, R.vmVP, ENV); probeAt(S.L, P.x, P.z, _probe); pW.f3("u_addLight", _probe[0] * 0.5 + 0.1, _probe[1] * 0.5 + 0.1, _probe[2] * 0.5 + 0.11); pW.f2("u_fog", 60, 80);
   const ts = S.time - WP.lastShot, lk = myLook();
-  for (const part of w.parts) {
+  const bp = breaking ? 1 - WP.breakT / WEAPON_BREAK_DUR : 0;
+  for (let pi = 0; pi < w.parts.length; pi++) {
+    const part = w.parts[pi];
     let M = _vmw;
-    if (part.pump) { let k = WP.cur === 1 && ts > 0.22 && ts < 0.46 ? Math.sin((Math.PI * (ts - 0.22)) / 0.24) : 0; if (WP.rel > 0) k = Math.max(k, Math.abs(Math.sin((1 - WP.rel / WP.relDur) * Math.PI * 4)) * 0.5); _tm.set(_vmw); m4.translate(_tm, 0, 0, 0.09 * k); M = _tm; }
+    if (breaking) {
+      const q = pi - (w.parts.length - 1) * 0.5, f = smoothstep(0, 1, bp), fall = f * f;
+      _tm.set(_vmw); m4.translate(_tm, q * 0.38 * f, -(0.06 + (pi % 3) * 0.06) * fall, (pi % 2 ? 0.18 : -0.12) * f);
+      m4.rotX(_tm, (pi % 2 ? 1 : -1) * 1.8 * f); m4.rotZ(_tm, (q % 2 ? -1 : 1) * 2.2 * f);
+      const s = 1 - smoothstep(0.15, 0.72, bp) * 0.8; m4.scale(_tm, s, s, s); M = _tm;
+    } else if (part.pump) { let k = WP.cur === 1 && ts > 0.22 && ts < 0.46 ? Math.sin((Math.PI * (ts - 0.22)) / 0.24) : 0; if (WP.rel > 0) k = Math.max(k, Math.abs(Math.sin((1 - WP.rel / WP.relDur) * Math.PI * 4)) * 0.5); _tm.set(_vmw); m4.translate(_tm, 0, 0, 0.09 * k); M = _tm; }
     pW.m("u_model", M); const c = part.t === 1 ? S.pal[0] : part.t === 2 ? PCOLORS[lk.g] || S.pal[1] : null;
     if (part.t === 3) { const b = BODY_COLORS[lk.b] || BODY_COLORS[0]; pW.f3("u_tint", b[0] * 1.45, b[1] * 1.45, b[2] * 1.45); pW.f1("u_emBoost", 1); }
     else if (part.t === 4) { pW.f3("u_tint", RAIL_COL[0], RAIL_COL[1], RAIL_COL[2]); pW.f1("u_emBoost", 1 + WP.chg * 2.5 + KICK * 0.3 + (S.time - WP.lastShot < 0.15 ? 2 : 0)); } // NEON RAIL coils: brighter with the charge

@@ -36,7 +36,9 @@ const SHOP_TI = 8;
 // LEVEL SHOP layout (client + server): room interior cells x 19..36, z 22..35; goods on counters in BALANCE.shopSlots order;
 // everybody spawns in one row near the entrance, facing the counters (yaw 0 = north)
 const SHOP_ROOM = { x0: 19, x1: 37, z0: 22, z1: 36, sx: 28, sz: 33.2 };
-const SHOP_SLOTS = [{ x: 28, z: 29.5 }, { x: 22, z: 29.5 }, { x: 34, z: 29.5 }, { x: 25, z: 26.5 }, { x: 31, z: 26.5 }, { x: 28, z: 26.5 }, { x: 34, z: 26.5 }];
+// Weapons share the back row; upgrades and consumables stay on the front row.
+// Keep the item indices stable for the network protocol and existing save/test data.
+const SHOP_SLOTS = [{ x: 22, z: 29.5 }, { x: 22, z: 26.5 }, { x: 25, z: 26.5 }, { x: 28, z: 26.5 }, { x: 31, z: 26.5 }, { x: 28, z: 29.5 }, { x: 34, z: 29.5 }];
 const SHOP_BOX = { hx: 0.95, hz: 0.5, h: 1.5 }; // aim box of one counter + its goods
 function shopSpawnPos(i, n) { n = Math.max(1, n | 0); return { x: SHOP_ROOM.sx + (i - (n - 1) / 2) * 1.3, z: SHOP_ROOM.sz }; }
 THEMES.forEach((t) => { t.fogRGB = hex(t.fogCol); t.ambSkyRGB = hex(t.ambSky); t.ambGndRGB = hex(t.ambGnd); t.tintRGB = hex(t.tint); t.palRGB = t.pal.map(hex); });
@@ -401,6 +403,19 @@ function buildShelfX(mb, z, x0, x1, ptex) { // wall shelf along x in cell row z,
   for (const y of [0.82, 1.52, 2.2]) mb.box(x0, y - 0.03, z + 0.92, x1, y + 0.04, z + 0.98, O("metal"));
 }
 const SHOP_RAILC = [0.35, 0.95, 1];
+// Weapon-only geometry copied from the hand model; the shop only applies a transform.
+function buildShotgunHandModel(mb, x, y, z, scale, yaw) {
+  const gm = O("gunmetal", { col: [0.7, 0.72, 0.8], gloss: 0.6 }), cy = O("white", { col: SHOP_RAILC, em: 2.2 });
+  const m = m4.fromTY(m4.create(), x, y + 0.11 * scale, z, yaw); m4.scale(m, scale, scale, scale);
+  mb.withXf(m, () => {
+    mb.box(-0.045, -0.04, -0.15, 0.045, 0.065, 0.14, gm); mb.box(-0.03, 0.0, -0.62, 0.03, 0.058, -0.15, gm); mb.box(-0.025, -0.045, -0.55, 0.025, -0.005, -0.15, O("gunmetal", { col: [0.45, 0.45, 0.5] }));
+    const s = m4.fromTY(m4.create(), 0, 0.0, 0.14, 0); m4.rotX(s, -0.18); mb.withXf(s, () => mb.box(-0.035, -0.08, 0, 0.035, 0.03, 0.26, O("gunmetal", { col: [0.35, 0.33, 0.35] })));
+    mb.box(-0.025, -0.12, 0.07, 0.025, -0.04, 0.13, gm);
+    mb.box(-0.042, -0.065, -0.46, 0.042, 0.002, -0.27, O("grain", { col: [0.18, 0.18, 0.2] }));
+    for (const zz of [-0.6, -0.52, -0.44]) mb.box(-0.037, -0.007, zz, 0.037, 0.065, zz + 0.022, cy);
+    for (const sx of [-1, 1]) mb.box(sx * 0.0465 - 0.002, 0.005, -0.13, sx * 0.0465 + 0.002, 0.03, 0.12, cy); mb.box(-0.006, 0.066, -0.6, 0.006, 0.07, -0.16, cy);
+  });
+}
 // low-poly goods lying on a counter top (y = top surface)
 function buildShopItem(mb, k, x, y, z) {
   const gm = O("gunmetal"), cy = O("white", { col: SHOP_RAILC, em: 2.2 }), dark = O("grain", { col: [0.12, 0.12, 0.14] });
@@ -413,11 +428,9 @@ function buildShopItem(mb, k, x, y, z) {
     mb.box(x - 0.55, y + 0.04, z - 0.05, x - 0.3, y + 0.13, z + 0.05, dark); mb.box(x - 0.12, y + 0.03, z + 0.02, x - 0.05, y + 0.03 + 0.02, z + 0.12, dark);
     for (let i = 0; i < 3; i++) mb.box(x - 0.2 + i * 0.13, y + 0.03, z + 0.17 - 0.12, x - 0.12 + i * 0.13, y + 0.1, z + 0.12, O("white", { col: SHOP_RAILC, em: 1.2 })); // spare cells
   } else if (k === "shotgun") {
-    mb.box(x - 0.7, y, z - 0.2, x + 0.7, y + 0.025, z + 0.2, dark);
-    mb.box(x - 0.25, y + 0.05, z - 0.07, x + 0.56, y + 0.13, z + 0.07, gm);
-    mb.box(x - 0.58, y + 0.03, z - 0.08, x - 0.2, y + 0.15, z + 0.08, O("wood"));
-    mb.box(x + 0.08, y + 0.04, z - 0.09, x + 0.34, y + 0.1, z + 0.09, O("wood"));
-    for (let i = 0; i < 4; i++) mb.box(x - 0.2 + i * 0.12, y + 0.03, z + 0.16, x - 0.14 + i * 0.12, y + 0.1, z + 0.23, O("white", { col: [0.8, 0.2, 0.1] }));
+    // Same weapon geometry as the view-model, centred on the black display mat.
+    mb.box(x - 0.72, y, z - 0.22, x + 0.72, y + 0.035, z + 0.22, dark);
+    buildShotgunHandModel(mb, x - 0.05, y, z, 1.15, Math.PI * 1.5);
   } else if (k === "bazooka") {
     const tube = O("gunmetal", { col: [0.32, 0.4, 0.19], gloss: 0.35 });
     mb.box(x - 0.7, y, z - 0.2, x + 0.7, y + 0.025, z + 0.2, dark);
@@ -532,7 +545,7 @@ GEN.shop = (L, r) => {
       hang(mb, row, cx, cz, 2.22, 1.3);
     });
     L.bake(cx, 2.6, cz + 0.2, warm, k === "rail" ? 0.8 : 0.95, 3.8);
-    if (k === "rail") L.dyn(cx + 0.1, 1.25, cz, SHOP_RAILC, 0.55, 2.6, 2);
+    if (k === "rail" || k === "shotgun") L.dyn(cx + 0.1, 1.15, cz, SHOP_RAILC, 0.55, 2.6, 2);
   });
   L.shop = BALANCE.shopSlots.map((k, i) => ({ k, i, x: SHOP_SLOTS[i].x, y: 0.95, z: SHOP_SLOTS[i].z }));
   // ---- ceiling: few warm panels, some dead, two flickering

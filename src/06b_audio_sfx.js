@@ -32,7 +32,11 @@ class AudioEngine extends AudioBase {
   empty() { this.click(this.now, 3500, 0.3); }
   swap() { this.click(this.now, 1400, 0.35); this.click(this.now + 0.08, 900, 0.35); }
   hit(kill) { if (!this.ok()) return; const t = this.now, o = this.out(kill ? 0.25 : 0.14); const s = this.osc("sine", kill ? 1300 : 2000, t), g = this.gain(0, t); this.env(g, t, 0.001, 1, kill ? 0.12 : 0.04); s.connect(g).connect(o); s.start(t); s.stop(t + 0.15); }
-  shatter(x, z) { if (!this.ok()) return; const t = this.now, o = this.out(0.9, x, z, 0.3);
+  shatter(x, z, weapon) { if (!this.ok()) return; const t = this.now, o = this.out(weapon ? 0.8 : 0.9, x, z, 0.3);
+    if (weapon) {
+      for (let i = 0; i < 7; i++) { const tt = t + i * 0.055, s = this.osc("square", i % 2 ? 1180 : 760, tt), g = this.gain(0, tt), bp = this.filt("bandpass", 1800 + i * 260, 5, tt); this.env(g, tt, 0.001, 0.42 - i * 0.035, 0.045); s.connect(bp).connect(g).connect(o); s.frequency.exponentialRampToValueAtTime((i % 2 ? 520 : 360), tt + 0.05); s.start(tt); s.stop(tt + 0.065); }
+      const n2 = this.noise(t + 0.08, 0.18), hp2 = this.filt("highpass", 2400, 2, t + 0.08), g2 = this.gain(0, t + 0.08); this.env(g2, t + 0.08, 0.001, 0.3, 0.16); n2.connect(hp2).connect(g2).connect(o); return;
+    }
     for (let i = 0; i < 7; i++) { const tt = t + Math.random() * 0.14, d = 0.03 + Math.random() * 0.06, n = this.noise(tt, d), bp = this.filt("bandpass", 1500 + Math.random() * 5000, 3, tt), g = this.gain(0, tt); this.env(g, tt, 0.001, 0.5, d); n.connect(bp).connect(g).connect(o); }
     const n = this.noise(t, 0.2), lp = this.filt("lowpass", 700, 1, t), g = this.gain(0, t); this.env(g, t, 0.002, 0.7, 0.18); n.connect(lp).connect(g).connect(o); }
   // attack telegraph cry: stalker = rising shriek, runner = short high chirp, brute = low distorted roar

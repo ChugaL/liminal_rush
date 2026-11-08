@@ -78,7 +78,7 @@ const DEBUG_ACTIONS = [
   ["coins", "+100 КОИНОВ", "coins", { d: 100 }],
   ["rail", "РЕЛЬСОТРОН", "items", { k: "rail" }],
   ["bazooka", "РПГ", "items", { k: "bazooka" }],
-  ["archon", "BONE ARCHON", "boss", { kind: "archon" }],
+  ["archon", LOC.boss.archon, "boss", { kind: "archon" }],
   ["cassette", "КАССЕТНИК", "boss", { kind: "cassette" }],
   ["wave", "ПРИЛИВНАЯ ВОЛНА", "wave", {}],
   ["zone", "BACKROOMS", "zone", { ti: 0 }],
