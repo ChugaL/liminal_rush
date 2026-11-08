@@ -94,6 +94,15 @@ await page.waitForFunction(() => !G.touch.info().portrait, null, { timeout: 5000
 await frames(3);
 ok(await page.evaluate(() => G.ui.scr === "pause"), "landscape returns to the pause menu");
 
+await page.evaluate(() => G.ui.go("settings")); await frames(3);
+const fullItem = await page.evaluate(() => { const it = G.ui.items().find((i) => i.id === "sTFull"); if (!it) return null; const k = G.ui.UI.k; return { x: (it.x + it.w / 2) * k, y: (it.y + it.h / 2) * k }; });
+if (fullItem) {
+  await page.touchscreen.tap(fullItem.x, fullItem.y); await frames(4);
+  const full = await page.evaluate(() => G.touch.info().full);
+  console.log("INFO fullscreen request from the settings toggle: " + full);
+  if (full) { await page.evaluate(() => G.touch.fullscreen(false)); await frames(2); }
+}
+
 const dctx = await browser.newContext({ viewport: { width: 800, height: 450 } });
 const dp = await dctx.newPage();
 const derrs = [];
