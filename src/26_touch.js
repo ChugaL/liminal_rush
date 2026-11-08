@@ -35,7 +35,10 @@ function touchInit() {
   document.addEventListener("fullscreenchange", touchFsChange);
   document.addEventListener("webkitfullscreenchange", touchFsChange);
   touchUpdateSafe();
-  if (TOUCH.on) SETTINGS.touchFull = touchIsFullscreen();
+  if (TOUCH.on) {
+    SETTINGS.touchFull = touchIsFullscreen();
+    try { if (!localStorage.getItem("lr_settings")) { SETTINGS.res = 180; saveSettings(); } } catch (e) {}
+  }
 }
 function touchSetMode(mode) {
   TOUCH.mode = mode === "on" ? "on" : mode === "off" ? "off" : "auto";
@@ -133,9 +136,11 @@ function touchZones(W, H) {
   const use = { id: "use", x: Math.round(jump.x - jumpR - jumpR - 8), y: fire.y, r: jumpR, label: "E", code: "KeyE", kind: "hold" };
   const reload = { id: "reload", x: Math.round(use.x - jumpR - smallR - 8), y: fire.y, r: smallR, label: "R", code: "KeyR", kind: "tap" };
   const swap = { id: "swap", x: reload.x, y: Math.round(fire.y - smallR * 2 - 8), r: smallR, label: "ОРУЖ", kind: "swap" };
+  const gren = { id: "gren", x: reload.x, y: Math.round(fire.y - smallR * 4 - 16), r: smallR, label: "ГРАН", code: "KeyG", kind: "tap" };
+  const rush = { id: "rush", x: slide.x, y: gren.y, r: smallR, label: "RUSH", code: "KeyV", kind: "tap" };
   const pauseX = clamp(Math.round(W / 2 - 44), Math.round(stick.x + stickR + 24), Math.round(reload.x - smallR - 24));
   const pause = { id: "pause", x: pauseX, y: Math.round(baseY - 6), w: 34, h: 12, label: "II", kind: "pause", rect: true };
-  return { W, H, stick, fire, jump, slide, use, reload, swap, pause, buttons: [fire, jump, slide, use, reload, swap, pause] };
+  return { W, H, stick, fire, jump, slide, use, reload, swap, gren, rush, pause, buttons: [fire, jump, slide, use, reload, swap, gren, rush, pause] };
 }
 function touchButtonAt(x, y) {
   const z = touchZones(UI.W, UI.H);
@@ -201,7 +206,7 @@ function touchUp(e) {
 }
 
 // ---------- drawing / HUD reserve ----------
-function touchInset() { return TOUCH.on && S.mode === "play" ? Math.max(48, Math.round(touchZones(UI.W, UI.H).stick.r * 1.7)) : 0; }
+function touchInset() { return TOUCH.on && S.mode === "play" ? Math.max(56, Math.round(touchZones(UI.W, UI.H).stick.r * 1.7)) : 0; }
 function touchReserve() {
   if (!TOUCH.on || UI.scr || S.mode !== "play") return;
   const z = touchZones(UI.W, UI.H), pad = 4, add = (x, y, r) => UI.res.push({ x: x - r - pad, y: y - r - pad, w: 2 * (r + pad), h: 2 * (r + pad) });
@@ -232,6 +237,56 @@ function touchDraw(c) {
   c.restore();
 }
 
+// ---------- mobile text input (nickname / room code / server) ----------
+function uiKbdInit() {
+  const el = document.getElementById("kbd"); if (!el) return;
+  UI.kbd = el;
+  el.addEventListener("input", uiKbdInput);
+  el.addEventListener("keydown", uiKbdKey);
+  el.addEventListener("focus", () => { if (UI.kbdItem) UI.kbdOpen = true; });
+  el.addEventListener("blur", () => { UI.kbdOpen = false; UI.kbdItem = null; });
+}
+function uiKbdPlace() {
+  const el = UI.kbd, it = UI.kbdItem; if (!el || !it) return;
+  const k = UI.k, sh = UI.kbdOpen ? UI.kbdShift : 0;
+  el.style.left = Math.max(0, it.x * k) + "px";
+  el.style.top = Math.max(0, (it.y - sh) * k) + "px";
+  el.style.width = Math.max(20, it.w * k) + "px";
+  el.style.height = Math.max(20, it.h * k) + "px";
+}
+function uiKbdOpen(it) {
+  if (!TOUCH.on || !UI.kbd || !it || it.kind !== "field") return;
+  UI.kbdItem = it; UI.focus = it.id;
+  const el = UI.kbd;
+  el.value = UI.f[it.key] || ""; el.maxLength = it.max || 12;
+  el.setAttribute("inputmode", it.key === "server" ? "url" : "text");
+  el.setAttribute("enterkeyhint", "go");
+  uiKbdPlace();
+  try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+  try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {}
+}
+function uiKbdBlur() {
+  UI.kbdOpen = false; UI.kbdItem = null;
+  const el = UI.kbd; if (!el) return;
+  try { el.blur(); } catch (e) {}
+  el.style.left = el.style.top = "-10px"; el.style.width = el.style.height = "1px";
+}
+function uiKbdInput() {
+  const it = UI.kbdItem, el = UI.kbd; if (!it || !el) return;
+  let v = String(el.value || "");
+  if (it.key !== "server") v = v.toUpperCase();
+  const re = FIELD_OK[it.key];
+  if (re) v = Array.from(v).filter((ch) => re.test(ch)).join("");
+  if (it.max && v.length > it.max) v = v.slice(0, it.max);
+  if (el.value !== v) el.value = v;
+  if (UI.f[it.key] !== v) { UI.f[it.key] = v; uiSfx("type"); }
+}
+function uiKbdKey(e) {
+  e.stopPropagation();
+  if (e.code === "Enter" || e.code === "NumpadEnter") { e.preventDefault(); const it = UI.kbdItem; if (it && it.enter) it.enter(); uiKbdBlur(); }
+  else if (e.code === "Escape" || e.code === "Tab") { e.preventDefault(); uiKbdBlur(); }
+}
+
 function touchRotateDraw(c) {
   if (!TOUCH.on || !touchPortrait()) return;
   TOUCH.rotDraw = (TOUCH.rotDraw | 0) + 1;
@@ -253,7 +308,8 @@ function touchRotateDraw(c) {
 // ---------- test / debug API ----------
 function touchInfo() {
   const z = touchZones(UI.W, UI.H);
-  return { on: TOUCH.on, mode: TOUCH.mode, k: UI.k, W: UI.W, H: UI.H, safe: Object.assign({}, TOUCH.safe), portrait: touchPortrait(), full: touchIsFullscreen(), canFull: touchCanFullscreen(), rotDraw: TOUCH.rotDraw | 0,
+  return { on: TOUCH.on, mode: TOUCH.mode, k: UI.k, W: UI.W, H: UI.H, safe: Object.assign({}, TOUCH.safe), portrait: touchPortrait(), full: touchIsFullscreen(), canFull: touchCanFullscreen(), rotDraw: TOUCH.rotDraw | 0, inkeys: Array.from(IN.keys),
+    kbd: UI.kbd ? { open: !!UI.kbdOpen, id: UI.kbdItem && UI.kbdItem.id, active: document.activeElement === UI.kbd, value: UI.kbd.value } : null,
     keys: Array.from(TOUCH.keys), ptr: TOUCH.ptr.size, mouse: IN.mouse, stick: { active: TOUCH.stick.active, dx: TOUCH.stick.dx, dy: TOUCH.stick.dy, dirs: TOUCH.stick.dirs },
     zones: z, lock: !!document.pointerLockElement };
 }

@@ -8,6 +8,7 @@ node --test tests/touch-input.cjs                           # сенсор: мё
 node tests/debug-browser.mjs                               # Chromium: настоящий Pointer Lock и кнопки читов; сам запускает debug-сервер на 8197
 node tests/touch_browser.mjs                               # Chromium 844x390, ?touch: старт без pointer lock, стик/обзор/огонь/прыжок/пауза, shots/touch/
 node tests/touch_layout.mjs                                # 844x390, 932x430, 667x375, 640x360, 1024x768: меню, настройки, управление, HUD, портретный оверлей
+node tests/touch_coop.mjs                                  # Chromium: 2 мобильных клиента, ник/код с экранной клавиатуры, лобби, старт, движение/обзор/огонь, подъём по E; debug-сервер на 8196
 PORT=8099 LR_DEBUG=1 node server.js &
 PORT=8099 SOAK_MIN=10 node tests/bots.mjs  # 5 ботов: лобби, 6-й отклонён, READY, миграция хоста, реконнект,
                                            # грейс 15 с, наблюдатель, все 7 зон + волна, босс, ярость, победа,

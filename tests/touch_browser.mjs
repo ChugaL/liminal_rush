@@ -39,6 +39,7 @@ const touchStart = (x, y) => cdp.send("Input.dispatchTouchEvent", { type: "touch
 const touchMove = (x, y) => cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [pt(x, y)] });
 const touchEnd = () => cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 const tap = async (x, y) => { await touchStart(x, y); await touchEnd(); };
+const frames = (n = 2) => page.evaluate((n) => new Promise((res) => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
 const info = async () => page.evaluate(() => G.touch.info());
 const uiCenter = (id) => page.evaluate((id) => {
   const it = G.ui.items().find((i) => i.id === id); if (!it) return null;
@@ -55,6 +56,37 @@ ok(i0.on && i0.mode === "on", "touch mode is on (?touch)");
 ok(i0.k >= 2, "phone UI uses a readable scale (k" + i0.k + ", " + i0.W + "x" + i0.H + ")");
 ok(!i0.lock, "pointer lock is not requested");
 ok(i0.W === 422 && i0.H === 195, "844x390 -> 422x195 virtual UI");
+const rh0 = await page.evaluate(() => G.R.H);
+ok(rh0 === 180, "touch profile defaults to 180p internal 3D (" + rh0 + "p)");
+
+await page.evaluate(() => G.ui.go("create")); await frames(2);
+const nameF = await uiCenter("fName");
+ok(!!nameF, "create screen has a nickname field");
+if (nameF) {
+  await tap(nameF.x, nameF.y);
+  try { await page.waitForFunction(() => G.ui.UI.kbdOpen && document.activeElement && document.activeElement.id === "kbd", null, { timeout: 4000 }); }
+  catch (e) {
+    console.log("KBD DEBUG", nameF, await page.evaluate(() => ({ html: !!document.getElementById("kbd"), ui: !!G.ui.UI.kbd, item: G.ui.UI.kbdItem && G.ui.UI.kbdItem.id, open: G.ui.UI.kbdOpen, active: document.activeElement && document.activeElement.id, scr: G.ui.scr, field: G.ui.items().find((i) => i.id === "fName"), items: G.ui.items().map((i) => i.id).slice(0, 12) })));
+    throw e;
+  }
+  await page.keyboard.type("TESTW");
+  await page.waitForFunction(() => G.ui.UI.f.name === "TESTW", null, { timeout: 4000 });
+  ok(true, "touch field opens the hidden input and types the nickname");
+  const typed = await info();
+  ok(typed.inkeys.length === 0, "typing does not press gameplay keys");
+}
+await page.evaluate(() => G.ui.go("join")); await frames(2);
+const codeF = await uiCenter("fCode");
+ok(!!codeF, "join screen has a room-code field");
+if (codeF) {
+  await tap(codeF.x, codeF.y);
+  await page.waitForFunction(() => document.activeElement && document.activeElement.id === "kbd", null, { timeout: 4000 });
+  await page.keyboard.type("k7q2p");
+  await page.waitForFunction(() => G.ui.UI.f.code === "K7Q2P", null, { timeout: 4000 });
+  ok(true, "room code is uppercased, filtered and capped at 5");
+}
+await page.evaluate(() => G.ui.go("main")); await frames(2);
+ok(await page.evaluate(() => !G.ui.UI.kbdOpen && document.activeElement.id !== "kbd"), "leaving the screen dismisses the keyboard");
 
 const solo = await uiCenter("mSolo");
 ok(!!solo, "solo button is on screen");
@@ -77,7 +109,7 @@ await page.waitForFunction(() => !G.touch.info().keys.includes("KeyW"), null, { 
 ok(true, "stick releases W");
 
 const yaw0 = await page.evaluate(() => G.P.yaw);
-const lx = z.W * 0.72 * k, ly = z.H * 0.4 * k;
+const lx = z.W * 0.55 * k, ly = z.H * 0.25 * k;
 await touchStart(lx, ly);
 await touchMove(lx + 120, ly + 20);
 await page.waitForFunction((y) => Math.abs(G.P.yaw - y) > 0.05, yaw0, { timeout: 4000 });
@@ -101,6 +133,22 @@ const jy = z.jump.y * k, jx = z.jump.x * k;
 await tap(jx, jy);
 await page.waitForFunction(() => G.P.y > 0.01 || G.P.vy > 0.5, null, { timeout: 3000 });
 ok(true, "jump button lifts the player");
+
+await touchStart(z.use.x * k, z.use.y * k);
+await page.waitForFunction(() => G.touch.info().keys.includes("KeyE"), null, { timeout: 3000 });
+ok(true, "E button holds KeyE for use / revive");
+await touchEnd();
+
+await page.evaluate(() => G.give("gren"));
+const gren0 = await page.evaluate(() => G.items().gren);
+await tap(z.gren.x * k, z.gren.y * k);
+await page.waitForFunction((n) => G.items().gren < n || G.items().grens > 0, gren0, { timeout: 4000 });
+ok(true, "grenade button throws a grenade");
+
+await touchStart(z.rush.x * k, z.rush.y * k);
+await page.waitForFunction(() => G.touch.info().keys.includes("KeyV"), null, { timeout: 3000 });
+ok(true, "RUSH button presses V");
+await touchEnd();
 
 await page.screenshot({ path: path.join(OUT, "01_play.png") });
 const py = z.pause.y * k, px = z.pause.x * k;

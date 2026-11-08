@@ -15,6 +15,7 @@
   body { height: 100dvh; }
   canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; touch-action: none; }
   canvas#hud { display: none; }
+  #kbd { position: fixed; left: -10px; top: -10px; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; opacity: 0.01; background: transparent; color: transparent; font-size: 16px; caret-color: transparent; pointer-events: none; z-index: 2; }
   #err { display: none; position: fixed; left: 8px; right: 8px; bottom: 8px; padding: 10px 14px; background: #1a0905; color: #f2d43a; border: 2px solid #d8402a;
     box-shadow: 4px 4px 0 #000; font: bold 14px/1.4 "Courier New", monospace; text-transform: uppercase; letter-spacing: 1px; z-index: 10; cursor: default; }
 </style>
@@ -22,6 +23,7 @@
 <body>
 <canvas id="view" tabindex="0"></canvas>
 <canvas id="hud"></canvas>
+<input id="kbd" type="text" maxlength="64" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-hidden="true" tabindex="-1">
 <div id="err"></div>
 <script>
 /*__GAME__*/

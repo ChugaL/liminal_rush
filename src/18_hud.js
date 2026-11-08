@@ -3,6 +3,7 @@
 // left teammate cards · centre message slot (one message, highest priority wins) · prompt slot under the crosshair ·
 // BL HP (+RUSH) · BC SHIFT · BR ammo · feed above the ammo. Every block reserves its rect; world labels avoid them.
 const FEED = [];
+const tInset = () => (typeof touchInset === "function" ? touchInset() : 0);
 function hudFeed(txt, col) {
   txt = String(txt).toUpperCase(); const t = performance.now(), d = FEED.find((f) => f.txt === txt && t - f.t < 3500);
   if (d) { d.t = t; return; } FEED.push({ txt, col: col || PAL.wht, t }); if (FEED.length > 6) FEED.shift();
@@ -110,7 +111,7 @@ function hudUpgrades(c, x, y) {
   return true;
 }
 function hudBL(c) {
-  const m = U_M, H = UI.H, y = H - m - 8 - touchInset(), hp = clamp(P.hp, 0, 100), low = hp < 30, bl = S.real % 0.5 < 0.25;
+  const m = U_M, H = UI.H, y = H - m - 8 - tInset(), hp = clamp(P.hp, 0, 100), low = hp < 30, bl = S.real % 0.5 < 0.25;
   const col = low ? (bl ? PAL.red : "#ff8a6a") : S.healT > 0 ? PAL.grnL : PAL.yel;
   txt(c, "HP", m, y, low ? col : PAL.gryL); segBar(c, m + 14, y, 10, 6, 7, hp / 100, col, "#2a2b1e"); txt(c, String(Math.ceil(hp)), m + 86, y, col);
   let top = y;
@@ -140,7 +141,7 @@ function hudItems(c, x, y) {
 }
 let _brTop = 0;
 function hudBR(c) {
-  const W = UI.W, H = UI.H, m = U_M, Hb = H - touchInset(); _brTop = Hb - m - 25; if (S.hideVM) return; const w = WEAPONS[WP.cur], mag = WP.mags[WP.cur], x = W - m, rail = !!w.rail;
+  const W = UI.W, H = UI.H, m = U_M, Hb = H - tInset(); _brTop = Hb - m - 25; if (S.hideVM) return; const w = WEAPONS[WP.cur], mag = WP.mags[WP.cur], x = W - m, rail = !!w.rail;
   txt(c, mag + "/" + w.mag, x, Hb - m - 24, mag === 0 ? (blinkOn() ? PAL.red : PAL.redD) : rail ? "#5af2ff" : PAL.yel, { al: 1, s: 2 });
   const wn = (i) => LOC.wpn[i] || WEAPONS[i].name, nm = WP.next >= 0 ? "→ " + wn(WP.next) : wn(WP.cur), nw = txt(c, nm, x, Hb - m - 7, PAL.gryL, { al: 1, maxW: 70 });
   wIcon(c, x - nw - 17, Hb - m - 6, WP.next >= 0 ? WP.next : WP.cur, rail && WP.next < 0 ? "#5af2ff" : PAL.amb);
@@ -163,7 +164,7 @@ function hudShift(c) {
   if (NET.run) { tgt = CR.sf[0]; lbl = ZLBL[CR.sf[1]] || ""; }
   else if (!S.boss && !(S.bossSeq && S.bossSeq.phase > 0) && S.cyc) { tgt = S.wave ? (S.wave.phase === 1 ? S.wave.end : S.wave.start + 32) : S.bossSeq ? S.bossSeq.at : S.cyc.next * 16; lbl = S.wave && S.wave.phase === 0 ? "IMPACT" : S.wave ? "SURFACE" : S.bossSeq ? "BREACH" : soloNextKind() === "shop" ? LOC.shop.next : "SHIFT"; }
   if (!(tgt > 0) || !lbl) return;
-  const H = UI.H - touchInset(), m = U_M, cx = uiCX(), rem = Math.max(0, tgt - S.steps), bars = Math.ceil(rem / 16), hot = rem < 16, pa = css(S.pal[0]), fl = S.real % 0.25 < 0.125;
+  const H = UI.H - tInset(), m = U_M, cx = uiCX(), rem = Math.max(0, tgt - S.steps), bars = Math.ceil(rem / 16), hot = rem < 16, pa = css(S.pal[0]), fl = S.real % 0.25 < 0.125;
   const lc = hot ? (fl ? pa : PAL.wht) : PAL.gryL; txt(c, lbl, cx, H - m - 18, lc, { al: 0.5 });
   if (lbl === LOC.shop.next) shopIcon(c, Math.round(cx - tw(lbl) / 2) - 14, H - m - 19, hot ? lc : PAL.yel); // next change = LEVEL SHOP
   const bx = cx - 27, by = H - m - 8;

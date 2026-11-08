@@ -24,7 +24,9 @@ await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href + "?touch&test
 await page.waitForFunction(() => window.G && G.ui && G.ui.scr === "main", null, { timeout: 20000 });
 
 const frames = (n = 3) => page.evaluate((n) => new Promise((res) => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+const framesOf = (p, n = 3) => p.evaluate((n) => new Promise((res) => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
 const check = () => page.evaluate(() => G.ui.check());
+const checkOf = (p) => p.evaluate(() => G.ui.check());
 const kind = (c, tag) => ok(!c.ov.length && !c.out.length, tag + " clean (" + c.W + "x" + c.H + " k" + c.k + ")" + (c.ov.length || c.out.length ? " " + JSON.stringify([c.ov, c.out]).slice(0, 300) : ""));
 const shot = (name) => page.screenshot({ path: path.join(OUT, name + ".png") });
 
@@ -91,6 +93,27 @@ await page.setViewportSize({ width: 844, height: 390 });
 await page.waitForFunction(() => !G.touch.info().portrait, null, { timeout: 5000 });
 await frames(3);
 ok(await page.evaluate(() => G.ui.scr === "pause"), "landscape returns to the pause menu");
+
+const dctx = await browser.newContext({ viewport: { width: 800, height: 450 } });
+const dp = await dctx.newPage();
+const derrs = [];
+dp.on("pageerror", (e) => derrs.push(e.message));
+await dp.goto(pathToFileURL(path.join(ROOT, "index.html")).href + "?notouch&test");
+await dp.waitForFunction(() => window.G && G.ui && G.ui.scr === "main", null, { timeout: 20000 });
+await framesOf(dp, 3);
+ok(!(await dp.evaluate(() => G.touch.info())).on, "?notouch keeps the desktop input off");
+ok(!(await dp.evaluate(() => G.ui.items().map((i) => i.id))).includes("sTSens"), "desktop main has no touch rows");
+kind(await checkOf(dp), "desktop main");
+await dp.evaluate(() => G.ui.go("settings")); await framesOf(dp, 3);
+ok(!(await dp.evaluate(() => G.ui.items().map((i) => i.id))).includes("sTSens"), "desktop settings has no touch rows");
+kind(await checkOf(dp), "desktop settings");
+await dp.evaluate(() => G.ui.go("controls")); await framesOf(dp, 3);
+ok(!(await dp.evaluate(() => G.ui.texts())).includes("ЛЕВЫЙ СТИК"), "desktop controls keeps the keyboard scheme");
+kind(await checkOf(dp), "desktop controls");
+await dp.evaluate(() => { G.start(); G.god(true); G.noSpawn(true); G.clear(); }); await framesOf(dp, 3);
+kind(await checkOf(dp), "desktop HUD");
+ok(derrs.length === 0, "desktop no page errors" + (derrs.length ? ": " + derrs.join(" | ").slice(0, 500) : ""));
+await dctx.close();
 
 ok(errs.length === 0, "no page errors" + (errs.length ? ": " + errs.join(" | ").slice(0, 500) : ""));
 await browser.close();
