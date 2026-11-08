@@ -418,6 +418,7 @@ function coopReviveFx(x, y, z, col) {
 function coopEvent(e, st) {
   const me = e.p === NET.id;
   switch (e.e) {
+    case "zh": if (CR.nextL) freeLevel(CR.nextL); CR.pend = null; CR.nextL = null; break;
     case "es": coopEnemyNew(e.i, e.k, e.x / 100, e.y / 100, e.z / 100, e.yw / 1000, e.em ? 0 : 1, st, true); break;
     case "ed": { const en = CR.em.get(e.i), x = e.x / 100, y = e.y / 100, z = e.z / 100, sh = coopShooter(e.p), dl = Math.hypot(x - sh.x, z - sh.z) || 1, dx = (x - sh.x) / dl, dz = (z - sh.z) / dl, c = S.L.th.eyes;
       if (en) en.flash = 0.09;

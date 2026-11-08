@@ -175,10 +175,11 @@ class Run {
   }
   updateDirector() {
     const st = this.steps; if (st < 0 || this.defeat) return;
+    G.sceneHoldStep(this);
     const pz = this.pend;
     if (pz) { if (!pz.sent && st >= pz.at - NETCFG.keepLeadSteps) this.sendZone(pz); if (st >= pz.at) { this.pend = null; this.applyZone(pz); } }
     const c = this.cyc, cd = NETCFG.countdownSteps;
-    if (this.shop) { if (!pz && st >= this.shop.end - cd) this.schedZone(this.nextTheme(), this.shop.end, "shopx"); }
+    if (this.shop) { if (!c.hold && !pz && st >= this.shop.end - cd) this.schedZone(this.nextTheme(), this.shop.end, "shopx"); }
     else if (this.wave) {
       const w = this.wave;
       if (w.phase === -1 && st >= w.start) { w.phase = 0; this.bc({ e: "wv", st: w.start }); }
@@ -670,7 +671,7 @@ class Run {
       b.volT -= dt; if (b.vol < N && b.volT <= 0 && b.st > 0.35) { b.vol++; b.volT = iv; this.fireball(b); }
       if (b.vol >= N && b.st > 0.35 + N * iv + 0.4) { b.state = "idle"; b.st = 0; b.next = en ? rand(0.6, 1.0) : rand(1.1, 1.8); }
     } else if (b.state === "summon") {
-      if (b.st > 0.7 && !b.summoned) { b.summoned = true; const n = (en ? 7 : 5) + sc.summon; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, rr = rand(5, 9), x = Math.floor(28 + Math.cos(a) * rr), z = Math.floor(28 + Math.sin(a) * rr); if (this.L.free(x, z)) this.spawnEnemy(Math.random() < 0.35 ? 1 : 0, x + 0.5, z + 0.5, true); } }
+      if (b.st > 0.7 && !b.summoned) { b.summoned = true; const n = (en ? 7 : 5) + sc.summon; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, rr = rand(5, 9), x = Math.floor(28 + Math.cos(a) * rr), z = Math.floor(28 + Math.sin(a) * rr); if (!this.noSpawn && this.L.free(x, z)) this.spawnEnemy(Math.random() < 0.35 ? 1 : 0, x + 0.5, z + 0.5, true); } }
       if (b.st > 1.6) { b.summoned = false; b.state = "idle"; b.st = 0; b.next = rand(0.8, 1.4); }
     } else if (b.state === "slam") {
       if (b.st > 1.0 && !b.slammed) { b.slammed = true; this.addRing(b.handR[0], b.handR[2], 0.5, en ? 17 : 13, 26, 24 * sc.dmg); }
@@ -688,7 +689,7 @@ class Run {
   cassX() {
     if (this._cx) return this._cx; const run = this, rp = { b: null, h: null };
     const hk = { pl: (id) => { const p = run.room.byId(id); if (!p || !run.alive(p) || !p.body) return null; rp.b = p.body; rp.h = p; return rp; },
-      spawnE: (k, x, z) => run.spawnEnemy(k, x, z, false), killE: (e) => run.removeEnemy(e, true),
+      spawnE: (k, x, z) => run.noSpawn ? null : run.spawnEnemy(k, x, z, false), killE: (e) => run.removeEnemy(e, true),
       mkFb: () => ({}), mkRing: () => ({ id: run.ringId++, hit: new Set() }), fixRing: (r) => r.hit.clear(), mkGr: () => ({}), mkRk: () => ({}) };
     const ls = { en: null, fbs: null, rings: null, grens: null, rockets: null };
     return (this._cx = { targets: [], L: null,

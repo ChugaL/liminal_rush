@@ -90,6 +90,7 @@ function shopExitSP() {
   const a = S.shop; S.shop = null; changeLevel(nextTheme(), { at: a.end }); S.cyc.next = bar() + pick([6, 8]); S.cyc.whoosh = false; AUDIO.sting("shift"); shopExitFx();
 }
 function updateCycle(dt) {
+  sceneHoldStep(S);
   let target = -1;
   if (S.wave) { updateWave(dt); if (S.wave && S.wave.phase === 1) target = S.wave.end; }
   else if (S.bossSeq) updateBossSeq(dt);
