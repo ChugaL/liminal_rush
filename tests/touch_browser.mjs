@@ -1,0 +1,119 @@
+// Touch controls on a phone-sized landscape viewport: no pointer lock, no false pause, real CDP touches for
+// stick / look / fire+drag / jump / pause+resume, plus the uiCheck layout report and a screenshot.
+// Runs from file:// (solo needs no server). Build first so index.html matches src/.
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright-core";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const CHROME = process.env.CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const OUT = path.join(ROOT, "shots", "touch");
+const VP = { width: 844, height: 390 };
+const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) process.exitCode = 1; };
+
+execFileSync(process.execPath, ["build.js"], { cwd: ROOT, stdio: "ignore" });
+fs.mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.launch({ executablePath: CHROME, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox", "--autoplay-policy=no-user-gesture-required"] });
+const ctx = await browser.newContext({ viewport: VP, screen: VP, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+const page = await ctx.newPage();
+const errs = [];
+page.on("pageerror", (e) => errs.push("PAGEERROR " + e.message));
+page.on("console", (m) => { if (m.type() === "error" && !/WebGL|GPU stall|Autoplay|AudioContext|CORS|ERR_FAILED|Failed to load resource/i.test(m.text())) errs.push("console " + m.text().slice(0, 200)); });
+await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href + "?touch");
+try { await page.waitForFunction(() => window.G && G.ui && G.ui.scr === "main", null, { timeout: 20000 }); }
+catch (e) {
+  console.log("DEBUG", await page.evaluate(() => ({ g: !!window.G, scr: window.G && G.ui && G.ui.scr, err: (document.getElementById("err") || {}).textContent || "", build: (document.querySelector('meta[name="lr-build"]') || {}).content })));
+  console.log("ERRORS", errs.join(" | ").slice(0, 1200));
+  await page.screenshot({ path: path.join(OUT, "00_fail.png") });
+  throw e;
+}
+await page.waitForFunction(() => G.ui.items().some((i) => i.id === "mSolo"), null, { timeout: 10000 });
+
+const cdp = await ctx.newCDPSession(page);
+await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+const pt = (x, y) => ({ x, y, id: 1, radiusX: 6, radiusY: 6, force: 1 });
+const touchStart = (x, y) => cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pt(x, y)] });
+const touchMove = (x, y) => cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [pt(x, y)] });
+const touchEnd = () => cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+const tap = async (x, y) => { await touchStart(x, y); await touchEnd(); };
+const info = async () => page.evaluate(() => G.touch.info());
+const uiCenter = (id) => page.evaluate((id) => {
+  const it = G.ui.items().find((i) => i.id === id); if (!it) return null;
+  const k = G.ui.UI.k; return { x: (it.x + it.w / 2) * k, y: (it.y + it.h / 2) * k };
+}, id);
+const waitItem = (id) => page.waitForFunction((id) => G.ui.items().some((i) => i.id === id), id, { timeout: 6000 });
+const clean = async (what) => {
+  const c = await page.evaluate(() => G.ui.check());
+  ok(!c.ov.length && !c.out.length, what + " uiCheck clean (UI " + c.W + "x" + c.H + " k" + c.k + ")" + (c.ov.length || c.out.length ? " " + JSON.stringify([c.ov, c.out]).slice(0, 300) : ""));
+};
+
+const i0 = await info();
+ok(i0.on && i0.mode === "on", "touch mode is on (?touch)");
+ok(i0.k >= 2, "phone UI uses a readable scale (k" + i0.k + ", " + i0.W + "x" + i0.H + ")");
+ok(!i0.lock, "pointer lock is not requested");
+ok(i0.W === 422 && i0.H === 195, "844x390 -> 422x195 virtual UI");
+
+const solo = await uiCenter("mSolo");
+ok(!!solo, "solo button is on screen");
+await tap(solo.x, solo.y);
+await page.waitForFunction(() => G.S.mode === "play" && !G.ui.scr, null, { timeout: 6000 });
+const t0 = await page.evaluate(() => G.S.real);
+await page.waitForFunction((t) => G.S.real > t + 1.2, t0, { timeout: 8000 });
+ok(await page.evaluate(() => !document.pointerLockElement && G.S.mode === "play" && !G.ui.scr), "solo starts on touch and stays playing (no false pause)");
+await page.evaluate(() => { G.god(true); G.noSpawn(true); G.clear(); G.net.freeYaw(); });
+await clean("in-game HUD + touch controls");
+
+const z = (await info()).zones, k = (await info()).k;
+const before = await page.evaluate(() => ({ x: G.P.x, z: G.P.z }));
+await touchStart(z.stick.x * k, z.stick.y * k);
+await touchMove(z.stick.x * k, (z.stick.y - z.stick.r) * k);
+await page.waitForFunction((b) => Math.hypot(G.P.x - b.x, G.P.z - b.z) > 0.05, before, { timeout: 4000 });
+ok((await info()).keys.includes("KeyW"), "stick holds W");
+await touchEnd();
+await page.waitForFunction(() => !G.touch.info().keys.includes("KeyW"), null, { timeout: 2000 });
+ok(true, "stick releases W");
+
+const yaw0 = await page.evaluate(() => G.P.yaw);
+const lx = z.W * 0.72 * k, ly = z.H * 0.4 * k;
+await touchStart(lx, ly);
+await touchMove(lx + 120, ly + 20);
+await page.waitForFunction((y) => Math.abs(G.P.yaw - y) > 0.05, yaw0, { timeout: 4000 });
+await touchEnd();
+ok(true, "right-side drag turns the camera");
+
+const shots0 = await page.evaluate(() => G.S.shotsFired);
+const yaw1 = await page.evaluate(() => G.P.yaw);
+const fx = z.fire.x * k, fy = z.fire.y * k;
+await touchStart(fx, fy);
+await page.waitForFunction((n) => G.S.shotsFired > n, shots0, { timeout: 4000 });
+ok(true, "fire button shoots");
+await touchMove(fx - 80, fy - 30);
+await page.waitForFunction((y) => Math.abs(G.P.yaw - y) > 0.03, yaw1, { timeout: 4000 });
+ok(true, "fire button drag also aims");
+await touchEnd();
+await page.waitForFunction(() => !G.touch.info().mouse, null, { timeout: 2000 });
+ok(true, "fire releases with the finger");
+
+const jy = z.jump.y * k, jx = z.jump.x * k;
+await tap(jx, jy);
+await page.waitForFunction(() => G.P.y > 0.01 || G.P.vy > 0.5, null, { timeout: 3000 });
+ok(true, "jump button lifts the player");
+
+await page.screenshot({ path: path.join(OUT, "01_play.png") });
+const py = z.pause.y * k, px = z.pause.x * k;
+await tap(px, py);
+await page.waitForFunction(() => G.ui.scr === "pause" && G.S.mode === "pause", null, { timeout: 5000 });
+ok(true, "pause button opens the pause menu");
+await waitItem("pResume");
+const resume = await uiCenter("pResume");
+await tap(resume.x, resume.y);
+await page.waitForFunction(() => G.S.mode === "play" && !G.ui.scr, null, { timeout: 5000 });
+ok(true, "tap on ПРОДОЛЖИТЬ resumes");
+await clean("resumed HUD + touch controls");
+await page.screenshot({ path: path.join(OUT, "02_resumed.png") });
+
+ok(errs.length === 0, "no page errors" + (errs.length ? ": " + errs.join(" | ").slice(0, 500) : ""));
+await browser.close();

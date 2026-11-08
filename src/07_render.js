@@ -1,7 +1,7 @@
 // ===== renderer =====
 const R = { lpos: new Float32Array(48), lcol: new Float32Array(48), nl: 0, view: m4.create(), proj: m4.create(), vp: m4.create(), camW: m4.create(), vmProj: m4.create(), vmVP: m4.create(), ident: m4.create(), tmp: m4.create() };
-const SETTINGS = { fov: 95, sens: 1.0, res: 240, scan: true, ca: true, shake: true, music: 0.6, sfx: 0.85, alarm: 0.6, sting: 0.7, invert: false, uiSize: 0, vhs: true, netDebug: false };
-function loadSettings() { try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem("lr_settings") || "{}")); } catch (e) {} SETTINGS.fov = clamp(+SETTINGS.fov || 95, 90, 100); if (![180, 240, 360].includes(+SETTINGS.res)) SETTINGS.res = 240; SETTINGS.uiSize = clamp(SETTINGS.uiSize | 0, 0, 2); for (const k of ["music", "sfx", "alarm", "sting"]) { const v = +SETTINGS[k]; SETTINGS[k] = isFinite(v) ? clamp(v, 0, 1) : 0.6; } }
+const SETTINGS = { fov: 95, sens: 1.0, touchSens: 1.0, res: 240, scan: true, ca: true, shake: true, music: 0.6, sfx: 0.85, alarm: 0.6, sting: 0.7, invert: false, uiSize: 0, vhs: true, netDebug: false };
+function loadSettings() { try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem("lr_settings") || "{}")); } catch (e) {} SETTINGS.fov = clamp(+SETTINGS.fov || 95, 90, 100); if (![180, 240, 360].includes(+SETTINGS.res)) SETTINGS.res = 240; SETTINGS.uiSize = clamp(SETTINGS.uiSize | 0, 0, 2); SETTINGS.touchSens = clamp(+SETTINGS.touchSens || 1, 0.4, 2.5); for (const k of ["music", "sfx", "alarm", "sting"]) { const v = +SETTINGS[k]; SETTINGS[k] = isFinite(v) ? clamp(v, 0, 1) : 0.6; } }
 function saveSettings() { try { localStorage.setItem("lr_settings", JSON.stringify(SETTINGS)); } catch (e) {} }
 function initRenderer() {
   const WFS = WAVE_GLSL + WORLD_FS; R.pW = new Program(WORLD_VS, WFS, ""); R.pI = new Program(WORLD_VS, WFS, "#define INSTANCED"); R.pA = new Program(WORLD_VS, WFS, "#define INSTANCED\n#define ADDITIVE");
@@ -15,8 +15,10 @@ function initRenderer() {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.bindTexture(gl.TEXTURE_2D, null);
   resize();
 }
-function resize() {
-  R.outW = Math.max(320, window.innerWidth); R.outH = Math.max(200, window.innerHeight);
+function resize(force) {
+  const ow = Math.max(320, window.innerWidth), oh = Math.max(200, window.innerHeight);
+  if (!force && R.rtS && ow === R.outW && oh === R.outH) { uiResize(); return; }
+  R.outW = ow; R.outH = oh;
   canvas.width = R.outW; canvas.height = R.outH;
   // Software WebGL used by browser tests is CPU-bound.  Keep normal gameplay
   // untouched, but use a smaller internal scene target for ?test pages; CSS

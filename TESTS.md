@@ -4,7 +4,10 @@
 ```bash
 node --test tests/upgrade-session.cjs tests/text-render.cjs  # session upgrades and pixel-exact cached HUD text
 node --test tests/debug-menu.cjs tests/coop-actions.cjs      # F2/Esc, курсор, права читов; V=RUSH, СКМ=метка
+node --test tests/touch-input.cjs                           # сенсор: мёртвая зона, 8 направлений, гистерезис, масштаб обзора, раскладка
 node tests/debug-browser.mjs                               # Chromium: настоящий Pointer Lock и кнопки читов; сам запускает debug-сервер на 8197
+node tests/touch_browser.mjs                               # Chromium 844x390, ?touch: старт без pointer lock, стик/обзор/огонь/прыжок/пауза, shots/touch/
+node tests/touch_layout.mjs                                # 844x390, 932x430, 667x375, 640x360, 1024x768: меню и HUD без наложений
 PORT=8099 LR_DEBUG=1 node server.js &
 PORT=8099 SOAK_MIN=10 node tests/bots.mjs  # 5 ботов: лобби, 6-й отклонён, READY, миграция хоста, реконнект,
                                            # грейс 15 с, наблюдатель, все 7 зон + волна, босс, ярость, победа,
@@ -50,6 +53,6 @@ node tests/enemies.mjs                     # враги: KINDS не измене
 node tests/music.mjs                       # музыка: аранжировки, 140 BPM, кроссфейды по тактам, без рестарта, RMS зон, синхрон в коопе
 NORENDER=1 node tests/smooth.mjs [sp coop2 coop5 lag100 lag200 lag300]   # плавность: джиттер камеры, часы отрисовки, интерполяция удалённых, задержка ввода, GC; отчёт в shots/smooth/
 ```
-Интерфейс нарисован на canvas, поэтому браузерные тесты управляют им через тестовый API `window.G.ui` (`press(id)`, `set(поле, значение)`, `scr`, `lobby()`, `check()` — отчёт о наложениях), см. `tests/uilib.mjs`.
+Интерфейс нарисован на canvas, поэтому браузерные тесты управляют им через тестовый API `window.G.ui` (`press(id)`, `set(поле, значение)`, `scr`, `lobby()`, `check()` — отчёт о наложениях), см. `tests/uilib.mjs`. Сенсорный режим включается `?touch` (или принудительно выключается `?notouch`); `window.G.touch.info()` отдаёт раскладку, нажатые виртуальные клавиши и состояние стика/огня.
 Страницы с `?test` автоматически используют быстрый профиль для SwiftShader: внутренняя 3D-сетка 180 px и без дорогого bloom-размытия. Для полного визуального профиля используйте `?test&full`.
 Пути к Playwright и Chromium в браузерных тестах настроены под тестовую машину. При необходимости поправьте `import` и `executablePath` в начале файлов.

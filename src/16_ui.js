@@ -13,8 +13,11 @@ const U_M = 6; // safe margin (virtual px) on every edge
 // ---------- sizing ----------
 function uiResize() {
   if (!UI.cv) return; const ow = R.outW, oh = R.outH, tgt = [270, 220, 330][SETTINGS.uiSize | 0] || 270;
-  let best = 1, bd = 1e9; for (let k = 1; k <= 8; k++) { const w = ow / k, h = oh / k; if (k > 1 && (w < 320 || h < 200)) break; const d = Math.abs(Math.log(h / tgt)); if (d < bd) { bd = d; best = k; } }
-  UI.k = best; UI.W = Math.max(320, Math.floor(ow / best)); UI.H = Math.max(200, Math.floor(oh / best)); UI.cv.width = UI.W; UI.cv.height = UI.H; UI.ctx.imageSmoothingEnabled = false;
+  const minW = TOUCH.on ? 300 : 320, minH = TOUCH.on ? 180 : 200;
+  let best = 1, bd = 1e9; for (let k = 1; k <= 8; k++) { const w = ow / k, h = oh / k; if (k > 1 && (w < minW || h < minH)) break; const d = Math.abs(Math.log(h / tgt)); if (d < bd) { bd = d; best = k; } }
+  if (TOUCH.on && best < 2 && ow >= 640) best = 2;
+  UI.k = best; UI.W = Math.max(minW, Math.floor(ow / best)); UI.H = Math.max(minH, Math.floor(oh / best)); UI.cv.width = UI.W; UI.cv.height = UI.H; UI.ctx.imageSmoothingEnabled = false;
+  if (typeof touchUpdateSafe === "function") touchUpdateSafe();
 }
 // ---------- text helpers ----------
 const tw = (str, s = 1) => { str = String(str); if (!str.length) return 0; let w = 0; for (const ch of str) w += (ch === "\u2009" ? 2 : 6) * s; return w - (str[str.length - 1] === "\u2009" ? 0 : s); };
@@ -198,7 +201,7 @@ function uiFrame() {
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, UI.W, UI.H);
   TXT.on = true; TXT.boxes.length = 0; UI.res.length = 0; UI.rects.length = 0; UI.items.length = 0;
   const inGame = S.mode === "play" || S.mode === "pause" || S.mode === "over";
-  if (inGame && !UI.scr) hudDraw(c);
+  if (inGame && !UI.scr) { touchReserve(); hudDraw(c); touchDraw(c); }
   if (UI.scr && SCREENS[UI.scr]) SCREENS[UI.scr].draw(c);
   uiToast(c); f11Draw(c);
   UI.last = { boxes: TXT.boxes.slice(), rects: UI.rects.slice(), res: UI.res.slice(), items: UI.items.map((i) => ({ id: i.id, kind: i.kind, label: i.label || "", x: i.x, y: i.y, w: i.w, h: i.h, dis: !!i.dis })) };
@@ -211,7 +214,7 @@ function uiToast(c) { const t = UI.toast; if (!t || !UI.scr) return; const a = 1
 function toast(txt, col) { UI.toast = { txt, col, t: performance.now() }; }
 const CURSOR = ["10000000", "11000000", "12100000", "12210000", "12221000", "12222100", "12222210", "12221111", "12121000", "11012100", "00001100"];
 function uiCursor(c) {
-  if (IN.locked || !UI.mIn || UI.mx < 0 || window.__TEST && !UI.showCursor) return; const hot = !!uiItemAt(UI.mx, UI.my), x = Math.round(UI.mx), y = Math.round(UI.my);
+  if (IN.touch || IN.locked || !UI.mIn || UI.mx < 0 || window.__TEST && !UI.showCursor) return; const hot = !!uiItemAt(UI.mx, UI.my), x = Math.round(UI.mx), y = Math.round(UI.my);
   for (let r = 0; r < CURSOR.length; r++) for (let k = 0; k < 8; k++) { const v = CURSOR[r][k]; if (v === "0") continue; c.fillStyle = v === "1" ? PAL.ink : hot ? PAL.yel : PAL.wht; c.fillRect(x + k, y + r, 1, 1); }
 }
 // ---------- input binding ----------
@@ -225,24 +228,32 @@ function uiRecoverFocus() {
   uiClearInput();
   IN.locked = document.pointerLockElement === canvas;
   if (window.__TEST) return;
+  if (TOUCH.on) { if (S.mode === "play" && !UI.scr) pauseGame(); return; }
   if (S.mode === "play" && !UI.scr) pauseGame();
   if (UI.scr && document.pointerLockElement) document.exitPointerLock();
 }
 function uiSyncFocus() {
   IN.locked = document.pointerLockElement === canvas;
-  if (window.__TEST) return;
+  if (window.__TEST || TOUCH.on) return;
   if (S.mode === "play" && !UI.scr && !IN.locked && !UI.capture.pending) uiRecoverFocus();
   else if (UI.scr && IN.locked) { uiClearInput(); document.exitPointerLock(); }
 }
+function uiPoint(e) { const sx = R.outW / Math.max(1, innerWidth), sy = R.outH / Math.max(1, innerHeight); return [(e.clientX * sx) / UI.k, (e.clientY * sy) / UI.k]; }
 function uiBind() {
   UI.cv = document.getElementById("hud"); UI.ctx = UI.cv.getContext("2d"); uiResize();
-  const toUI = (e) => { const sx = R.outW / Math.max(1, innerWidth), sy = R.outH / Math.max(1, innerHeight); return [(e.clientX * sx) / UI.k, (e.clientY * sy) / UI.k]; };
+  const toUI = uiPoint;
   const gesture = () => { AUDIO.init(); if (AUDIO.ctx) applyVolumes(); };
-  addEventListener("mousemove", (e) => { if (IN.locked) return; const [x, y] = toUI(e); UI.mx = x; UI.my = y; UI.mIn = true; if (UI.scr) UI.q.push({ t: "mv", x, y }); });
-  addEventListener("mousedown", (e) => { if (IN.locked || e.button !== 0) return; gesture(); const [x, y] = toUI(e); UI.mx = x; UI.my = y; UI.mIn = true; if (UI.scr) UI.q.push({ t: "dn", x, y }); });
-  addEventListener("mouseup", (e) => { if (IN.locked || e.button !== 0) return; const [x, y] = toUI(e); if (UI.scr) UI.q.push({ t: "up", x, y }); });
-  addEventListener("wheel", (e) => { if (UI.scr && !IN.locked) UI.q.push({ t: "wh", d: Math.sign(e.deltaY) }); }, { passive: true });
+  addEventListener("mousemove", (e) => { if (touchMouse(e) || IN.locked) return; const [x, y] = toUI(e); UI.mx = x; UI.my = y; UI.mIn = true; if (UI.scr) UI.q.push({ t: "mv", x, y }); });
+  addEventListener("mousedown", (e) => { if (touchMouse(e) || IN.locked || e.button !== 0) return; gesture(); const [x, y] = toUI(e); UI.mx = x; UI.my = y; UI.mIn = true; if (UI.scr) UI.q.push({ t: "dn", x, y }); });
+  addEventListener("mouseup", (e) => { if (touchMouse(e) || IN.locked || e.button !== 0) return; const [x, y] = toUI(e); if (UI.scr) UI.q.push({ t: "up", x, y }); });
+  addEventListener("wheel", (e) => { if (touchMouse(e) || !UI.scr || IN.locked) return; UI.q.push({ t: "wh", d: Math.sign(e.deltaY) }); }, { passive: true });
   document.addEventListener("mouseleave", () => { UI.mIn = false; });
+  let uiPtr = -1;
+  const uiTouch = (e) => TOUCH.on && e.pointerType === "touch" && !IN.locked && !!UI.scr;
+  addEventListener("pointerdown", (e) => { if (!uiTouch(e) || uiPtr !== -1) return; IN.touchAt = performance.now(); gesture(); uiPtr = e.pointerId; const [x, y] = toUI(e); UI.mx = x; UI.my = y; UI.mIn = false; UI.q.push({ t: "dn", x, y }); }, { passive: true });
+  addEventListener("pointermove", (e) => { if (uiPtr !== e.pointerId) return; IN.touchAt = performance.now(); const [x, y] = toUI(e); UI.mx = x; UI.my = y; UI.q.push({ t: "mv", x, y }); }, { passive: true });
+  const uiTouchUp = (e) => { if (uiPtr !== e.pointerId) return; IN.touchAt = performance.now(); uiPtr = -1; const [x, y] = toUI(e); if (UI.scr) UI.q.push({ t: "up", x, y }); };
+  addEventListener("pointerup", uiTouchUp); addEventListener("pointercancel", uiTouchUp);
   addEventListener("keydown", (e) => {
     if (debugKey(e)) return;
     if (UI.scr) { gesture(); if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "Space", "Backspace", "Enter"].includes(e.code) || (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey)) e.preventDefault();
@@ -250,7 +261,7 @@ function uiBind() {
     if ((e.code === "KeyP" || (e.code === "Escape" && !IN.locked)) && S.mode === "play") pauseGame();
   });
   addEventListener("paste", (e) => { if (!UI.scr) return; const t = (e.clipboardData || window.clipboardData).getData("text"); if (t) UI.q.push({ t: "paste", text: t.trim() }); e.preventDefault(); });
-  canvas.addEventListener("click", () => { if (S.mode === "play" && !IN.locked && !UI.scr) lockPointer(); });
+  canvas.addEventListener("click", () => { if (TOUCH.on || S.mode !== "play" || IN.locked || UI.scr) return; lockPointer(); });
   addEventListener("blur", uiRecoverFocus);
   addEventListener("focus", uiSyncFocus);
   document.addEventListener("visibilitychange", () => { if (document.hidden) uiRecoverFocus(); else uiSyncFocus(); });

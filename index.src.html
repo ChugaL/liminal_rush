@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="lr-build" content="__BUILD__">
 <meta http-equiv="Cache-Control" content="no-store">
 <link rel="icon" href="data:,">
@@ -10,8 +10,10 @@
 <style>
   /* The whole interface (menus, lobby, HUD) is drawn by the game into a low-res pixel canvas and
      composited through the CRT/VHS shader. The page itself only hosts the WebGL canvas. */
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-select: none; cursor: none; }
-  canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
+  :root { --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none; cursor: none; }
+  body { height: 100dvh; }
+  canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; touch-action: none; }
   canvas#hud { display: none; }
   #err { display: none; position: fixed; left: 8px; right: 8px; bottom: 8px; padding: 10px 14px; background: #1a0905; color: #f2d43a; border: 2px solid #d8402a;
     box-shadow: 4px 4px 0 #000; font: bold 14px/1.4 "Courier New", monospace; text-transform: uppercase; letter-spacing: 1px; z-index: 10; cursor: default; }

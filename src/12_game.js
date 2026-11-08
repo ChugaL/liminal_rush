@@ -56,7 +56,7 @@ function applyLevel(L, o = {}) {
   if (ti === 6) initFauna(); if (ti === 7) initRain();
 }
 function startGame() {
-  AUDIO.init(); applyVolumes(); IN.keys.clear(); IN.mouse = false; tapeReset(); f11Arm("sp"); bossLaserOff(); // a laser of the previous run must not keep humming
+  AUDIO.init(); applyVolumes(); IN.keys.clear(); IN.mouse = false; if (typeof touchClear === "function") touchClear(); tapeReset(); f11Arm("sp"); bossLaserOff(); // a laser of the previous run must not keep humming
   EN.length = 0; clearFX(); Object.assign(S, { score: 0, kills: 0, combo: 0, comboT: 0, maxCombo: 0, time: 0, steps: 0, loop: 0, shotsFired: 0, picks: [], fbs: [], rings: [], pops: [], hurtDirs: [], boss: null, bossSeq: null, wave: null, bossLight: null,
     trauma: 0, flash: 0, hurt: 0, flood: 0, floodY: 0, slowT: 0, timeScale: 1, deadT: 0, banner: null, warn: null, bossKills: 0, diff: 1, spawnCd: 1.5, hist: [], victory: null, over: null, freezeT: 0, tapeMsg: null });
   S.rockets.length = 0;

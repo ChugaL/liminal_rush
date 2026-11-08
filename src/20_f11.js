@@ -14,7 +14,7 @@ function isFullscreen() {
 function f11Seen() { try { return sessionStorage.getItem(F11_KEY) === "1"; } catch (e) { return F11.shown > 0; } }
 function f11Mark() { try { sessionStorage.setItem(F11_KEY, "1"); } catch (e) {} }
 // the local player enters a session -> show shortly after (once the new screen/HUD has laid itself out)
-function f11Arm(why) { if (F11.st !== "off" || f11Seen() || isFullscreen()) return; const t = performance.now(); F11.st = "armed"; F11.armT = t + 650; F11.waitT = t + 20000; F11.why = why; }
+function f11Arm(why) { if (TOUCH.on || F11.st !== "off" || f11Seen() || isFullscreen()) return; const t = performance.now(); F11.st = "armed"; F11.armT = t + 650; F11.waitT = t + 20000; F11.why = why; }
 const f11Active = () => F11.st === "in" || F11.st === "on";
 function f11Close(how) { if (!f11Active()) return; F11.st = "out"; F11.t = performance.now(); F11.how = how; F11.closedAt = F11.t; f11Mark(); }
 // Esc while the pointer is locked only reaches us as an unlock: close the hint instead of opening the pause menu

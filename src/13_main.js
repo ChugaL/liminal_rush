@@ -128,7 +128,7 @@ const css = (c, a = 1) => `rgba(${(c[0] * 255) | 0},${(c[1] * 255) | 0},${(c[2] 
 function project(x, y, z, out) { const m = R.vp; const cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], cw = m[3] * x + m[7] * y + m[11] * z + m[15]; if (cw < 0.1) return false; out[0] = (cx / cw * 0.5 + 0.5) * R.W; out[1] = (1 - (cy / cw * 0.5 + 0.5)) * R.H; return true; }
 // ===== game flow <-> screens =====
 function lockPointer() {
-  if (window.__TEST || document.pointerLockElement === canvas || UI.capture.pending) return;
+  if (TOUCH.on || window.__TEST || document.pointerLockElement === canvas || UI.capture.pending) return;
   const id = ++UI.capture.id;
   UI.capture.pending = true;
   const failed = () => { if (id !== UI.capture.id) return; UI.capture.pending = false; uiSyncFocus(); };
@@ -159,7 +159,7 @@ function toMenu() {
   if (AUDIO.ctx) { AUDIO.pauseFx(false); AUDIO.stopMusic(); AUDIO.rush = false; AUDIO.setUnderwater(false); AUDIO.setAmbience("none"); }
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); uiGo("main");
 }
-function applySettings(key) { if (key === "res") resize(); if (key === "uiSize") uiResize(); if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
+function applySettings(key) { if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
 function applyVolumes() { AUDIO.setVolumes(SETTINGS.music, SETTINGS.sfx, SETTINGS.alarm, SETTINGS.sting); }
 // ===== boot =====
 let lastT = 0, fpsAcc = 0, fpsN = 0;
@@ -196,8 +196,8 @@ function boot() {
   // ?test is intentionally a fast software-rendering profile.  Add &full to
   // request the expensive production bloom/resolution path for visual checks.
   window.__TEST_FAST = window.__TEST && !/[?&]full(?:[=&]|$)/.test(location.search);
-  loadSettings(); lookLoad(); initGL(); buildTextures(); initRenderer();
-  f11Bind(); bindInput(); uiBind(); addEventListener("resize", resize);
+  loadSettings(); lookLoad(); initGL(); touchInit(); buildTextures(); initRenderer();
+  f11Bind(); bindInput(); uiBind(); addEventListener("resize", () => resize(false));
   try { UI.f.name = localStorage.getItem("lr_name") || ""; UI.f.server = localStorage.getItem("lr_server") || ""; } catch (e) {}
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); S.pal = S.palT.map((c) => c.slice()); S.menuShift = 0;
   const qs = /[?&]room=([A-Za-z0-9]{5,6})/.exec(location.search); if (qs) { UI.f.code = qs[1].toUpperCase(); uiGo("join"); } else uiGo("main");
@@ -249,6 +249,7 @@ function boot() {
     items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, rres3: WP.rres3, sres: WP.sres, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
       slowed: EN.filter((e) => e.slowT > 0).length, bslow: S.boss ? +(S.boss.slowT || 0).toFixed(2) : 0 }),
     wheel: (d) => { IN.wheel += d; },
+    touch: { info: () => touchInfo(), on: (v) => touchSetMode(v ? "on" : "off"), auto: () => touchSetMode("auto"), clear: () => touchClear() },
     tracers: () => TR.map((t) => [t.ax + t.dx * t.len, t.ay + t.dy * t.len, t.az + t.dz * t.len]), lasers: () => AUDIO.lasers || 0,
     grenAt: (x, y, z) => { const g = grenNew(x, y, z, 0, 0); g.x = x; g.y = y; g.z = z; g.vx = g.vy = g.vz = 0; S.grens.push(g); return S.grens.length; },
     f11: { info: () => ({ st: F11.st, why: F11.why, x: F11.x, y: F11.y, w: F11.w, h: F11.h, compact: F11.compact, shown: F11.shown, how: F11.how, moves: F11.moves, fs: isFullscreen(), seen: f11Seen() }), arm: (why) => f11Arm(why || "test") },

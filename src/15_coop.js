@@ -530,13 +530,13 @@ function netTick(rdt) {
   const L = S.L; if (!L) return; const play = S.mode === "play", now = sNow();
   S.steps = (now - CR.t0) / STEP_MS; if (S.steps >= 0 && !CR.defeat) S.time += Math.max(rdt, S.rawDt || 0);
   coopMusic();
-  if (play && (IN.locked || window.__TEST)) { const k = 0.0022 * SETTINGS.sens; P.yaw -= IN.dx * k; P.pitch = clamp(P.pitch - IN.dy * k * (SETTINGS.invert ? -1 : 1), -1.53, 1.53); }
+  if (play && (IN.locked || IN.touch || window.__TEST)) { const k = 0.0022 * SETTINGS.sens; P.yaw -= IN.dx * k; P.pitch = clamp(P.pitch - IN.dy * k * (SETTINGS.invert ? -1 : 1), -1.53, 1.53); }
   const ctl = play && !CR.dead && !CR.spec && !CR.defeat; let held = 0;
   if (ctl) {
     if (kh("Space")) CR.hb |= IB.JHIT; if (kh("ShiftLeft") || kh("ShiftRight") || kh("KeyC") || kh("ControlLeft")) CR.hb |= IB.SHIT;
     CR.hb |= weaponKeys();
     if (kd("KeyW") || kd("ArrowUp")) held |= IB.F; if (kd("KeyS") || kd("ArrowDown")) held |= IB.B; if (kd("KeyA") || kd("ArrowLeft")) held |= IB.L; if (kd("KeyD") || kd("ArrowRight")) held |= IB.R;
-    if (kd("Space")) held |= IB.JUMP; if (IN.mouse && (IN.locked || window.__TEST)) held |= IB.FIRE; if (kd("KeyE")) held |= IB.USE;
+    if (kd("Space")) held |= IB.JUMP; if (IN.mouse && (IN.locked || IN.touch || window.__TEST)) held |= IB.FIRE; if (kd("KeyE")) held |= IB.USE;
   }
   coopActions(rdt);
   if (play) {

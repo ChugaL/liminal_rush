@@ -110,7 +110,7 @@ function hudUpgrades(c, x, y) {
   return true;
 }
 function hudBL(c) {
-  const m = U_M, H = UI.H, y = H - m - 8, hp = clamp(P.hp, 0, 100), low = hp < 30, bl = S.real % 0.5 < 0.25;
+  const m = U_M, H = UI.H, y = H - m - 8 - touchInset(), hp = clamp(P.hp, 0, 100), low = hp < 30, bl = S.real % 0.5 < 0.25;
   const col = low ? (bl ? PAL.red : "#ff8a6a") : S.healT > 0 ? PAL.grnL : PAL.yel;
   txt(c, "HP", m, y, low ? col : PAL.gryL); segBar(c, m + 14, y, 10, 6, 7, hp / 100, col, "#2a2b1e"); txt(c, String(Math.ceil(hp)), m + 86, y, col);
   let top = y;
@@ -140,13 +140,13 @@ function hudItems(c, x, y) {
 }
 let _brTop = 0;
 function hudBR(c) {
-  const W = UI.W, H = UI.H, m = U_M; _brTop = H - m - 25; if (S.hideVM) return; const w = WEAPONS[WP.cur], mag = WP.mags[WP.cur], x = W - m, rail = !!w.rail;
-  txt(c, mag + "/" + w.mag, x, H - m - 24, mag === 0 ? (blinkOn() ? PAL.red : PAL.redD) : rail ? "#5af2ff" : PAL.yel, { al: 1, s: 2 });
-  const wn = (i) => LOC.wpn[i] || WEAPONS[i].name, nm = WP.next >= 0 ? "→ " + wn(WP.next) : wn(WP.cur), nw = txt(c, nm, x, H - m - 7, PAL.gryL, { al: 1, maxW: 70 });
-  wIcon(c, x - nw - 17, H - m - 6, WP.next >= 0 ? WP.next : WP.cur, rail && WP.next < 0 ? "#5af2ff" : PAL.amb);
-  let top = H - m - 25;
+  const W = UI.W, H = UI.H, m = U_M, Hb = H - touchInset(); _brTop = Hb - m - 25; if (S.hideVM) return; const w = WEAPONS[WP.cur], mag = WP.mags[WP.cur], x = W - m, rail = !!w.rail;
+  txt(c, mag + "/" + w.mag, x, Hb - m - 24, mag === 0 ? (blinkOn() ? PAL.red : PAL.redD) : rail ? "#5af2ff" : PAL.yel, { al: 1, s: 2 });
+  const wn = (i) => LOC.wpn[i] || WEAPONS[i].name, nm = WP.next >= 0 ? "→ " + wn(WP.next) : wn(WP.cur), nw = txt(c, nm, x, Hb - m - 7, PAL.gryL, { al: 1, maxW: 70 });
+  wIcon(c, x - nw - 17, Hb - m - 6, WP.next >= 0 ? WP.next : WP.cur, rail && WP.next < 0 ? "#5af2ff" : PAL.amb);
+  let top = Hb - m - 25;
   if (rail && WP.next < 0) { // NEON RAIL: charge bar above the ammo
-    const k = clamp(WP.chg, 0, 1), y = H - m - 30, bw = 60; c.fillStyle = "#000"; c.fillRect(x - bw - 1, y - 1, bw + 2, 5); c.fillStyle = "#1d3436"; c.fillRect(x - bw, y, bw, 3);
+    const k = clamp(WP.chg, 0, 1), y = Hb - m - 30, bw = 60; c.fillStyle = "#000"; c.fillRect(x - bw - 1, y - 1, bw + 2, 5); c.fillStyle = "#1d3436"; c.fillRect(x - bw, y, bw, 3);
     c.fillStyle = k >= 0.98 || (k > 0 && S.real % 0.1 < 0.05) ? "#ffffff" : "#5af2ff"; c.fillRect(x - Math.round(bw * k), y, Math.round(bw * k), 3); top = y - 2;
     const rr = WP.rres | 0, ry = top - 9; txt(c, LOC.items.rail.res + " " + rr, x, ry, rr > 0 ? "#5af2ff" : mag === 0 || blinkOn() ? PAL.red : PAL.redD, { al: 1 }); top = ry - 1; } // reserve charges
   if (w.reserve && WP.next < 0) {
@@ -163,7 +163,7 @@ function hudShift(c) {
   if (NET.run) { tgt = CR.sf[0]; lbl = ZLBL[CR.sf[1]] || ""; }
   else if (!S.boss && !(S.bossSeq && S.bossSeq.phase > 0) && S.cyc) { tgt = S.wave ? (S.wave.phase === 1 ? S.wave.end : S.wave.start + 32) : S.bossSeq ? S.bossSeq.at : S.cyc.next * 16; lbl = S.wave && S.wave.phase === 0 ? "IMPACT" : S.wave ? "SURFACE" : S.bossSeq ? "BREACH" : soloNextKind() === "shop" ? LOC.shop.next : "SHIFT"; }
   if (!(tgt > 0) || !lbl) return;
-  const H = UI.H, m = U_M, cx = uiCX(), rem = Math.max(0, tgt - S.steps), bars = Math.ceil(rem / 16), hot = rem < 16, pa = css(S.pal[0]), fl = S.real % 0.25 < 0.125;
+  const H = UI.H - touchInset(), m = U_M, cx = uiCX(), rem = Math.max(0, tgt - S.steps), bars = Math.ceil(rem / 16), hot = rem < 16, pa = css(S.pal[0]), fl = S.real % 0.25 < 0.125;
   const lc = hot ? (fl ? pa : PAL.wht) : PAL.gryL; txt(c, lbl, cx, H - m - 18, lc, { al: 0.5 });
   if (lbl === LOC.shop.next) shopIcon(c, Math.round(cx - tw(lbl) / 2) - 14, H - m - 19, hot ? lc : PAL.yel); // next change = LEVEL SHOP
   const bx = cx - 27, by = H - m - 8;
@@ -247,7 +247,7 @@ function hudPrompt(c) {
   if (!t && NET.run && (CR.dead || CR.spec)) { const r = CR.rp.get(CR.specId); t = r ? "НАБЛЮДЕНИЕ: " + pname(r.id) + " · [ЛКМ] ДАЛЕЕ" : "НЕКОГО НАБЛЮДАТЬ"; col = PAL.gryL; }
   let yo = 0; if (!t && S.mode === "play") { const h = hudUseHint(c, cx, y, maxW); if (h) yo = h + 2; } // [E] goods / cassette hint (revive keeps priority)
   if (!t && WP.rel > 0 && !S.hideVM) { t = "ПЕРЕЗАРЯДКА"; col = PAL.gryL; bar = 1 - WP.rel / WP.relDur; }
-  if (!t && S.mode === "play" && !IN.locked && !window.__TEST && blinkOn()) { t = "КЛИКНИ, ЧТОБЫ ИГРАТЬ"; col = PAL.yel; }
+  if (!t && S.mode === "play" && !IN.locked && !IN.touch && !window.__TEST && blinkOn()) { t = "КЛИКНИ, ЧТОБЫ ИГРАТЬ"; col = PAL.yel; }
   if (!t) return; const y2 = y + yo, ls = wrapSep(t, maxW, 2), yb = y2 + 9 * (ls.length - 1); // long names: second line, not "…"
   const w = Math.min(maxW, Math.max(...ls.map((l) => tw(l)))); ls.forEach((l, i) => txt(c, l, cx, y2 + i * 9, col, { al: 0.5, maxW }));
   if (bar >= 0) { const bw = 50; c.fillStyle = "#000"; c.fillRect(cx - bw / 2 - 1, yb + 9, bw + 2, 4); c.fillStyle = col; c.fillRect(cx - bw / 2, yb + 10, Math.round(bw * clamp(bar, 0, 1)), 2); }

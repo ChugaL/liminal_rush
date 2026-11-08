@@ -1,10 +1,15 @@
 // ===== input =====
-const IN = { keys: new Set(), hit: new Set(), dx: 0, dy: 0, mouse: false, wheel: 0, locked: false };
+const IN = { keys: new Set(), hit: new Set(), dx: 0, dy: 0, mouse: false, wheel: 0, locked: false, touch: false, touchAt: 0 };
+const TOUCH = { on: false, mode: "auto", inited: false, ptr: new Map(), keys: new Set(),
+  stick: { active: false, ox: 0, oy: 0, dx: 0, dy: 0, dirs: "" }, safe: { l: 0, r: 0, t: 0, b: 0 } };
 const kd = (c) => IN.keys.has(c), kh = (c) => IN.hit.has(c);
 function clearGameInput() {
   IN.keys.clear(); IN.hit.clear(); IN.mouse = false;
   IN.dx = 0; IN.dy = 0; IN.wheel = 0;
+  if (typeof touchClear === "function") touchClear();
 }
+// taps also produce compatibility mouse events; when touch mode is active they must not move/shoot the game
+function touchMouse(e) { return !!(IN.touch && (performance.now() - IN.touchAt < 900 || (e && e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents))); }
 function bindInput() {
   addEventListener("keydown", (e) => {
     if (!IN.keys.has(e.code)) IN.hit.add(e.code); IN.keys.add(e.code);
@@ -12,11 +17,11 @@ function bindInput() {
   });
   addEventListener("keyup", (e) => IN.keys.delete(e.code));
   addEventListener("blur", clearGameInput);
-  addEventListener("mousemove", (e) => { if (IN.locked || window.__TEST) { IN.dx += e.movementX || 0; IN.dy += e.movementY || 0; } });
-  addEventListener("mousedown", (e) => { if (S.mode === "play" && e.button === 0) IN.mouse = true; if (S.mode === "play" && e.button === 2) IN.hit.add("Mouse2"); if (S.mode === "play" && e.button === 1) { IN.hit.add("Mouse1"); e.preventDefault(); } });
-  addEventListener("mouseup", (e) => { if (e.button === 0) IN.mouse = false; });
+  addEventListener("mousemove", (e) => { if (touchMouse(e)) return; if (IN.locked || window.__TEST) { IN.dx += e.movementX || 0; IN.dy += e.movementY || 0; } });
+  addEventListener("mousedown", (e) => { if (touchMouse(e)) return; if (S.mode === "play" && e.button === 0) IN.mouse = true; if (S.mode === "play" && e.button === 2) IN.hit.add("Mouse2"); if (S.mode === "play" && e.button === 1) { IN.hit.add("Mouse1"); e.preventDefault(); } });
+  addEventListener("mouseup", (e) => { if (touchMouse(e)) return; if (e.button === 0) IN.mouse = false; });
   addEventListener("contextmenu", (e) => e.preventDefault());
-  addEventListener("wheel", (e) => { if (S.mode === "play") IN.wheel += Math.sign(e.deltaY); }, { passive: true });
+  addEventListener("wheel", (e) => { if (touchMouse(e)) return; if (S.mode === "play") IN.wheel += Math.sign(e.deltaY); }, { passive: true });
 }
 
 // ===== player =====
