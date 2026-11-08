@@ -16,7 +16,7 @@ function setupEnv(ex, ey, ez) {
   cassEnvApply(); // КАССЕТНИК VHS scenes (stateless override, nothing to reset)
 }
 function render() {
-  const L = S.L; if (!L) return; const t = S.time;
+  const L = S.L; if (!L) return; const t = S.time; const direct = !!(TOUCH.on && SETTINGS.touchLite);
   KICK = AUDIO.ok() && AUDIO.playing ? AUDIO.kickEnv() : Math.exp(-(S.steps % 4) * STEP_DUR * 7);
   const sh = SETTINGS.shake ? S.trauma * S.trauma : 0, nt = S.real * 22, dk = P.dead ? Math.min(1, S.deadT * 1.5) : 0;
   const ex = P.x + CAM.ox + CAM.ix, ez = P.z + CAM.oz + CAM.iz, ey = P.cy + CAM.oy + CAM.iy + P.eyeCur - dk * 1.25 - P.land * 0.5 + (Math.abs(Math.sin(P.bob)) * 0.045 - 0.02) * P.bobAmp + noise1(nt, 4) * 0.06 * sh;
@@ -31,8 +31,8 @@ function render() {
   if (NET.run) drawCoop();
   if (S.boss && !S.boss.gone) poseBoss(1);
   drawVoxels(); drawPicks(); drawTape(); drawShopAim(); if (L.ti === 6) drawFauna(); drawParts(); drawTracers(); drawBeams(); drawGrens(); drawRockets(); drawStatics(); drawBossFX(); if (L.ti === 7) drawRain();
-  // scene
-  gl.bindFramebuffer(gl.FRAMEBUFFER, R.rtS.fbo); gl.viewport(0, 0, R.W, R.H);
+  // scene; the light mobile path draws straight to the (small) canvas, while the full path renders HDR into rtS and composites
+  gl.bindFramebuffer(gl.FRAMEBUFFER, direct ? null : R.rtS.fbo); gl.viewport(0, 0, R.W, R.H);
   gl.clearColor(ENV.fogCol[0], ENV.fogCol[1], ENV.fogCol[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, TEX_ARRAY);
@@ -49,7 +49,7 @@ function render() {
   lookPreviewRender();
   if ((S.mode === "play" || S.mode === "pause") && !P.dead && !S.hideVM) drawViewModel();
   uiFrame();
-  postProcess();
+  if (!direct) postProcess();
 }
 function drawViewModel() {
   const breaking = WP.breakT > 0 && WP.breakWi !== undefined, vi = breaking ? WP.breakWi : WP.cur, w = R.weapons[vi], pW = R.pW; vmMatrix(_vm); m4.mul(_vmw, R.camW, _vm);
@@ -174,7 +174,7 @@ function toMenu() {
   if (AUDIO.ctx) { AUDIO.pauseFx(false); AUDIO.stopMusic(); AUDIO.rush = false; AUDIO.setUnderwater(false); AUDIO.setAmbience("none"); }
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); uiGo("main");
 }
-function applySettings(key) { if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "touchFull") touchFullscreen(!!SETTINGS.touchFull); if (key === "mobileBloom" && SETTINGS.mobileBloom) SETTINGS.touchLite = false; if (key === "touchLite" && SETTINGS.touchLite) SETTINGS.mobileBloom = false; if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
+function applySettings(key) { if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "touchFull") touchFullscreen(!!SETTINGS.touchFull); if (key === "mobileBloom" && SETTINGS.mobileBloom) { SETTINGS.touchLite = false; if (typeof touchLiteMode === "function") touchLiteMode(); resize(true); } if (key === "touchLite") { if (SETTINGS.touchLite) SETTINGS.mobileBloom = false; if (typeof touchLiteMode === "function") touchLiteMode(); resize(true); } if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
 function applyVolumes() { AUDIO.setVolumes(SETTINGS.music, SETTINGS.sfx, SETTINGS.alarm, SETTINGS.sting); }
 // ===== boot =====
 let lastT = 0, fpsAcc = 0, fpsN = 0;

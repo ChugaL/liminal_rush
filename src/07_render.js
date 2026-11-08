@@ -20,11 +20,12 @@ function resize(force) {
   const ow = Math.max(320, window.innerWidth), oh = Math.max(200, window.innerHeight);
   if (!force && R.rtS && ow === R.outW && oh === R.outH) { uiResize(); return; }
   R.outW = ow; R.outH = oh;
-  canvas.width = R.outW; canvas.height = R.outH;
   // Software WebGL used by browser tests is CPU-bound.  Keep normal gameplay
   // untouched, but use a smaller internal scene target for ?test pages; CSS
   // still presents the same viewport and UI dimensions to the test.
   R.H = window.__TEST_FAST ? Math.min(SETTINGS.res, 180) : SETTINGS.res; R.W = Math.round((R.H * R.outW) / R.outH);
+  const direct = typeof TOUCH !== "undefined" && TOUCH.on && SETTINGS.touchLite;
+  canvas.width = direct ? R.W : R.outW; canvas.height = direct ? R.H : R.outH;
   freeRT(R.rtS); freeRT(R.rtA); freeRT(R.rtB);
   R.rtS = makeRT(R.W, R.H, { depth: true, float: true });
   R.bw = Math.max(2, R.W >> 1); R.bh = Math.max(2, R.H >> 1);

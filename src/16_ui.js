@@ -219,6 +219,7 @@ function uiToast(c) { const t = UI.toast; if (!t || !UI.scr) return; const a = 1
   c.globalAlpha = Math.min(1, a * 3); c.fillStyle = PAL.ink; chamfer(c, x, y, w, 13, 2); txt(c, t.txt, UI.W / 2, y + 3, t.col || PAL.grnL, { al: 0.5, maxW: w - 8 }); c.globalAlpha = 1; }
 function toast(txt, col) { UI.toast = { txt, col, t: performance.now() }; }
 const CURSOR = ["10000000", "11000000", "12100000", "12210000", "12221000", "12222100", "12222210", "12221111", "12121000", "11012100", "00001100"];
+function touchLiteMode() { if (UI.cv && UI.cv.style) UI.cv.style.display = TOUCH.on && SETTINGS.touchLite ? "block" : "none"; }
 function uiCursor(c) {
   if (IN.touch || IN.locked || !UI.mIn || UI.mx < 0 || window.__TEST && !UI.showCursor) return; const hot = !!uiItemAt(UI.mx, UI.my), x = Math.round(UI.mx), y = Math.round(UI.my);
   for (let r = 0; r < CURSOR.length; r++) for (let k = 0; k < 8; k++) { const v = CURSOR[r][k]; if (v === "0") continue; c.fillStyle = v === "1" ? PAL.ink : hot ? PAL.yel : PAL.wht; c.fillRect(x + k, y + r, 1, 1); }
@@ -246,7 +247,7 @@ function uiSyncFocus() {
 }
 function uiPoint(e) { const sx = R.outW / Math.max(1, innerWidth), sy = R.outH / Math.max(1, innerHeight); return [(e.clientX * sx) / UI.k, (e.clientY * sy) / UI.k + (UI.kbdOpen ? UI.kbdShift : 0)]; }
 function uiBind() {
-  UI.cv = document.getElementById("hud"); UI.ctx = UI.cv.getContext("2d"); uiResize(); if (typeof uiKbdInit === "function") uiKbdInit();
+  UI.cv = document.getElementById("hud"); UI.ctx = UI.cv.getContext("2d"); uiResize(); if (typeof touchLiteMode === "function") touchLiteMode(); if (typeof uiKbdInit === "function") uiKbdInit();
   const toUI = uiPoint;
   const gesture = () => { AUDIO.init(); if (AUDIO.ctx) applyVolumes(); };
   addEventListener("mousemove", (e) => { if (touchMouse(e) || IN.locked) return; const [x, y] = toUI(e); UI.mx = x; UI.my = y; UI.mIn = true; if (UI.scr) UI.q.push({ t: "mv", x, y }); });

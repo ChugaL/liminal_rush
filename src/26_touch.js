@@ -44,6 +44,8 @@ function touchSetMode(mode) {
   TOUCH.mode = mode === "on" ? "on" : mode === "off" ? "off" : "auto";
   touchApplyMode();
   if (UI.ctx) uiResize();
+  if (typeof touchLiteMode === "function") touchLiteMode();
+  if (typeof resize === "function") resize(true);
   touchUpdateSafe();
   if (TOUCH.on) touchOrient();
   return TOUCH.on;
