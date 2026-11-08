@@ -202,7 +202,9 @@ function hudDebug(c) {
     txt(c, a, W / 2, y, PAL.gry, { al: 0.5, maxW: w }); txt(c, b, W / 2, y + 9, PAL.gryD, { al: 0.5, maxW: w }); reserve((W - w) / 2, y - 1, w, 18); return;
   }
   const s = "FPS " + S.fps + " · " + R.H + "P" + (SETTINGS.touchPerf ? " · " + gpuShort() : "") + " · EN " + EN.length + " · ЗОНА " + S.ti + (S.god ? " · GOD" : "");
-  txt(c, s, W / 2, y, PAL.gry, { al: 0.5, maxW: w }); reserve((W - w) / 2, y - 1, w, 9);
+  txt(c, s, W / 2, y, PAL.gry, { al: 0.5, maxW: w });
+  const tm = "Т " + (+S.tickMs || 0).toFixed(1) + " · Р " + (+S.renderMs || 0).toFixed(1) + " МС";
+  txt(c, tm, W / 2, y + 9, PAL.gryD, { al: 0.5, maxW: w }); reserve((W - w) / 2, y - 1, w, 18);
 }
 // ---------- centre message slot ----------
 const ZKIND = { shift: "SHIFT", flood: "ЗАТОПЛЕНИЕ", surface: "ВСПЛЫТИЕ", storm: "ПРОЛОМ ПОТОЛКА", boss: "ЧТО-ТО ПРИБЛИЖАЕТСЯ", shop: LOC.shop.next, shopx: LOC.shop.closing };
