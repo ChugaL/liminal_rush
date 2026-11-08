@@ -45,14 +45,15 @@ const faceClear = (len) => ev(`(() => { const L = G.S.L, P = G.P; let best = P.y
 { const n = await notes(); ok(n.includes("railCharge") && n.includes("rail"), "rail charge + beam sounds"); }
 await ev("G.WP.mags[2] = 1; G.WP.rres = 0; G.WP.cd = 0; G.fire(true); G.step(1.6); G.fire(false); G.step(0.4)"); i = await I();
 ok(i.own[2] === 0 && i.cur === 1 && i.mags[2] === 0, "last charge spent: rail leaves the inventory, back to the shotgun");
-// grenade: small damage + slow, cooldown between throws
-{ const r = await ev(`G.clear(); G.look(G.P.yaw, -0.6); const a = G.spawnK(2, 3.2), b = G.spawnK(2, 3.2, 0.5); G.step(0.05); const h0 = G.EN.map((e) => e.hp);
+// grenade: lethal damage + slow on a surviving target, cooldown between throws
+{ const r = await ev(`G.clear(); G.look(G.P.yaw, -0.6); G.spawnK(0, 3.2); G.spawnK(2, 3.2, 0.5); const targets = G.EN.slice(); for (const e of targets) if (e.kind === 2) e.hp += ${GR.dmg}; G.S.freezeT = 3; G.step(0.05); const h0 = targets.map((e) => e.hp);
     G.key('KeyG', true); G.step(1 / 30); G.key('KeyG', false); G.key('KeyG', true); G.step(1 / 30); G.key('KeyG', false); const t = G.items();
-    G.step(${GR.fuse + 0.1}); const x = G.items(); JSON.stringify({ t, x, h0, h1: G.EN.map((e) => e.hp), sl: G.EN.map((e) => +e.slowT.toFixed(2)) })`);
+    G.step(${GR.fuse + 0.1}); const x = G.items(); G.S.freezeT = 0; JSON.stringify({ t, x, h0, h1: targets.map((e) => e.hp), dead: targets.map((e) => e.dead), sl: G.EN.map((e) => +e.slowT.toFixed(2)) })`);
   ok(r.t.grens === 1 && r.t.gren === SH.gren.n - 1 && r.t.gcd > 0, "G throws one grenade (cooldown blocks the 2nd press), " + r.t.gren + " left");
   ok(r.x.grens === 0 && r.x.statics >= 1, "grenade exploded after the " + GR.fuse + " s fuse");
   ok(r.x.slowed >= 1 && r.sl.some((s) => s > GR.slow * 0.5), "enemies in the blast are slowed (" + r.sl.join(", ") + " s)");
-  ok(r.h1.length && r.h1.every((h, k) => h <= r.h0[k]) && r.h1.some((h, k) => h < r.h0[k]) && r.h1.every((h, k) => r.h0[k] - h <= GR.dmg + 0.01), "small blast damage (" + r.h0.map((h, k) => Math.round(h - (r.h1[k] || 0))).join(", ") + ")"); }
+  ok(r.h1.length && r.h1.every((h, k) => h <= r.h0[k]) && r.h1.some((h, k) => h < r.h0[k]) && r.h1.every((h, k) => r.h0[k] - h <= GR.dmg + 0.01), "blast damage (" + r.h0.map((h, k) => Math.round(h - r.h1[k])).join(", ") + ")");
+  ok(r.dead.some(Boolean), "grenade kills a regular enemy"); }
 await faceClear(9);
 { const r = await ev(`G.clear(); G.spawnK(2, 7); const e = G.EN[G.EN.length - 1]; e.atkCd = 99; G.step(0.6); const p0 = [e.x, e.z]; G.step(0.5); const v0 = Math.hypot(e.x - p0[0], e.z - p0[1]); e.x = p0[0]; e.z = p0[1];
     e.slowT = 3; G.step(0.5); const v1 = Math.hypot(e.x - p0[0], e.z - p0[1]); JSON.stringify({ v0, v1 })`);
@@ -97,8 +98,8 @@ await ev("G.key('Digit3', true)"); await sleep(100); await ev("G.key('Digit3', f
 ok((await I()).cur === 2 && bot.pl.get(pid) && bot.pl.get(pid)[8] === 2, "co-op: 3 -> rail (server + other clients see weapon 2)");
 await ev("G.net.dbg('spawn', { n: 4, d: 6 })"); await sleep(700); await ev("G.net.aim()");
 { const e0 = bot.events.length; let chgSeen = false; await ev("G.fire(true)");
-  for (let k = 0; k < 12; k++) { await sleep(60); const a = bot.pl.get(pid); if (a && a[6] & 512) chgSeen = true; }
-  await sleep(600); await ev("G.fire(false)"); await sleep(500); const evs = bot.events.slice(e0), sh = evs.find((e) => e.e === "sh" && e.p === pid);
+  for (let k = 0; k < 12; k++) { await sleep(60); const a = bot.pl.get(pid); if (a && a[6] & 512) chgSeen = true; if (bot.events.slice(e0).some((e) => e.e === "sh" && e.p === pid && e.w === 2)) break; }
+  await ev("G.fire(false)"); await sleep(500); const evs = bot.events.slice(e0), sh = evs.find((e) => e.e === "sh" && e.p === pid && e.w === 2);
   ok(chgSeen, "co-op: other clients see the charging flag"); ok(sh && sh.w === 2 && sh.d.length === 3, "co-op: rail shot event (w:2, one beam end)");
   ok(evs.filter((e) => e.e === "ed" && e.p === pid).length >= 1, "co-op: rail hit confirmed by the server (" + evs.filter((e) => e.e === "ed" && e.p === pid).length + " enemies)");
   i = await I(); ok(i.mags[2] === SH.rail.mag - 1 && i.beams >= 0, "co-op: -1 charge (" + i.mags[2] + ")"); }
