@@ -14,6 +14,7 @@ function pingQuality(p) { if (!p || !p.cn) return 0; if (p.id === NET.id) return
 // three pixel bars, 11x7
 function qbars(c, x, y, q) { const col = QCOL()[q]; for (let i = 0; i < 3; i++) { const h = 3 + i * 2; c.fillStyle = "#000"; c.fillRect(x + i * 4 + 1, y + 8 - h, 3, h); c.fillStyle = i < q ? col : "#33342a"; c.fillRect(x + i * 4, y + 7 - h, 3, h); } return 11; }
 function sessionInfo() { let s = null; try { s = JSON.parse(sessionStorage.getItem("lr_session") || "null"); } catch (e) {} return s && Date.now() - s.t < NETCFG.reconnectGrace * 1000 ? s : null; }
+function bestScore() { return +(localStorage.getItem("lr_best") || 0) || 0; }
 function inviteLink(code) {
   const base = location.protocol.startsWith("http") ? location.origin + location.pathname : "http://" + String(NET.url || "").replace(/^wss?:\/\//, "").replace(/\/ws$/, "") + "/";
   return base + "?room=" + code;
