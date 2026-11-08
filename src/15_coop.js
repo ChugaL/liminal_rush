@@ -536,13 +536,8 @@ function netTick(rdt) {
     if (kd("KeyW") || kd("ArrowUp")) held |= IB.F; if (kd("KeyS") || kd("ArrowDown")) held |= IB.B; if (kd("KeyA") || kd("ArrowLeft")) held |= IB.L; if (kd("KeyD") || kd("ArrowRight")) held |= IB.R;
     if (kd("Space")) held |= IB.JUMP; if (IN.mouse && (IN.locked || window.__TEST)) held |= IB.FIRE; if (kd("KeyE")) held |= IB.USE;
   }
+  coopActions(rdt);
   if (play) {
-    CR.pingCd -= rdt;
-    if ((kh("KeyV") || kh("Mouse1")) && !CR.spec) {
-      if (kh("KeyV") && CR.ru[0] >= BALANCE.rush.max && !rushOn() && !CR.downed && !CR.dead) netSend({ t: "ru" });
-      else if (CR.pingCd <= 0) { CR.pingCd = BALANCE.pingCooldown; camBasis(CB); const ey = P.cy + P.eyeCur, h = traceShot(P.x, ey, P.z, CB.fx, CB.fy, CB.fz, 90), d = Math.max(0, h.t - 0.15);
-        netSend({ t: "pi", x: Math.round((P.x + CB.fx * d) * 100) / 100, y: Math.round((ey + CB.fy * d) * 100) / 100, z: Math.round((P.z + CB.fz * d) * 100) / 100, k: h.kind === 1 || h.kind === 2 ? 1 : 0 }); }
-    }
     if ((kh("Enter") || kh("NumpadEnter")) && (CR.results || CR.defeat)) netSend({ t: "nx", force: NET.host && !!CR.results });
     shopFrame(); if (kh("KeyE") && !CR.downed && !reviveNear()) usePress(); // [E]: LEVEL SHOP goods, LOST TAPE (reviving keeps priority; holding E still revives)
   }
