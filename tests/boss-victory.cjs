@@ -12,8 +12,9 @@ const shatter = boss.slice(boss.indexOf("function bossShatter("), boss.indexOf("
 
 function game(kind = "archon", kinds = [0, 1, 2]) {
   const context = vm.createContext({ console });
-  vm.runInContext(read("00_config.js") + "\n" + read("12_game.js") + `
+  vm.runInContext(read("00_config.js") + "\n" + read("00_lang.js") + "\n" + read("12_game.js") + `
     ${enemyTypes}
+    const NARROW_SPACE = "\u2009";
     const P = { hp: 100 }, T = { white: 1, flash: 2 };
     const events = { shards: [], sparks: [], lights: [], deaths: [], parts: 0, zones: [], spawned: 0 };
     const AUDIO = {

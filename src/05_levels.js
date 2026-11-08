@@ -457,9 +457,8 @@ GEN.shop = (L, r) => {
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) if (x < X0 || x >= X1 || z < Z0 || z >= Z1) L.setWall(x, z, L.wallH);
   const warm = [1, 0.8, 0.52], cold = [0.62, 0.86, 1], neon = [1, 0.22, 0.3], ptx = ["products1", "products2", "products3"];
   const board = (row) => ({ layer: T[row < 4 ? "shopboard1" : row < 8 ? "shopboard2" : "shopboard3"], uv: "local", rv: 0.25, vo: row < 4 ? row * 0.25 : row < 8 ? (row - 4) * 0.25 : 0, em: 0.9 });
-  const tag = (row) => ({ layer: T[row < 4 ? "tags1" : row < 8 ? "tags2" : "tags3"], uv: "local", rv: 0.25, vo: row < 4 ? row * 0.25 : row < 8 ? (row - 4) * 0.25 : 0, em: 0.35 });
   // hanging double-sided sign: board text row `row`, centre x, z, bottom y
-  const hang = (mb, row, x, z, y, w) => { const o = board(row), h = w / 4;
+  const hang = (mb, row, x, z, y, w) => { const o = board(row), h = w / 3.3;
     mb.quad([x - w / 2, y, z + 0.021], [w, 0, 0], [0, h, 0], [0, 0, 1], o); mb.quad([x + w / 2, y, z - 0.021], [-w, 0, 0], [0, h, 0], [0, 0, -1], o);
     mb.box(x - w / 2 - 0.02, y - 0.02, z - 0.02, x + w / 2 + 0.02, y + h + 0.02, z + 0.02, O("grain", { col: [0.15, 0.12, 0.1] }), "px nx py ny");
     for (const sx of [-1, 1]) mb.box(x + sx * w * 0.4 - 0.008, y + h, z - 0.008, x + sx * w * 0.4 + 0.008, ch, z + 0.008, O("metal", { col: [0.3, 0.3, 0.3] })); };
@@ -516,15 +515,13 @@ GEN.shop = (L, r) => {
     mb.quad([32.4, 0.9, z - 0.02], [-0.7, 0, 0], [0, 1.3, 0], [0, 0, -1], O("poster", { em: 0.15, ru: 0.5, uo: 0.5 }));
     mb.quad([26.4, 0.012, Z1 - 0.1], [3.2, 0, 0], [0, 0, -1.2], [0, 1, 0], O("grain", { col: [0.25, 0.12, 0.1] })); }); // door mat
   L.bake(28, 2.5, Z1 - 0.7, [0.25, 1, 0.45], 0.5, 3.2);
-  // ---- counters with goods, price tags, hanging name boards and a spot light each
+  // ---- counters with goods, hanging name boards and a spot light each
   BALANCE.shopSlots.forEach((k, i) => { const s = SHOP_SLOTS[i]; if (!s) return; const cx = s.x, cz = s.z, row = i === 5 ? 8 : i;
     L.occupy(Math.floor(cx - 1), Math.floor(cz), 2, 1, 0.95);
     L.props.push((mb) => {
       mb.box(cx - 0.95, 0, cz - 0.45, cx + 0.95, 0.86, cz + 0.45, Object.assign(O("laminate", { col: [0.5, 0.34, 0.24] }), { faces: { pz: O("counterfront"), nz: O("counterfront") } }));
       mb.box(cx - 0.98, 0.86, cz - 0.48, cx + 0.98, 0.95, cz + 0.48, O("laminate", { col: [0.88, 0.84, 0.76], gloss: 0.4 }));
       mb.box(cx - 0.98, 0, cz - 0.48, cx + 0.98, 0.08, cz + 0.48, O("grain", { col: [0.12, 0.1, 0.08] }), "px nx pz nz");
-      for (const sd of [1, -1]) { const tz = cz + sd * 0.482; // price tags on both long sides
-        if (sd > 0) mb.quad([cx - 0.4, 0.5, tz], [0.8, 0, 0], [0, 0.2, 0], [0, 0, 1], tag(row)); else mb.quad([cx + 0.4, 0.5, tz], [-0.8, 0, 0], [0, 0.2, 0], [0, 0, -1], tag(row)); }
       buildShopItem(mb, k, cx, 0.95, cz);
       hang(mb, row, cx, cz, 2.22, 1.3);
     });

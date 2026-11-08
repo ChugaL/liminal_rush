@@ -132,9 +132,10 @@ SCREENS.debug = {
     if (debugAvailable() && !enabled) status = "СНАЧАЛА НАЧНИТЕ ЗАБЕГ";
     txt(c, status, p.x, p.y, PAL.amb, { maxW: p.w });
     const gap = 4, bw = Math.floor((p.w - gap) / 2);
-    DEBUG_ACTIONS.slice(this.page * capacity, (this.page + 1) * capacity).forEach(([id, label, cmd, args], i) => {
+    DEBUG_ACTIONS.slice(this.page * capacity, (this.page + 1) * capacity).forEach(([id, label, cmd, args, execute, available], i) => {
+      const canExecute = available ? available() : enabled;
       btn(c, "dbg_" + id, p.x + i % 2 * (bw + gap), gridY + Math.floor(i / 2) * rowStep, bw, label,
-        () => { if (debugAction(cmd, args)) toast("КОМАНДА: " + label, PAL.grnL); }, { h: buttonH, dis: !enabled });
+        () => { if (execute ? execute() : debugAction(cmd, args)) toast("КОМАНДА: " + label, PAL.grnL); }, { h: buttonH, dis: !canExecute });
     });
     hline(c, p.x, footerY, p.w, PAL.edge);
     btn(c, "dbg_prev", p.x, footerY + 4, 66, "◀ СТР.", () => this.setPage(this.page - 1), { h: 14, dis: this.page === 0 });

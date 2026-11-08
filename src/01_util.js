@@ -116,12 +116,18 @@ const FONT = {};
     "◀": "00001 00011 00111 01111 00111 00011 00001", "■": "00000 11111 11111 11111 11111 11111 00000", "●": "00000 01110 11111 11111 11111 01110 00000",
     "★": "00100 00100 11111 01110 01110 11011 10001", "▮": "00000 01110 01110 01110 01110 01110 00000", "·": "00000 00000 00000 00100 00000 00000 00000", "✓": "00000 00001 00001 00010 10100 01000 00000",
     "✚": "00000 00100 00100 11111 00100 00100 00000", "☠": "01110 11111 10101 11111 01110 01010 00000", "⚠": "00100 00100 01010 01010 10101 10001 11111",
-    "◆": "00100 01110 11111 11111 11111 01110 00100", "◎": "01110 11111 11011 11011 11011 11111 01110", "▼": "00000 11111 11111 01110 01110 00100 00000", "▲": "00000 00100 01110 01110 11111 11111 00000",
+    "◆": "00100 01110 11111 11111 11111 01110 00100", "◉": "00000 01110 11011 11011 11011 01110 00000", "▼": "00000 11111 11111 01110 01110 00100 00000", "▲": "00000 00100 01110 01110 11111 11111 00000",
   };
   const alias = { А: "A", В: "B", Е: "E", К: "K", М: "M", Н: "H", О: "O", Р: "P", С: "C", Т: "T", Х: "X", "—": "-", "–": "-", "«": '"', "»": '"', "’": "'", "№": "#" };
   for (const k in alias) g[k] = g[alias[k]];
   for (const k in g) FONT[k] = g[k].split(" ").map((r) => parseInt(r, 2));
 })();
+const NARROW_SPACE = "\u2009";
+function textWidth(str, s = 1) {
+  str = String(str); if (!str.length) return -s; let w = 0;
+  for (const ch of str) w += (ch === NARROW_SPACE ? 2 : 6) * s;
+  return w - (str[str.length - 1] === NARROW_SPACE ? 0 : s);
+}
 // Draw cached pixel-font bitmaps. align: 0 left, 0.5 center, 1 right
 // TXT.on: every drawn string records its box (used by the layout/overlap checker)
 const TXT = { on: false, boxes: [], tag: "" };
@@ -133,14 +139,17 @@ function textBitmap(str, s, color) {
   let cv = TEXT_BITMAPS.get(key);
   if (cv) return cv;
   cv = document.createElement("canvas");
-  cv.width = str.length * 6 * s - s; cv.height = 7 * s;
+  cv.width = textWidth(str, s); cv.height = 7 * s;
   const c = cv.getContext("2d"); c.fillStyle = color;
+  let gx = 0;
   for (let i = 0; i < str.length; i++) {
-    const gl = FONT[str[i]] || FONT["?"], gx = i * 6 * s;
+    if (str[i] === NARROW_SPACE) { gx += 2 * s; continue; }
+    const gl = FONT[str[i]] || FONT["?"];
     for (let r = 0; r < 7; r++) {
       const row = gl[r]; if (!row) continue;
       for (let k = 0; k < 5; k++) if (row & (16 >> k)) c.fillRect(gx + k * s, r * s, s, s);
     }
+    gx += 6 * s;
   }
   if (TEXT_BITMAPS.size >= TEXT_BITMAP_LIMIT) TEXT_BITMAPS.delete(TEXT_BITMAPS.keys().next().value);
   TEXT_BITMAPS.set(key, cv);
@@ -148,7 +157,7 @@ function textBitmap(str, s, color) {
 }
 function drawText(ctx, str, x, y, s, color, align = 0, shadow = true) {
   str = String(str).toUpperCase();
-  const w = str.length * 6 * s - s;
+  const w = textWidth(str, s);
   x = Math.round(x - w * align); y = Math.round(y);
   if (TXT.on && str.trim()) TXT.boxes.push({ x, y, w, h: 7 * s, t: str, g: TXT.tag });
   if (/[^ ]/.test(str)) {

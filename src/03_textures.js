@@ -172,20 +172,12 @@ defTex("shopsign", (a) => { a.fill((x, y) => { const v = 10 + 6 * hash2(x, y, 67
   a.rect(2, 25, 60, 1, [120, 20, 40]); a.rect(2, 38, 60, 1, [120, 20, 40]); texGlowText(a, _shopTxt((L) => L.shop.signs.shop, "SHOP"), 32, 28, [255, 120, 140], [150, 18, 40]); });
 function shopBoardTex(a, rows) { a.fill(() => [18, 16, 30]);
   rows.forEach((r, i) => { const y0 = i * 16; a.rect(0, y0, 64, 16, r.bg || [36, 28, 60]); a.rect(0, y0, 64, 1, [10, 8, 16]); a.rect(0, y0 + 15, 64, 1, [10, 8, 16]); a.rect(1, y0 + 1, 62, 1, r.edge || [255, 200, 60]);
-    if (r.p) { texTextC(a, r.t, 32, y0 + 2, [245, 240, 225]); texTextC(a, r.p, 32, y0 + 9 - 1, [255, 214, 58]); } else texTextC(a, r.t, 32, y0 + 5, r.c || [245, 240, 225]); }); }
-const _slotRow = (i) => { const k = BALANCE.shopSlots[i]; return { t: _shopTxt((L) => L.items[k].tag, k), p: BALANCE.items[k].price + " ◎" }; };
+    if (r.p) { texTextC(a, r.t, 32, y0 + 1, [245, 240, 225]); texTextC(a, r.p, 32, y0 + 9, [255, 214, 58]); } else texTextC(a, r.t, 32, y0 + 5, r.c || [245, 240, 225]); }); }
+const _slotRow = (i) => { const k = BALANCE.shopSlots[i]; return { t: _shopTxt((L) => L.items[k].tag, k), p: BALANCE.items[k].price + " ◉" }; };
 defTex("shopboard1", (a) => shopBoardTex(a, [0, 1, 2, 3].map(_slotRow)));
 defTex("shopboard2", (a) => shopBoardTex(a, [_slotRow(4), { t: _shopTxt((L) => L.shop.signs.till, "TILL"), bg: [90, 20, 24] }, { t: _shopTxt((L) => L.shop.signs.exit, "EXIT"), bg: [16, 120, 50], edge: [200, 255, 210] },
   { t: _shopTxt((L) => L.shop.signs.open, "OPEN"), bg: [24, 60, 120] }]));
 defTex("shopboard3", (a) => shopBoardTex(a, [_slotRow(5)]));
-function shopTagTex(a, list) { a.fill(() => [40, 34, 20]);
-  list.forEach((i, r) => { const y0 = r * 16, k = BALANCE.shopSlots[i]; if (!k) return; a.rect(1, y0 + 1, 62, 14, [246, 214, 70]); a.rect(1, y0 + 1, 62, 1, [255, 240, 150]); a.rect(1, y0 + 14, 62, 1, [170, 130, 30]);
-    a.rect(2, y0 + 2, 3, 12, [210, 40, 30]); const pr = String(BALANCE.items[k].price), pw = pr.length * 12 - 2, x0 = Math.round(35 - (pw + 9) / 2);
-    a.text(pr, x0, y0 + 1, [24, 18, 10], 2); // big price + a small copper coin (a plain "◎" at x2 read like a third zero)
-    const cx = x0 + pw + 6, cy = y0 + 8; for (let yy = -3; yy <= 3; yy++) for (let xx = -3; xx <= 3; xx++) { const d = xx * xx + yy * yy; if (d <= 10) a.set(cx + xx, cy + yy, ...(d >= 7 ? [120, 50, 14] : xx === 0 && Math.abs(yy) <= 1 ? [250, 220, 120] : [196, 96, 30])); } }); }
-defTex("tags1", (a) => shopTagTex(a, [0, 1, 2, 3]));
-defTex("tags2", (a) => shopTagTex(a, [4]));
-defTex("tags3", (a) => shopTagTex(a, [5]));
 defTex("counterfront", (a) => { a.fill((x, y) => { const g = 0.85 + 0.15 * Math.sin(x * 0.5 + fbm(x / 8, y / 8, 68, 8) * 4); if (y < 6) return [70 * g, 22 * g, 18 * g]; if (y < 8) return [230, 180, 60];
   const pn = (x % 32 < 2 || y > 60) ? 0.6 : 1; return [120 * g * pn, 78 * g * pn, 50 * g * pn]; }); grain(a, 0.06, 69); });
 defTex("vestfab", (a) => { a.fill((x, y) => { const v = 0.78 + 0.3 * fbm(x / 4, y / 4, 70, 16); const st = y % 16 < 2 ? 0.7 : 1; return [86 * v * st, 92 * v * st, 54 * v * st]; }); });
@@ -193,12 +185,12 @@ defTex("clapper", (a) => { a.fill(() => [16, 16, 18]); for (let y = 0; y < 64; y
   texTextC(a, _shopTxt((L) => L.items.take.tag, "TAKE"), 32, 8, [240, 240, 230]); texTextC(a, "2", 32, 30, [255, 60, 50], 3); texTextC(a, "1996", 32, 54, [180, 180, 170]); });
 defTex("stripes", (a) => { a.fill((x, y) => (((x + y) >> 3) & 1 ? [235, 235, 228] : [18, 18, 20])); });
 defTex("almond", (a) => { a.fill((x, y) => { if (y < 10 || y > 54) return [120, 170, 190]; const v = 0.92 + 0.08 * hash2(x, y, 71); return [226 * v, 206 * v, 160 * v]; });
-  a.rect(0, 26, 64, 12, [150, 96, 50]); texTextC(a, "◎", 32, 14, [140, 90, 40]); texTextC(a, _shopTxt((L) => L.items.water.tag, "H2O"), 32, 29, [250, 238, 210]); });
+  a.rect(0, 26, 64, 12, [150, 96, 50]); texTextC(a, "◉", 32, 14, [140, 90, 40]); texTextC(a, _shopTxt((L) => L.items.water.tag, "H2O"), 32, 29, [250, 238, 210]); });
 defTex("cardboard", (a) => { a.fill((x, y) => { const v = 0.85 + 0.2 * fbm(x / 6, y / 6, 72, 10.7); if (Math.abs(y - 31) < 4) return [170 * v, 150 * v, 110 * v]; return [150 * v, 110 * v, 64 * v]; });
   a.rect(10, 44, 14, 2, [60, 40, 20]); a.rect(10, 48, 9, 2, [60, 40, 20]); });
 defTex("poster", (a) => { // two posters side by side: left = coin sale, right = "open"
   a.fill((x, y) => { const n = 0.9 + 0.1 * hash2(x, y, 73); return x < 32 ? [196 * n, 40 * n, 36 * n] : [30 * n, 60 * n, 130 * n]; });
   a.rect(0, 0, 64, 2, [230, 220, 190]); a.rect(0, 62, 64, 2, [230, 220, 190]); a.rect(31, 0, 2, 64, [230, 220, 190]);
   const pa = _shopTxt((L) => L.shop.signs.posterA, ["", ""]), pb = _shopTxt((L) => L.shop.signs.posterB, ["", ""]);
-  texTextC(a, "◎", 16, 8, [255, 220, 60], 2); texTextC(a, pa[0], 16, 30, [255, 240, 220]); texTextC(a, pa[1], 16, 42, [255, 220, 60]);
+  texTextC(a, "◉", 16, 8, [255, 220, 60], 2); texTextC(a, pa[0], 16, 30, [255, 240, 220]); texTextC(a, pa[1], 16, 42, [255, 220, 60]);
   texTextC(a, pb[0], 48, 8, [255, 255, 255], 2); texTextC(a, pb[1], 48, 30, [255, 220, 60]); a.rect(38, 44, 20, 10, [255, 220, 60]); a.rect(40, 46, 16, 6, [30, 60, 130]); });
