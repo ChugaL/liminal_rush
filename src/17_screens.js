@@ -14,7 +14,6 @@ function pingQuality(p) { if (!p || !p.cn) return 0; if (p.id === NET.id) return
 // three pixel bars, 11x7
 function qbars(c, x, y, q) { const col = QCOL()[q]; for (let i = 0; i < 3; i++) { const h = 3 + i * 2; c.fillStyle = "#000"; c.fillRect(x + i * 4 + 1, y + 8 - h, 3, h); c.fillStyle = i < q ? col : "#33342a"; c.fillRect(x + i * 4, y + 7 - h, 3, h); } return 11; }
 function sessionInfo() { let s = null; try { s = JSON.parse(sessionStorage.getItem("lr_session") || "null"); } catch (e) {} return s && Date.now() - s.t < NETCFG.reconnectGrace * 1000 ? s : null; }
-function bestScore() { return +(localStorage.getItem("lr_best") || 0) || 0; }
 function inviteLink(code) {
   const base = location.protocol.startsWith("http") ? location.origin + location.pathname : "http://" + String(NET.url || "").replace(/^wss?:\/\//, "").replace(/\/ws$/, "") + "/";
   return base + "?room=" + code;
@@ -65,7 +64,7 @@ SCREENS.main = {
     ];
     if (s) rows.push({ id: "mResume", label: "ВЕРНУТЬСЯ: " + s.code, act: () => netResume(), o: { hot: true, dis: NET.state === "connecting" } });
     rows.push({ id: "mLook", label: "ПЕРСОНАЖ", act: () => { setStatus(""); uiGo("look", { ret: "main" }); } }, { id: "mSet", label: "НАСТРОЙКИ", act: () => uiGo("settings", { ret: "main" }) }, { id: "mCtl", label: "УПРАВЛЕНИЕ", act: () => uiGo("controls", { ret: "main" }) });
-    const st = UI.status.txt ? wrapStr(UI.status.txt, Math.min(W - 24, 300)).slice(0, 2) : [], best = bestScore(), foot = (best ? 9 : 0) + st.length * 9;
+    const st = UI.status.txt ? wrapStr(UI.status.txt, Math.min(W - 24, 300)).slice(0, 2) : [], foot = st.length * 9;
     // centre the whole stack (title, subtitle, buttons, status / record) in the content area — with the small UI size
     // (more virtual pixels) it used to hang at the top with a big empty band below
     const head = 7 * ts + 5 + 17, avail = A.bot - A.top, ph0 = buttonPanelM(rows.length, "", avail - 4 - head - foot - 6).h, total = head + ph0 + 6 + foot;
@@ -73,7 +72,6 @@ SCREENS.main = {
     const pw = Math.round(clamp(W * 0.46, 176, 230)), ph = buttonPanel(c, (W - pw) / 2, y, pw, rows, "", A.bot - y - foot - 6);
     y += ph + 6;
     st.forEach((l) => { txt(c, l, W / 2, y, UI.status.bad ? PAL.red : PAL.grnL, { al: 0.5 }); y += 9; });
-    if (best) txt(c, "РЕКОРД  " + best, W / 2, y, PAL.yelD, { al: 0.5 });
   },
   back() {},
 };
