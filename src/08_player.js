@@ -1,6 +1,6 @@
 // ===== input =====
 const IN = { keys: new Set(), hit: new Set(), dx: 0, dy: 0, mouse: false, autoFire: false, wheel: 0, locked: false, touch: false, touchAt: 0, lookAt: 0 };
-const TOUCH = { on: false, mode: "auto", inited: false, ptr: new Map(), keys: new Set(), rotDraw: 0,
+const TOUCH = { on: false, mode: "auto", inited: false, ptr: new Map(), keys: new Set(), rotDraw: 0, fsPseudo: false,
   stick: { active: false, ox: 0, oy: 0, dx: 0, dy: 0, dirs: "" }, safe: { l: 0, r: 0, t: 0, b: 0 } };
 const kd = (c) => IN.keys.has(c), kh = (c) => IN.hit.has(c);
 function clearGameInput() {

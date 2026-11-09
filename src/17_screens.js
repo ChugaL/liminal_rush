@@ -158,16 +158,18 @@ const SET_ROWS = [
   { id: "sInv", l: "ИНВЕРСИЯ МЫШИ Y", k: "tog", key: "invert" },
   { id: "sDbg", l: "ОТЛАДКА СЕТИ", k: "tog", key: "netDebug" },
 ];
+const TOUCH_HAS_FULL = typeof touchCanFullscreen === "function" && touchCanFullscreen();
+const TOUCH_FULL_IOS = typeof touchFullscreenMode === "function" && touchFullscreenMode() === "ios";
 const TOUCH_ROWS = [
-  { id: "sAssist", l: "АВТОПРИЦЕЛ", k: "choice", key: "touchAssist", vals: [0, 1, 2], labels: ["ВЫКЛ", "ДОВОДКА", "АВТО"] },
+  { id: "sAssist", l: "АВТОПРИЦЕЛ", k: "choice", key: "touchAssist", vals: [0, 1, 2, 3], labels: ["ВЫКЛ", "ДОВОДКА", "АВТО", "АВТООГОНЬ"] },
   { id: "sTSens", l: "ЧУВСТВ. СЕНСОРА", k: "slider", key: "touchSens", min: 0.4, max: 2.5, step: 0.05, fmt: (v) => v.toFixed(2) },
   { id: "sTSize", l: "РАЗМЕР КНОПОК", k: "choice", key: "touchScale", vals: [0.85, 1, 1.15], labels: ["МЕЛКИЕ", "ОБЫЧНЫЕ", "КРУПНЫЕ"] },
   { id: "sBloom", l: "BLoom", k: "tog", key: "mobileBloom" },
   { id: "sAutoQ", l: "АВТОКАЧЕСТВО", k: "tog", key: "autoQ" },
   { id: "sLite", l: "ЛЁГКАЯ ГРАФИКА", k: "tog", key: "touchLite" },
   { id: "sPerf", l: "ПОКАЗ FPS/GPU", k: "tog", key: "touchPerf" },
-  { id: "sTFull", l: "ПОЛНЫЙ ЭКРАН", k: "tog", key: "touchFull" },
-].filter((r) => r.id !== "sTFull" || touchCanFullscreen());
+  { id: "sTFull", l: TOUCH_FULL_IOS ? "ПОЛНЫЙ ЭКРАН (ДОМОЙ)" : "ПОЛНЫЙ ЭКРАН", k: "tog", key: "touchFull" },
+].filter((r) => r.id !== "sTFull" || TOUCH_HAS_FULL);
 function setVal(key, v) { SETTINGS[key] = v; applySettings(key); }
 function setRowItem(row, x, y, w, hid) {
   const v = SETTINGS[row.key], set = (nv) => setVal(row.key, nv);
@@ -189,6 +191,7 @@ SCREENS.settings = {
   scroll: 0,
   draw(c) {
     const W = UI.W, A = osd(c, S.mode === "pause" ? "pause" : "play", "←→ ИЗМЕНИТЬ · ESC НАЗАД"), rows = TOUCH.on ? TOUCH_ROWS.concat(SET_ROWS) : SET_ROWS;
+    const iosHint = TOUCH.on && TOUCH_FULL_IOS && !(typeof touchStandalone === "function" && touchStandalone());
     const two = W >= 600 && A.bot - A.top < 22 + rows.length * 14 + 40, cols = two ? 2 : 1, pw = Math.round(Math.min(W - 2 * U_M - 6, two ? 600 : 330));
     const perCol = Math.ceil(rows.length / cols), rh = A.bot - A.top >= 260 ? 15 : 13, need = 22 + perCol * rh + 8 + 15 + 6;
     const ph = Math.min(A.bot - A.top, need), y = Math.round(A.top + (A.bot - A.top - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "НАСТРОЙКИ");
@@ -207,7 +210,7 @@ SCREENS.settings = {
       btn(c, "sTDn", p.r - 30, p.b - 14, 30, "▼", () => { this.scroll = clamp(this.scroll + Math.max(1, vis - 1), 0, maxScroll); uiSfx("move"); }, { h: 14 });
     }
     if (up || dn) txt(c, (up ? "▲" : "") + (dn ? "▼" : "") + " ЕЩЁ " + (this.scroll + 1) + "–" + Math.min(rows.length, this.scroll + vis) + "/" + rows.length, pageR, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 });
-    else txt(c, "СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ", pageR, p.b - 11, PAL.gryD, { al: 1, maxW: p.w - 130 });
+    else txt(c, iosHint ? "IPHONE: «НА ЭКРАН ДОМОЙ»" : "СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ", pageR, p.b - 11, iosHint ? PAL.yel : PAL.gryD, { al: 1, maxW: p.w - 130 });
   },
   back() { saveSettings(); uiGo(UI.back.settings || "main"); },
 };
@@ -217,11 +220,12 @@ const CONTROLS = [["WASD", "ДВИЖЕНИЕ"], ["МЫШЬ", "ОБЗОР"], ["Л
 const TAPE_HINT = "КАССЕТА: НАВЕДИ ВЗГЛЯД И НАЖМИ [E] — ВСЕ ВРАГИ ЗАМРУТ НА 3 С. ИЩИ ПО СИГНАЛУ (ПИСК И ШКАЛА СПРАВА ВВЕРХУ). МАГАЗИН — ОТДЕЛЬНАЯ ЗОНА ЗАБЕГА: КОИНЫ ТОЛЬКО НА ЭТОТ ЗАБЕГ.";
 const TOUCH_CONTROLS = [["ЛЕВЫЙ СТИК", "ДВИЖЕНИЕ"], ["ПРАВЫЙ ОБЗОР", "КАМЕРА"], ["ОГОНЬ", "ЗАЖАТЬ; ДОВОДКА ОБЗОРА"], ["АВТО", "АВТОПРИЦЕЛ / АВТООГОНЬ"], ["ПРЫЖ", "ПРЫЖОК / ВСПЛЫТЬ"], ["СКАТ", "ПОДКАТ"],
   ["E", "ТОЛЬКО У ЦЕЛИ / ДЛЯ ПОДЪЁМА"], ["E (ДЕРЖАТЬ)", "ПОДНЯТЬ НАПАРНИКА"], ["R", "ЕСЛИ МАГАЗИН НЕ ПОЛОН"], ["ОРУЖ", "ЕСЛИ ЕСТЬ ВТОРОЕ ОРУЖИЕ"], ["ГРАН", "ЕСЛИ ЕСТЬ ГРАНАТЫ"], ["RUSH", "КООП, ПОЛНАЯ ШКАЛА"], ["II", "ПАУЗА / МЕНЮ"]];
-const TOUCH_HINT = "ТЕЛЕФОН: ЛАНДШАФТ. ЛЕВЫЙ СТИК — ДВИЖЕНИЕ, ПРАВЫЙ ОБЗОР — КАМЕРА. ОГОНЬ ДЕРЖАТЬ; ВЕДИ ПАЛЬЦЕМ, ЧТОБЫ ЦЕЛИТЬСЯ. АВТО — АВТОПРИЦЕЛ И АВТООГОНЬ. КНОПКИ ПОЯВЛЯЮТСЯ ПО МЕРЕ НУЖДЫ; [E] ДЕРЖАТЬ — ПОДЪЁМ НАПАРНИКА.";
+const TOUCH_HINT = "ТЕЛЕФОН: ЛАНДШАФТ. ЛЕВЫЙ СТИК — ДВИЖЕНИЕ, ПРАВЫЙ ОБЗОР — КАМЕРА. ОГОНЬ ДЕРЖАТЬ; ВЕДИ ПАЛЬЦЕМ, ЧТОБЫ ЦЕЛИТЬСЯ. АВТО — ВКЛ./ВЫКЛ. ПОСЛЕДНЕГО РЕЖИМА, ВЫБОР РЕЖИМА — В НАСТРОЙКАХ. КНОПКИ ПОЯВЛЯЮТСЯ ПО МЕРЕ НУЖДЫ; [E] ДЕРЖАТЬ — ПОДЪЁМ НАПАРНИКА.";
+const IOS_FULL_HINT = " IPHONE: ПОЛНЫЙ ЭКРАН — «ПОДЕЛИТЬСЯ» → «НА ЭКРАН ДОМОЙ».";
 SCREENS.controls = {
   scroll: 0, maxScroll: 0,
   draw(c) {
-    const W = UI.W, rows = TOUCH.on ? TOUCH_CONTROLS : CONTROLS, hintText = TOUCH.on ? TOUCH_HINT : TAPE_HINT;
+    const W = UI.W, rows = TOUCH.on ? TOUCH_CONTROLS : CONTROLS, hintText = TOUCH.on ? TOUCH_HINT + (TOUCH_FULL_IOS ? IOS_FULL_HINT : "") : TAPE_HINT;
     const A = osd(c, S.mode === "pause" ? "pause" : "play", this.maxScroll ? "↑↓ ПРОКРУТКА · ESC НАЗАД" : "ESC НАЗАД"), avail = A.bot - A.top, two = W >= 520, cols = two ? 2 : 1, per = Math.ceil(rows.length / cols);
     const pw = Math.round(Math.min(W - 2 * U_M - 6, two ? 500 : 320)), rh = avail >= 240 ? 12 : 10, hint = wrapStr(hintText, pw - 16), need = 22 + per * rh + 4 + hint.length * 9 + 6 + 15 + 6;
     const ph = Math.min(avail, need), y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "УПРАВЛЕНИЕ");
