@@ -5,9 +5,11 @@
 node --test tests/upgrade-session.cjs tests/text-render.cjs  # session upgrades and pixel-exact cached HUD text
 node --test tests/debug-menu.cjs tests/coop-actions.cjs      # F2/Esc, курсор, права читов; V=RUSH, СКМ=метка
 node --test tests/touch-input.cjs                           # сенсор: мёртвая зона, 8 направлений, гистерезис, масштаб обзора, раскладка
+node --test tests/autoaim-modes.cjs                         # сенсор: 4 режима автоприцела, автоогонь без доводки, возврат кнопкой АВТО к последнему режиму
 node tests/debug-browser.mjs                               # Chromium: настоящий Pointer Lock и кнопки читов; сам запускает debug-сервер на 8197
 node tests/touch_browser.mjs                               # Chromium 844x390, ?touch: старт без pointer lock, ник/код, контекстные кнопки, лёгкая графика, стик/обзор/огонь/прыжок/подкат/E/R/оружие/граната/АВТО/автоогонь/пауза, shots/touch/
 node tests/touch_layout.mjs                                # 844x390, 932x430, 667x375, 640x360, 1024x768: меню, настройки (включая ЛЁГКУЮ ГРАФИКУ/FPS/GPU), управление, HUD, портретный оверлей
+node tests/ios_fullscreen.mjs                              # iPhone без Fullscreen API: строка полного экрана, мета теги «на экран Домой», переключатель псевдо-полноэкрана
 node tests/touch_coop.mjs                                  # Chromium: 2 мобильных клиента, ник/код с экранной клавиатуры, лобби, старт, движение/обзор/огонь, подъём по E, RUSH по шкале; debug-сервер на 8196
 PORT=8099 LR_DEBUG=1 node server.js &
 PORT=8099 SOAK_MIN=10 node tests/bots.mjs  # 5 ботов: лобби, 6-й отклонён, READY, миграция хоста, реконнект,
