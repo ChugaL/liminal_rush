@@ -53,7 +53,11 @@ for (const [w, h] of VPS) {
   await pressWhen(page, "pCtl"); await waitScr(page, "controls", 4000); await frames(2); await lay("22_pause_controls", { scr: "controls" });
   await ev("G.ui.key('Escape')"); await waitScr(page, "pause", 4000);
   await pressWhen(page, "pResume"); await frames(2);
-  await ev("G.god(false); G.P.dead = true; G.S.deadT = 5; G.step(0.05)"); await ev("G.auto()"); await waitScr(page, "over", 5000); await frames(2); await lay("23_sp_over", { scr: "over" });
+  await ev("G.god(false); G.P.dead = true; G.S.deadT = 5; G.step(0.05)"); await ev("G.auto()");
+  // a lost run first offers one permanent +4% pick (12_game.js upOpen), the defeat screen follows the pick
+  await waitScr(page, "upgrade", 5000); await frames(2); await lay("23a_sp_upgrade", { scr: "upgrade" });
+  { const up = await ev("(G.ui.items().find((i) => /^up_/.test(i.id)) || {}).id || ''"); if (up) await pressWhen(page, up); }
+  await waitScr(page, "over", 5000); await frames(2); await lay("23_sp_over", { scr: "over" });
   await pressWhen(page, "bMenu"); await waitScr(page, "main", 4000);
 }
 // ---------------- co-op: lobby with 1..5 players, HUD, table, downed, results/defeat, pause/net ----------------

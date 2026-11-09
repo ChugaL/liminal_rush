@@ -156,7 +156,7 @@ function lockPointer() {
   if (TOUCH.on || window.__TEST || document.pointerLockElement === canvas || UI.capture.pending) return;
   const id = ++UI.capture.id;
   UI.capture.pending = true;
-  const failed = () => { if (id !== UI.capture.id) return; UI.capture.pending = false; uiSyncFocus(); };
+  const failed = (error) => { if (id !== UI.capture.id) return; UI.capture.pending = false; if (error) UI.capture.failT = performance.now(); uiSyncFocus(); };
   const request = (raw) => {
     if (id !== UI.capture.id || S.mode !== "play" || UI.scr) { failed(); return; }
     try {
@@ -164,13 +164,14 @@ function lockPointer() {
       UI.capture.promised = !!(result && result.then);
       if (UI.capture.promised) result.then(() => { if (id === UI.capture.id) { UI.capture.pending = false; uiSyncFocus(); } }).catch((error) => {
         if (id !== UI.capture.id) return;
-        if (raw && error.name === "NotSupportedError") request(false); else failed();
+        if (raw && error.name === "NotSupportedError") { UI.capture.raw = false; request(false); } else failed(error);
       });
     } catch (error) {
-      if (raw && error.name === "NotSupportedError") request(false); else failed();
+      if (raw && error.name === "NotSupportedError") { UI.capture.raw = false; request(false); } else failed(error);
     }
   };
-  request(true);
+  // Chromium rate-limits pointer lock requests: once raw input is known to be unsupported, ask only once per capture
+  request(UI.capture.raw !== false);
 }
 // in co-op the world keeps running while the menu is open (it is only an overlay)
 function pauseGame() { if (S.mode !== "play") return; S.mode = "pause"; uiClearInput(); uiGo("pause"); if (!NET.run) AUDIO.pauseFx(true); if (document.pointerLockElement) document.exitPointerLock(); }
@@ -185,7 +186,8 @@ function toMenu() {
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); uiGo("main");
 }
 function applySettings(key) { if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "touchFull") touchFullscreen(!!SETTINGS.touchFull); if (key === "mobileBloom" && SETTINGS.mobileBloom) { SETTINGS.touchLite = false; if (typeof touchLiteMode === "function") touchLiteMode(); resize(true); } if (key === "touchLite") { if (SETTINGS.touchLite) SETTINGS.mobileBloom = false; if (typeof touchLiteMode === "function") touchLiteMode(); resize(true); } if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
-function applyVolumes() { AUDIO.setVolumes(SETTINGS.music, SETTINGS.sfx, SETTINGS.alarm, SETTINGS.sting); }
+// debug mutes are session-only: SETTINGS (and the saved volumes) stay untouched
+function applyVolumes() { const m = DEBUG_MENU.mute; AUDIO.setVolumes(m.music ? 0 : SETTINGS.music, m.sfx ? 0 : SETTINGS.sfx, SETTINGS.alarm, SETTINGS.sting); }
 // ===== boot =====
 let lastT = 0, fpsAcc = 0, fpsN = 0;
 // frame trace for smoothness tests / net debug: preallocated ring, no per-frame allocations
@@ -212,7 +214,7 @@ function frame(now) {
 const BUILD = (document.querySelector('meta[name="lr-build"]') || {}).content || "";
 let buildChecked = -1e9;
 function checkBuild(force) {
-  if (!BUILD || NET.run || S.mode === "play" || S.mode === "pause") return;
+  if (!BUILD || NET.run || S.mode === "play" || S.mode === "pause" || location.protocol === "file:") return; // file:// solo has no /version endpoint (fetch would be a CORS error)
   const now = performance.now(); if (!force && now - buildChecked < 60000) return; buildChecked = now;
   fetch("version?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).then((v) => {
     v = (v || "").trim(); if (v && v !== BUILD) { const u = new URL(location.href); u.searchParams.set("v", v); location.replace(u.href); }
@@ -264,7 +266,7 @@ function boot() {
       arr: () => { const o = {}; for (const k in ARR) o[k] = { lp: ARR[k].lp, trim: ARR[k].trim, rv: ARR[k].rv, dl: ARR[k].dl, voices: Object.keys(ARR[k]).filter((v) => !['lp', 'rv', 'dl', 'trim', 'kick', 'hv', 'av', 'drive', 'glide'].includes(v) && ARR[k][v]), kick: ARR[k].kick.reduce((a, b) => a + b, 0) }; return o; }, log: (on) => { AUDIO.log = on ? [] : null; AUDIO.clock = () => S.time; return true; }, get: () => (AUDIO.log || []).slice(), meter: () => AUDIO.meter(), vols: () => ({ music: AUDIO.musicVol, sfx: AUDIO.sfxVol, alarm: AUDIO.alarmVol, sting: AUDIO.stingVol, k: MUSIC_K, duck: AUDIO.ctx ? AUDIO.duck.gain.value : 1, trk: !!AUDIO.trk, hp: SND.hp, frz: tapeFreezeLeft(), was: TAPE.was }), sting: (k) => AUDIO.sting(k) },
     shop: { info: () => { const a = shopActive(); return { active: !!a, at: a ? a.at : -1, end: a ? a.end : -1, left: +shopLeft().toFixed(2), ti: S.L && S.L.ti, slots: S.L && S.L.shop ? S.L.shop.map((q) => ({ k: q.k, i: q.i, x: q.x, z: q.z })) : [],
         shopIn: S.cyc ? S.cyc.shopIn : -1, shops: S.cyc ? S.cyc.shops : 0, sp: NET.run ? CR.sp : S.shop, next: NET.run ? null : soloNextKind() }; },
-      aim: () => { useScan(); return SHOP.aim && Object.assign({}, SHOP.aim); }, buy: (slot) => shopBuy(slot), use: () => { useScan(); return usePress(); },
+      aim: () => { useScan(); return SHOP.aim && Object.assign({}, SHOP.aim); }, buy: (slot) => shopBuy(slot), offer: () => shopOffer(), use: () => { useScan(); return usePress(); },
       // look at a counter (slot) or a world point from where the player stands
       lookAt: (x, y, z) => { const ex = P.x, ey = (P.cy || P.y) + P.eyeCur, ez = P.z, d = Math.hypot(x - ex, z - ez); P.yaw = Math.atan2(-(x - ex), -(z - ez)); P.pitch = Math.atan2(y - ey, d); render(); return useScan(); },
       force: (now) => { if (NET.run) return false; if (now) { shopEnterSP(S.steps); return true; } S.cyc.shopIn = 1; return true; }, exit: () => { if (S.shop) { S.shop.end = S.steps; return true; } return false; },
@@ -272,8 +274,8 @@ function boot() {
     coins: { get: () => coinsGet(), set: (v) => { S.coins = coinClean(v); return S.coins; }, run: () => S.runCoins, reset: () => coinsReset(), ls: () => Object.keys(localStorage).filter((k) => /coin|wallet|shop/i.test(k)) },
     give: (k) => wGive(WP, k),
     up: () => Object.assign({}, UPG), upOpen: () => upOpen(),
-    hurt: (a) => { const inv = P.inv; P.inv = 0; damagePlayer(a, P.x + 1, P.z, false); if (!P.dead && P.inv <= 0) P.inv = inv; return { hp: +P.hp.toFixed(1), dead: P.dead, armor: +(WP.armor || 0).toFixed(2), water: WP.water, take: WP.take, inv: +(P.inv || 0).toFixed(2) }; },
-    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, rres3: WP.rres3, sres: WP.sres, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
+    hurt: (a) => { const inv = P.inv; P.inv = 0; damagePlayer(a, P.x + 1, P.z, false); if (!P.dead && P.inv <= 0) P.inv = inv; return { hp: +P.hp.toFixed(1), dead: P.dead, armor: +(WP.armor || 0).toFixed(2), water: WP.water, take: WP.take, soda: WP.soda | 0, sodaZ: WP.sodaZ | 0, inv: +(P.inv || 0).toFixed(2) }; },
+    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, rres3: WP.rres3, sres: WP.sres, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, soda: WP.soda | 0, sodaZ: WP.sodaZ | 0, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
       slowed: EN.filter((e) => e.slowT > 0).length, bslow: S.boss ? +(S.boss.slowT || 0).toFixed(2) : 0 }),
     wheel: (d) => { IN.wheel += d; },
     touch: { info: () => touchInfo(), on: (v) => touchSetMode(v ? "on" : "off"), auto: () => touchSetMode("auto"), clear: () => touchClear(),

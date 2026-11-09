@@ -112,7 +112,7 @@ function coopKeyframe(m) {
   TAPE.on = false; if (m.tape) tapeSet(m.tape[0], m.tape[1] / 100, m.tape[2] / 100, m.tape[3] / 100); CR.frz = m.frz || 0;
   for (const g of m.gr || []) S.grens.push({ id: g[0], p: g[1], g: g[2], x: g[3] / 100, y: g[4] / 100, z: g[5] / 100, vx: g[6] / 100, vy: g[7] / 100, vz: g[8] / 100, t: g[9] / 1000, b: 0 });
   for (const g of m.rk || []) S.rockets.push({ id: g[0], p: g[1], s: g[2], x: g[3] / 100, y: g[4] / 100, z: g[5] / 100, vx: g[6] / 100, vy: g[7] / 100, vz: g[8] / 100, t: g[9] / 1000 });
-  CR.sp = m.sp ? [m.sp[0], m.sp[1]] : 0; CR.shopN = m.sp ? m.sp[2] | 0 : 0; S.coins = coinClean(m.cn || 0); railChargeSnd(false); SHOP.aim = null;
+  CR.sp = m.sp ? [m.sp[0], m.sp[1]] : 0; CR.shopN = m.sp ? m.sp[2] | 0 : 0; CR.sy = m.sp && m.sp.length > 4 ? m.sp[3] : -1; CR.ds = m.sp && m.sp.length > 4 ? m.sp[4] : -1; S.coins = coinClean(m.cn || 0); railChargeSnd(false); SHOP.aim = null;
   if (CR.sp && !resume) shopEnterFx(CR.shopN); // joined / restarted straight into LEVEL SHOP
   const sub = UI.scr === "settings" || UI.scr === "controls" || UI.scr === "net";
   if (sub) { S.mode = "pause"; if (UI.scr !== "net") UI.back[UI.scr] = "pause"; } else if (S.mode !== "pause") { S.mode = "play"; uiGo(null); }
@@ -137,7 +137,7 @@ function coopApplyMe(me, w) {
     if (w.length > 9) { WP.mags[2] = w[9]; WP.own[2] = w[10]; WP.chg = w[11]; WP.gren = w[12]; WP.gcd = w[13]; WP.prev = w[14]; WP.gn = w[15]; }
     if (w.length > 16) { WP.rres = w[16]; WP.water = w[17]; WP.armor = w[18]; WP.take = w[19]; }
     if (w.length > 20) { WP.mags[3] = w[20]; WP.own[3] = w[21]; if (w.length > 22) WP.rres3 = w[22]; }
-    if (w.length > 24) { WP.own[1] = w[23]; WP.sres = w[24]; } } // BAZOOKA ammo / owned / reserve (server-owned shop item)
+    if (w.length > 24) { WP.own[1] = w[23]; WP.sres = w[24]; } if (w.length > 26) { WP.soda = w[25]; WP.sodaZ = w[26]; } } // BAZOOKA ammo / owned / reserve (server-owned shop item)
   if (!me) { CR.spec = true; CR.downed = false; CR.dead = false; return false; }
   const fl = me[15]; CR.downed = !!(fl & 1); CR.dead = !!(fl & 2); CR.spec = !!(fl & 4); CR.bleed = me[16]; P.hp = me[13]; P.inv = me[14]; P.dead = false;
   if (CR.dead || CR.spec) return false;
@@ -194,7 +194,7 @@ function coopSnap(m) {
   coopBossSnap(m.b, m.st);
   if (m.rw) coopRwLists(m.rw, m.st, true); // rewind: projectiles shown where the server restored them
   CR.ru = m.ru; CR.sf = m.sf; CR.ts = m.ts; CR.ne = m.ne; if (m.tb) CR.tb = m.tb; if (m.ms) CR.ms = m.ms; CR.rv = m.rv;
-  if (m.cn !== undefined) S.coins = coinClean(m.cn); if (m.sp !== undefined) CR.sp = m.sp ? [m.sp[0], m.sp[1]] : 0; // run coins (personal) + LEVEL SHOP window
+  if (m.cn !== undefined) S.coins = coinClean(m.cn); if (m.sp !== undefined) { CR.sp = m.sp ? [m.sp[0], m.sp[1]] : 0; if (m.sp && m.sp.length > 4) { CR.shopN = m.sp[2] | 0; CR.sy = m.sp[3]; CR.ds = m.sp[4]; } } // run coins (personal) + LEVEL SHOP window
   coopReconcile(m);
 }
 function coopPacket(m) {
@@ -209,7 +209,7 @@ const CR_FX = { slide: MOVEFX.slide, jump: MOVEFX.jump, land: MOVEFX.land,
 function coopCmd(held) {
   const b = held | CR.hb; CR.hb = 0;
   const yaw = Math.round(P.yaw * 1e4) / 1e4, pitch = Math.round(clamp(P.pitch, -1.53, 1.53) * 1e4) / 1e4, ru = rushOn();
-  const mods = { spd: (ru ? BALANCE.rush.moveSpeed : 1) * upMul(UPG, "spd"), rate: (ru ? BALANCE.rush.fireRate : 1) * upMul(UPG, "rate"), jump: upMul(UPG, "jump"), crawl: CR.downed, canFire: S.steps >= 0 && !CR.cassRw };
+  const mods = { spd: (ru ? BALANCE.rush.moveSpeed : 1) * upMul(UPG, "spd") * sodaMul(WP, "spd"), rate: (ru ? BALANCE.rush.fireRate : 1) * upMul(UPG, "rate") * sodaMul(WP, "rate"), jump: upMul(UPG, "jump"), crawl: CR.downed, canFire: S.steps >= 0 && !CR.cassRw };
   if (bossSolid(S.boss)) { mods.bx = S.boss.x; mods.bz = S.boss.z; } // solid boss body (the server does the same)
   const c = { s: CR.seq++, b, yaw, pitch, mods };
   if (!CR.dead && !CR.spec && !CR.defeat && !CR.cassRw && S.L) { // КАССЕТНИК rewind: no movement prediction (the server rewinds the body)
@@ -446,7 +446,7 @@ function coopEvent(e, st) {
     case "rsp": if (me) { S.flash = 0.4; S.flashCol = [0.6, 1, 0.8]; hudFeed("СНОВА В ИГРЕ", PAL.grn); } else hudFeed("↑ " + pname(e.p) + " СНОВА В ИГРЕ", PAL.grn); break;
     case "zc": if (CR.nextL) { freeLevel(CR.nextL); CR.nextL = null; } CR.pend = { ti: e.ti, at: e.at, k: e.k }; CR.beepN = 0; break;
     case "zn": if (CR.nextL) freeLevel(CR.nextL); CR.pend = { ti: e.ti, at: e.at, k: e.k }; CR.nextL = coopBuildLevel(e); break;
-    case "zs": if (CR.pend && CR.nextL && CR.pend.at === e.at) coopSwap(); if (e.sp) { CR.sp = e.sp; CR.shopN = e.n | 0; } break;
+    case "zs": if (e.sp) { CR.sy = Number.isInteger(e.sy) ? e.sy : -1; CR.ds = Number.isInteger(e.ds) ? e.ds : -1; } if (CR.pend && CR.nextL && CR.pend.at === e.at) coopSwap(); if (e.sp) { CR.sp = e.sp; CR.shopN = e.n | 0; } break;
     case "wv": S.wave = { phase: 0, start: e.st, yaw: waveYawFor(e.st), floodT: -1, end: 0, p: 0 }; S.warn = { txt: "!! ПРИЛИВНАЯ ВОЛНА !!", t: 3.6 }; AUDIO.rumble(3.5, 0.9); AUDIO.sting("danger"); S.flash = 0.3; S.flashCol = [0.6, 0.9, 1]; break;
     case "bq": CR.bseq = { warnAt: e.warnAt, at: e.at, warned: false }; break;
     case "bs": coopBossSpawn(e.hp, false, e.kd === 1 ? "cassette" : "archon"); break;

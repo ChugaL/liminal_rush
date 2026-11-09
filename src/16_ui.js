@@ -9,7 +9,7 @@ const PAL = {
 const UI = { cv: null, ctx: null, k: 1, W: 320, H: 240, scr: null, back: {}, t: 0, openT: 0, mx: -99, my: -99, mIn: false, q: [], items: [], focus: "", press: "", drag: "",
   kbd: null, kbdItem: null, kbdOpen: false, kbdShift: 0,
   f: { name: "", server: "", code: "" }, status: { txt: "", bad: false, t: 0 }, res: [], rects: [], last: { boxes: [], rects: [] }, showCode: false, lockLost: 0, needFocus: true, toast: null,
-  capture: { id: 0, pending: false, promised: false } };
+  capture: { id: 0, pending: false, promised: false, raw: null, failT: -1e9 } };
 const U_M = 6; // safe margin (virtual px) on every edge
 // ---------- sizing ----------
 function uiResize() {

@@ -47,7 +47,8 @@ const BALANCE = {
   // LEVEL SHOP: an in-run shop zone that replaces a normal zone change roughly every 5 changes (first after `first`, then
   // every `every[0]..every[1]`), never instead of a wave / boss. Lasts `steps` music steps (280 * STEP_DUR = 30 s), then the
   // run continues with the next zone. `useDist`: aim + E range for goods and the LOST TAPE.
-  shop: { first: 5, every: [4, 6], steps: 280, useDist: 2.6, intro: 2.8 },
+  // `sale` (УЦЕНКА, v2.1): every visit one counter (never the same as last visit) sells for 20% less, so the best buy changes.
+  shop: { first: 5, every: [4, 6], steps: 280, useDist: 2.6, intro: 2.8, sale: 0.2 },
   // shop goods (per run, lost on death / run end): price in coins, what one purchase gives and the carry cap
   items: {
     shotgun: { price: 45, mag: 6, add: 24, cap: 96 }, // four magazines per purchase, including the loaded magazine
@@ -57,6 +58,9 @@ const BALANCE = {
     gren: { price: 35, n: 3, cap: 6 },                       // STATIC GRENADE: area damage and slow
     water: { price: 30, n: 1, cap: 2, at: 35, heal: 40 },    // МИНДАЛЬНАЯ ВОДА: drunk automatically below `at` HP
     bazooka: { price: 80, mag: 1, add: 6, more: 12, cap: 18 }, // БАЗУКА: 1 loaded + 6 reserve, each later purchase adds 12 reserve (cap 18)
+    // АВТОМАТ ГАЗВОДЫ (v2.1, not a counter): one glass per visit; this visit's syrup [upMul key, multiplier] boosts one stat for
+    // the next `zones` survived zones (shops are >= 4 zones apart, so a glass never reaches the next shop). Stacks with upgrades.
+    soda: { price: 25, zones: 3, syrups: [["rate", 1.15], ["spd", 1.12], ["dmg", 1.12], ["resist", 1.2]] },
   },
   shopSlots: ["rail", "vest", "take", "gren", "water", "bazooka", "shotgun"],
   // BONE ARCHON eye lasers (solo + co-op): damage per second per beam hit, beam time (normal / enraged), pause before the next

@@ -31,7 +31,7 @@ class Run {
     this.tape = null; this.tapeId = 1; this.tapeAt = 0; this.frz = 0; this.tapeForce = false;
     this.grens = []; this.grid = 1; this.rockets = []; this.rocketId = 1;
     // LEVEL SHOP: zone changes left until the next shop (the cadence runs through loops; a wipe = a new run resets it), active shop window
-    this.shopIn = BALANCE.shop.first; this.shop = null; this.shops = 0;
+    this.shopIn = BALANCE.shop.first; this.shop = null; this.shops = 0; this.offers = null;
     this.startLoop(true);
   }
   get steps() { return (now() - this.t0) / STEP_MS; }
@@ -89,7 +89,8 @@ class Run {
     if (!pz.sent) this.sendZone(pz);
     const done = this.players().filter((p) => !p.spec && !p.dead && p.body); // zone survived -> coins (before the respawns below)
     this.setZone(pz.ti, pz.seed, pz.keeps, pz.L, pz.kind === "tape"); const L = this.L;
-    if (pz.kind === "shift" || pz.kind === "surface" || pz.kind === "boss" || pz.kind === "shop") for (const p of done) this.coin(p, BALANCE.coins.zone, "z");
+    if (pz.kind === "shift" || pz.kind === "flood" || pz.kind === "surface" || pz.kind === "boss" || pz.kind === "shop") { for (const p of done) this.coin(p, BALANCE.coins.zone, "z");
+      for (const p of this.players()) if (p.w && G.sodaZone(p.w)) this.personal(p, { e: "it", k: "sx", p: p.id }); } // ГАЗВОДА: one survived zone
     if (pz.kind === "shop") return this.enterShop(pz);
     for (const p of this.players()) {
       if (p.spec || p.dead) { if (pz.kind !== "tape") this.respawnNear(p, p.spec ? 100 : BALANCE.respawnHp); continue; } // a tape world is not a free revive
@@ -118,23 +119,25 @@ class Run {
       for (const q of ps) if (q.revive && q.revive.tid === p.id) q.revive = null;
       this.spawnPlayer(p, sp.x, sp.z, hp, 0); p.inv = Math.max(p.inv, 1); if (back) this.bc({ e: "rsp", p: p.id });
     });
-    this.shops++; this.shop = { at: pz.at, end: pz.at + BALANCE.shop.steps, n: this.shops };
-    this.bc({ e: "zs", ti: pz.ti, at: pz.at, k: pz.kind, sp: [this.shop.at, this.shop.end], n: this.shops });
+    // per-visit offers: the soda syrup and the УЦЕНКА counter, never the same as on the previous visit
+    const of = this.offers || (this.offers = { sy: -1, ds: -1 }); of.sy = G.offerPick(of.sy, BALANCE.items.soda.syrups.length, Math.random()); of.ds = G.offerPick(of.ds, BALANCE.shopSlots.length, Math.random());
+    this.shops++; this.shop = { at: pz.at, end: pz.at + BALANCE.shop.steps, n: this.shops, sy: of.sy, ds: of.ds };
+    this.bc({ e: "zs", ti: pz.ti, at: pz.at, k: pz.kind, sp: [this.shop.at, this.shop.end], n: this.shops, sy: of.sy, ds: of.ds });
   }
   shopOn() { return !!(this.shop && this.ti === G.SHOP_TI); }
   // purchase {t:"buy", s:slot}: shop open, buyer alive and at the counter, enough coins, below the cap -> personal reply + broadcast
   buy(p, slot) {
-    const k = BALANCE.shopSlots[slot], I = k ? BALANCE.items[k] : null, reply = (ok, why) => { this.personal(p, { e: "buy", ok: ok ? 1 : 0, k: k || "", s: slot | 0, why: why || "", c: p.coins | 0 }); return ok; };
+    const k = G.shopSlotKey(slot), I = k ? BALANCE.items[k] : null, reply = (ok, why) => { this.personal(p, { e: "buy", ok: ok ? 1 : 0, k: k || "", s: slot | 0, why: why || "", c: p.coins | 0 }); return ok; };
     if (!I || !Number.isInteger(slot)) return reply(false, "item");
     if (!this.shopOn() || this.steps >= this.shop.end || this.pend) return reply(false, "closed");
     if (!this.alive(p) || !p.body || !p.w) return reply(false, "dead");
-    const c = this.L.shop && this.L.shop.find((q) => q.i === slot); if (!c) return reply(false, "item");
-    const B = G.SHOP_BOX, b = p.body, dx = Math.max(0, Math.abs(b.x - c.x) - B.hx), dz = Math.max(0, Math.abs(b.z - c.z) - B.hz);
+    const c = k === "soda" ? this.L.vend : this.L.shop && this.L.shop.find((q) => q.i === slot); if (!c) return reply(false, "item");
+    const B = k === "soda" ? G.SODA_BOX : G.SHOP_BOX, b = p.body, dx = Math.max(0, Math.abs(b.x - c.x) - B.hx), dz = Math.max(0, Math.abs(b.z - c.z) - B.hz);
     if (Math.hypot(dx, dz) > BALANCE.shop.useDist + 0.8) return reply(false, "far");
-    if (G.wFull(p.w, k)) return reply(false, "cap");
-    if ((p.coins | 0) < I.price) return reply(false, "coins");
-    if (!G.wGive(p.w, k)) return reply(false, "cap");
-    p.coins = G.coinClean((p.coins | 0) - I.price); reply(true); this.bc({ e: "bt", p: p.id, s: slot }); return true;
+    if (G.wFull(p.w, k)) return reply(false, k === "soda" ? "drunk" : "cap");
+    const price = G.shopPrice(k, this.shop.ds); if ((p.coins | 0) < price) return reply(false, "coins");
+    if (!G.wGive(p.w, k, this.shop.sy)) return reply(false, "cap");
+    p.coins = G.coinClean((p.coins | 0) - price); reply(true); this.bc({ e: "bt", p: p.id, s: slot }); return true;
   }
   // [E] on the cassette {t:"use", k:"tape", i}: alive, same cassette, close enough (no auto pickup since v1.4)
   useTape(p, id) {
@@ -203,6 +206,15 @@ class Run {
     }
   }
   ensureLead() { const c = this.cyc, st = Math.max(0, this.steps); while (c.next * 16 - st < NETCFG.countdownSteps + 1) c.next++; }
+  // debug NEXT ZONE: end the current stage on the next safe bar (regular zone, the flood or the LEVEL SHOP); boss fights and pending changes are left alone
+  dbgSkip() {
+    if (this.pend || this.bseq || this.results || this.defeat) return false; // the start countdown counts as a regular zone: the change lands on bar 0
+    const lead = Math.ceil(this.steps) + NETCFG.countdownSteps + 1, w = this.wave;
+    if (this.shop) { if (this.cyc.hold) return false; this.shop.end = Math.min(this.shop.end, lead + 1); return true; }
+    if (w) { if (w.phase !== 1 || w.sched) return false; w.end = Math.min(w.end, Math.ceil(lead / 16) * 16); return true; }
+    if (this.cyc.hold) return false;
+    this.cyc.next = this.bar() + 1; this.ensureLead(); return true;
+  }
   shiftInfo() {
     const pz = this.pend;
     if (this.defeat || this.results) return [0, 0];
@@ -250,7 +262,7 @@ class Run {
     const b = p.body; b.yaw = c.yaw; b.pitch = c.pitch;
     if (this.rewinding()) return; // the tape drives every body: only looking around (clients do not predict either)
     const crawl = p.downed, rush = this.rushOn();
-    const mods = { spd: (rush ? BALANCE.rush.moveSpeed : 1) * G.upMul(p.up, "spd"), rate: (rush ? BALANCE.rush.fireRate : 1) * G.upMul(p.up, "rate"), jump: G.upMul(p.up, "jump"), crawl, canFire: !crawl && this.steps >= 0 };
+    const mods = { spd: (rush ? BALANCE.rush.moveSpeed : 1) * G.upMul(p.up, "spd") * G.sodaMul(p.w, "spd"), rate: (rush ? BALANCE.rush.fireRate : 1) * G.upMul(p.up, "rate") * G.sodaMul(p.w, "rate"), jump: G.upMul(p.up, "jump"), crawl, canFire: !crawl && this.steps >= 0 };
     if (G.bossSolid(this.boss)) { mods.bx = this.boss.x; mods.bz = this.boss.z; } // the landed boss is solid (client prediction does the same)
     this.curCmd = c; this.curP = p;
     G.netStep(b, p.w, c.b, CMD_DT, this.L, mods, this.fireFx);
@@ -285,7 +297,7 @@ class Run {
   }
   damagePlayer(p, amount, sx, sz, cont, source) {
     if (!this.alive(p) || !p.conn || p.inv > 0 || p.god || this.steps < 0) return false;
-    amount /= G.upMul(p.up, "resist"); // permanent progression: -4% damage taken per level
+    amount /= G.upMul(p.up, "resist") * G.sodaMul(p.w, "resist"); // permanent progression: -4% damage taken per level
     const a0 = p.w ? p.w.armor : 0; amount = G.armorAbsorb(p.w, amount); // БРОНЕЖИЛЕТ takes its share first
     if (a0 > 0) { const gone = !(p.w.armor > 0); if (gone || now() - (p.vhT || 0) > 350) { p.vhT = now(); this.personal(p, { e: "it", k: gone ? "vx" : "vh", p: p.id }); } }
     p.hp -= amount; p.regenT = 4.5; this.personal(p, { e: "dm", a: Math.round(amount * 10) / 10, x: cm(sx), z: cm(sz), c: cont ? 1 : 0, k: source });
@@ -314,7 +326,7 @@ class Run {
   restartLoop() {
     this.defeat = null; for (const p of this.players()) { p.voted = false; p.coins = 0; if (p.w) G.wClearItems(p.w); } // a new run: zero coins, no items
     this.loop = 0; this.time = 0; this.diff = 1; // a new run starts at the same difficulty as a fresh lobby
-    this.shopIn = BALANCE.shop.first; this.shops = 0;
+    this.shopIn = BALANCE.shop.first; this.shops = 0; this.offers = null;
     this.startLoop(false); this.cyc.waveAt = randi(3, 4);
     this.room.sendKeyframes("restart");
   }
@@ -332,7 +344,7 @@ class Run {
     const b = p.body, n = G.pelletDirs(b.yaw, b.pitch, wi, heat, G.shotSeed(p.id, c.seq, this.salt), DIRS);
     const ex = b.x, ey = b.y + (b.slideT > 0 ? 0.86 : 1.62), ez = b.z; const rw = this.rewind(c.vt);
     const ends = [], hitE = new Map(); let mask = 0, kills = 0, head = false, bossHit = false; p.stats.shots++;
-    const dmul = G.upMul(p.up, "dmg");
+    const dmul = G.upMul(p.up, "dmg") * G.sodaMul(p.w, "dmg");
     for (let k = 0; k < n; k++) {
       const dx = DIRS[k * 3], dy = DIRS[k * 3 + 1], dz = DIRS[k * 3 + 2]; const h = this.trace(ex, ey, ez, dx, dy, dz, rw);
       const hx = ex + dx * h.t, hy = ey + dy * h.t, hz = ez + dz * h.t; ends.push(cm(hx), cm(hy), cm(hz));
@@ -358,7 +370,7 @@ class Run {
     const hits = [];
     for (const e of this.en) { if (e.dead) continue; const t = this.enemyT(e, rw, ex, ey, ez, dx, dy, dz, wd.fat); if (t < end) hits.push({ e, t, head: G.RHEAD.v }); }
     hits.sort((a, q) => a.t - q.t); if (hits.length >= wd.pierce) { hits.length = wd.pierce; end = hits[wd.pierce - 1].t; bossT = Infinity; }
-    let kills = 0, head = false; const dmul = G.upMul(p.up, "dmg");
+    let kills = 0, head = false; const dmul = G.upMul(p.up, "dmg") * G.sodaMul(p.w, "dmg");
     for (const h of hits) { const hx = ex + dx * h.t, hy = ey + dy * h.t, hz = ez + dz * h.t; if (h.head) head = true;
       this.bc({ e: "ed", i: h.e.id, x: cm(hx), y: cm(hy), z: cm(hz), p: p.id });
       if (this.damageEnemy(h.e, wd.dmg * dmul * (h.head ? wd.headMul : 1), dx, dz, wd.kb, h.head, p)) kills++; }
@@ -378,7 +390,7 @@ class Run {
       if (G.rocketStep(g, dt, this.L, this.en, this.boss)) { this.rockets.splice(i, 1); this.rocketBlast(g); } }
   }
   rocketBlast(g) {
-    const p = this.room.byId(g.p) || null, wd = WEAPONS[3], dmul = p ? G.upMul(p.up, "dmg") : 1; let hits = 0, kills = 0, bh = 0;
+    const p = this.room.byId(g.p) || null, wd = WEAPONS[3], dmul = p ? G.upMul(p.up, "dmg") * G.sodaMul(p.w, "dmg") : 1; let hits = 0, kills = 0, bh = 0;
     this.bc({ e: "rx", i: g.id, p: g.p, s: g.s, x: cm(g.x), y: cm(g.y), z: cm(g.z) });
     for (const e of this.en.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = G.rocketDamage(this.L, g, e.x, y, e.z, 0.35, e) * dmul; if (!dmg) continue;
       const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hits++;
@@ -405,7 +417,7 @@ class Run {
     for (let i = this.grens.length - 1; i >= 0; i--) { const g = this.grens[i]; G.grenStep(g, dt, this.L); if (g.t >= fuse) { this.grens.splice(i, 1); this.grenBlast(g); } }
   }
   grenBlast(g) {
-    const B = BALANCE.grenade, L = this.L, p = this.room.byId(g.p) || null, tg = [], ids = [], dmul = p ? G.upMul(p.up, "dmg") : 1;
+    const B = BALANCE.grenade, L = this.L, p = this.room.byId(g.p) || null, tg = [], ids = [], dmul = p ? G.upMul(p.up, "dmg") * G.sodaMul(p.w, "dmg") : 1;
     for (const e of this.en) {
       if (e.dead) continue; const ex = e.x - g.x, ey = e.y + 1 - g.y, ez = e.z - g.z, d = Math.hypot(ex, ey, ez); if (d > B.radius) continue;
       const dl = d || 1; if (d > 0.4 && G.rayLevel(L, g.x, g.y, g.z, ex / dl, ey / dl, ez / dl, d) < d - 0.3) continue;
@@ -803,12 +815,12 @@ class Run {
     return [r4(b.x), r4(b.y), r4(b.z), r4(b.vx), r4(b.vy), r4(b.vz), b.ground ? 1 : 0, r4(b.coyote), r4(b.jbuf), r4(b.slideT), r4(b.slideCd), r4(b.sbuf), r4(b.airT), Math.round(p.hp * 10) / 10, p.inv > 0 ? r4(p.inv) : 0,
       (p.downed ? 1 : 0) | (p.dead ? 2 : 0) | (p.spec ? 4 : 0), r4(p.bleed), p.tp];
   }
-  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0, w.mags[3] | 0, w.own[3] | 0, w.rres3 | 0, w.own[1], w.sres]; }
+  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0, w.mags[3] | 0, w.own[3] | 0, w.rres3 | 0, w.own[1], w.sres, w.soda | 0, w.sodaZ | 0]; }
   statsArr(p) { const s = p.stats || (p.stats = newStats()); return [s.kills, s.assists, Math.round(s.bossDmg), s.revives, s.combo, s.score, r4(Math.max(0, s.comboT)), s.maxCombo, s.downs]; }
   sharedSnap() {
     const t = this.snapT || now(); const si = this.shiftInfo();
     return '"st":' + Math.round(t) + ',"k":' + this.tickN + ',"pl":' + JSON.stringify(this.players().map((p) => this.playerArr(p))) + ',"en":' + JSON.stringify(this.enemyDelta(false)) + ',"b":' + JSON.stringify(this.bossArr()) +
-      ',"ru":[' + Math.floor(this.rush.m * 10) / 10 + "," + Math.round(this.rush.until) + '],"sf":[' + si[0] + "," + si[1] + '],"ts":' + this.teamScore() + ',"ne":' + this.en.length + ',"sp":' + (this.shopOn() ? "[" + this.shop.at + "," + this.shop.end + "]" : "0") + (this.rewinding() ? ',"rw":' + JSON.stringify(this.projArr()) : "") + (++this.snapN % 15 === 1 ? ',"tb":' + JSON.stringify(this.statsTable()) : "");
+      ',"ru":[' + Math.floor(this.rush.m * 10) / 10 + "," + Math.round(this.rush.until) + '],"sf":[' + si[0] + "," + si[1] + '],"ts":' + this.teamScore() + ',"ne":' + this.en.length + ',"sp":' + (this.shopOn() ? "[" + this.shop.at + "," + this.shop.end + "," + this.shop.n + "," + this.shop.sy + "," + this.shop.ds + "]" : "0") + (this.rewinding() ? ',"rw":' + JSON.stringify(this.projArr()) : "") + (++this.snapN % 15 === 1 ? ',"tb":' + JSON.stringify(this.statsTable()) : "");
   }
   personalSnap(p) {
     const rv = p.revive ? [p.revive.tid, r4(p.revive.t / BALANCE.reviveHold)] : 0;

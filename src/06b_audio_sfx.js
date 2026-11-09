@@ -169,6 +169,8 @@ class AudioEngine extends AudioBase {
       const b = this.osc("square", 1760, t + 0.65), gb = this.gain(0, t + 0.65); this.env(gb, t + 0.65, 0.002, 0.08, 0.2); b.connect(gb).connect(o); b.start(t + 0.65); b.stop(t + 0.9); }
     else if (kind === "vh") { const k = this.osc("square", 210, t), g = this.gain(0, t), lp = this.filt("lowpass", 900, 2, t); k.frequency.exponentialRampToValueAtTime(120, t + 0.08); this.env(g, t, 0.001, 0.25, 0.08); k.connect(lp).connect(g).connect(o); k.start(t); k.stop(t + 0.12); }
     else if (kind === "vx") { const n = this.noise(t, 0.4), hp = this.filt("bandpass", 1500, 0.6, t), g = this.gain(0, t); this.env(g, t, 0.002, 0.5, 0.35); n.connect(hp).connect(g).connect(o); this.click(t + 0.05, 600, 0.8); }
+    else if (kind === "soda") { const n = this.noise(t, 0.7), bp = this.filt("bandpass", 4200, 0.7, t), g = this.gain(0, t); this.env(g, t, 0.03, 0.3, 0.55); n.connect(bp).connect(g).connect(o); this.click(t, 700, 0.6); this.click(t + 0.1, 1050, 0.4); } // coin + fizz
+    else if (kind === "sx") { const n = this.noise(t, 0.5), bp = this.filt("bandpass", 900, 0.5, t), g = this.gain(0, t); this.env(g, t, 0.05, 0.18, 0.4); n.connect(bp).connect(g).connect(o); } // flat: soda wore off
     else if (kind === "rail" || kind === "gren" || kind === "bazooka") { const f0 = kind === "rail" ? 330 : kind === "bazooka" ? 180 : 520, s1 = this.osc("sawtooth", f0, t), lp = this.filt("lowpass", 1200, 6, t), g = this.gain(0, t); s1.frequency.exponentialRampToValueAtTime(f0 * 3, t + 0.3); lp.frequency.exponentialRampToValueAtTime(5000, t + 0.3); this.env(g, t, 0.01, 0.18, 0.35); s1.connect(lp).connect(g).connect(o); s1.start(t); s1.stop(t + 0.42); } }
   setUnderwater(on) { this.uw = !!on; this.applyLP(); }
   setAmbience(type) {

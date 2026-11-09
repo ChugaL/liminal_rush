@@ -118,7 +118,8 @@ await ev("G.net.dbg('spawn', { n: 4, d: 6 })"); await sleep(700); await ev("G.ne
   const g = await ev("JSON.stringify(G.S.grens.map((g) => [g.id, g.p]))"); ok(g.some((x) => x[1] === bot.id && x[0] > 0), "browser shows the teammate's grenade " + JSON.stringify(g));
   await sleep(GR.fuse * 1000 + 600); ok(!(await ev("G.S.grens.some((g) => g.p !== G.net.NET.id)")), "teammate's grenade removed on gx"); }
 // BONE ARCHON (co-op): rail damage reduced by the server
-{ bot.send({ t: "dbg", cmd: "boss" }); await bot.wait((x) => x.boss && x.boss[10] !== 0, 45000).catch(() => {});
+{ // the server ignores scene commands during a zone change / wave / shop (calm guard) -> repeat until it is taken
+  for (const t0 = Date.now(); !(bot.boss && bot.boss[10] !== 0) && Date.now() - t0 < 45000;) { bot.send({ t: "dbg", cmd: "boss" }); await bot.wait((x) => x.boss && x.boss[10] !== 0, 3000).catch(() => {}); }
   ok(!!(bot.boss && bot.boss[10] !== 0), "co-op: BONE ARCHON up");
   ok(!bot.sp, "co-op: no shop during the boss fight (sp=" + JSON.stringify(bot.sp) + ")");
   bot.send({ t: "dbg", cmd: "items", k: "rail" }); await sleep(300); bot.extraBits = IB.W2; await sleep(250); bot.extraBits = 0; await sleep(400);

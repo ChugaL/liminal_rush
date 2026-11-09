@@ -166,14 +166,14 @@ function updatePlayer(dt) {
   const L = S.L;
   const fi = (kd("KeyW") || kd("ArrowUp") ? 1 : 0) - (kd("KeyS") || kd("ArrowDown") ? 1 : 0), si = (kd("KeyD") || kd("ArrowRight") ? 1 : 0) - (kd("KeyA") || kd("ArrowLeft") ? 1 : 0);
   P.inv -= dt;
-  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, Object.assign({ spd: upMul(UPG, "spd"), jump: upMul(UPG, "jump") }, bossSolid(S.boss) ? { bx: S.boss.x, bz: S.boss.z } : {}), MOVEFX);
+  const sliding = moveCore(P, fi, si, kd("Space"), dt, L, Object.assign({ spd: upMul(UPG, "spd") * sodaMul(WP, "spd"), jump: upMul(UPG, "jump") }, bossSolid(S.boss) ? { bx: S.boss.x, bz: S.boss.z } : {}), MOVEFX);
   playerVisuals(P, dt, si, sliding, L);
   // regen
   P.regenT -= dt; if (P.regenT <= 0 && P.hp < 100 && !P.dead) P.hp = Math.min(100, P.hp + 6 * upMul(UPG, "regen") * dt);
 }
 function damagePlayer(amount, sx, sz, cont) {
   if (P.dead || P.inv > 0 || S.god || S.mode !== "play") return;
-  amount /= upMul(UPG, "resist"); // meta progression: -4% damage taken per level
+  amount /= upMul(UPG, "resist") * sodaMul(WP, "resist"); // meta progression: -4% damage taken per level
   const raw = amount, a0 = WP.armor; amount = armorAbsorb(WP, amount); if (a0 > 0) itemFx(WP.armor > 0 ? "vh" : "vx", raw);
   P.hp -= amount; P.regenT = 4.5; S.hurt = Math.min(1, S.hurt + amount / 28);
   const fresh = !cont || S.time - (S.lastHurtFx || -9) > 0.22;
@@ -200,12 +200,12 @@ const WEAPONS = [
 // bought), rres = rail reserve, gren = STATIC GRENADE charges, chg = rail charge 0..1, prev = previous weapon (Q),
 // gn = grenades thrown (sequence). LEVEL SHOP items: water = МИНДАЛЬНАЯ ВОДА bottles, armor = БРОНЕЖИЛЕТ points, take = ВТОРОЙ ДУБЛЬ
 function newWeapons() { return { cur: 0, next: -1, sw: 0, cd: 0, mags: [WEAPONS[0].mag, 0, 0, 0], own: [1, 0, 0, 0], rel: 0, relDur: 0, heat: 0, shotHeat: 0, chg: 0, gren: 0, gcd: 0, prev: 0, gn: 0,
-  sres: 0, rres: 0, rres3: 0, water: 0, armor: 0, take: 0 }; }
+  sres: 0, rres: 0, rres3: 0, water: 0, armor: 0, take: 0, soda: 0, sodaZ: 0 }; }
 const WP = Object.assign(newWeapons(), { recoil: 0, swayX: 0, swayY: 0, lastShot: -9, flashes: [], shots: 0 });
 const WEAPON_BREAK_DUR = 0.62;
 function resetWeapons() { Object.assign(WP, newWeapons(), { recoil: 0, lastShot: -9, flashes: [] }); }
 // end of run (death / wipe / new run / lobby): temporary equipment is gone
-function wClearItems(w) { w.own[1] = 0; w.mags[1] = 0; w.sres = 0; w.own[2] = 0; w.mags[2] = 0; w.own[3] = 0; w.mags[3] = 0; w.rres = 0; w.rres3 = 0; w.chg = 0; w.gren = 0; w.gcd = 0; w.water = 0; w.armor = 0; w.take = 0;
+function wClearItems(w) { w.own[1] = 0; w.mags[1] = 0; w.sres = 0; w.own[2] = 0; w.mags[2] = 0; w.own[3] = 0; w.mags[3] = 0; w.rres = 0; w.rres3 = 0; w.chg = 0; w.gren = 0; w.gcd = 0; w.water = 0; w.armor = 0; w.take = 0; w.soda = 0; w.sodaZ = 0;
   if (w.cur !== 0) { w.cur = 0; w.sw = 0; w.rel = 0; } if (w.next > 0) w.next = -1; if (w.prev > 0) w.prev = 0; }
 // БРОНЕЖИЛЕТ (solo + server): the vest takes `absorb` of every hit until its points are gone; returns the damage left for HP
 function armorAbsorb(w, amount) {
@@ -337,7 +337,7 @@ function updateWeapons(dt) {
   b |= weaponKeys(); IN.wheel = 0;
   if ((IN.mouse || IN.autoFire) && !P.dead) b |= IB.FIRE;
   WP.recoil *= Math.exp(-dt * 11);
-  wpnStep(WP, b, dt, upMul(UPG, "rate"), !P.dead, WFX);
+  wpnStep(WP, b, dt, upMul(UPG, "rate") * sodaMul(WP, "rate"), !P.dead, WFX);
   weaponVisuals(dt);
 }
 // 1 / 2 / 3 / 4 = pistol / shotgun / NEON RAIL / BAZOOKA, Q = last weapon, wheel = next / previous owned weapon, G = STATIC GRENADE, R = reload
@@ -377,7 +377,7 @@ function fireWeapon(w) {
   if (w.rocket) { rocketFireSP(); return; }
   WP.lastShot = S.time; WP.shots++;
   camBasis(CB); muzzleWorld(_mw);
-  const ex = P.x, ey = P.cy + P.eyeCur, ez = P.z; const pal = S.pal[0], dm = upMul(UPG, "dmg");
+  const ex = P.x, ey = P.cy + P.eyeCur, ez = P.z; const pal = S.pal[0], dm = upMul(UPG, "dmg") * sodaMul(WP, "dmg");
   let anyHit = false, anyKill = false; const n = w.pellets, pr = n > 1 ? mulberry32((Math.random() * 4294967296) | 0) : null, rot = pr ? pr() * TAU : 0;
   for (let k = 0; k < n; k++) {
     const sp = w.spread + WP.shotHeat; let gx, gy; if (pr) { pelletXY(k, n, sp, pr, rot, _pxy); gx = _pxy[0]; gy = _pxy[1]; } else { gx = gaussR() * sp; gy = gaussR() * sp; }

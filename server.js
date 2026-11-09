@@ -207,24 +207,27 @@ function handle(ws, msg) {
     case "ru": if (run) run.activateRush(p); return;
     case "nx": if (run && (run.results || run.defeat)) { const s = run.results ? run.results.votes : run.defeat.votes; s.add(p.id); if (isHost && run.results) run.results.force = !!msg.force; run.bc({ e: "vt", p: p.id }); } return;
     case "gridreq": if (run) send(p, { t: "grid", ti: run.ti, h: run.zone.h, d: run.gridRLE() }); return;
-    case "buy": if (run) { if (run.buy(p, msg.s)) log(`[${room.code}] ${p.name} bought ${G.BALANCE.shopSlots[msg.s]} (${p.coins} left)`); } return; // LEVEL SHOP (validated by the run)
+    case "buy": if (run) { if (run.buy(p, msg.s)) log(`[${room.code}] ${p.name} bought ${G.shopSlotKey(msg.s)} (${p.coins} left)`); } return; // LEVEL SHOP (validated by the run)
     case "use": if (run && msg.k === "tape" && Number.isInteger(msg.i)) run.useTape(p, msg.i); return; // [E] on the LOST TAPE
     case "dbg": if (!room.debug) return;
-      if (run) debugCmd(room, run, p, msg); return;
+      if (run) { debugCmd(room, run, p, msg); send(p, { t: "dbgs", god: !!p.god, all: room.arr.every((q) => q.god), ns: !!run.noSpawn, hold: !!run.cyc.hold, tf: !!run.tapeForce }); } return;
   }
 }
 function debugCmd(room, run, p, m) {
   const c = run.cyc, G2 = G;
+  // scene commands never stack on a pending change, wave, boss sequence, shop or results screen
+  const calm = !run.pend && !run.wave && !run.bseq && !run.results && !run.shop && !run.defeat;
   switch (m.cmd) {
+    case "state": break; // the caller always answers with the toggle state
     case "god": p.god = !!m.on; break;
     case "godall": for (const q of room.arr) q.god = !!m.on; break;
     case "nospawn": run.noSpawn = !!m.on; break;
     case "killall": for (const e of run.en.slice()) run.killEnemy(e, 0, 0, false, null); break;
     case "hold": G.sceneHold(run, m.on !== false); if (run.cyc.hold && run.pend && run.pend.kind === "shopx") { run.pend = null; run.bc({ e: "zh" }); } break; // tests: keep the current zone (no regular changes) / release
-    case "skip": if (!run.pend && !run.wave && !run.bseq && !run.results) { c.next = run.bar() + 1; run.ensureLead(); } break;
-    case "zone": if (!run.pend && !run.wave && !run.bseq && !run.results) { const at = Math.ceil(run.steps) + G2.NETCFG.countdownSteps + 1; run.schedZone(m.ti | 0, at, "shift"); } break;
-    case "wave": if (!run.pend && !run.wave && !run.bseq) { c.count = c.waveAt - 1; c.next = run.bar() + 1; run.ensureLead(); } break;
-    case "boss": if (m.kind !== undefined) run.bossForce = m.kind === "cassette" || m.kind === "archon" ? m.kind : null; if (!run.pend && !run.wave && !run.bseq) { c.count = c.bossAt - 1; c.next = run.bar() + 1; run.ensureLead(); } break;
+    case "skip": run.dbgSkip(); break;
+    case "zone": if (calm) { const at = Math.ceil(run.steps) + G2.NETCFG.countdownSteps + 1; run.schedZone(m.ti | 0, at, "shift"); } break;
+    case "wave": if (calm) { c.count = c.waveAt - 1; c.next = run.bar() + 1; run.ensureLead(); } break;
+    case "boss": if (calm) { if (m.kind !== undefined) run.bossForce = m.kind === "cassette" || m.kind === "archon" ? m.kind : null; c.count = c.bossAt - 1; c.next = run.bar() + 1; run.ensureLead(); } break;
     case "cassph": if (run.boss && G2.CASS_PH.includes(m.ph)) { G2.S.boss = run.boss; G2.cassJump(run.boss, m.ph, run.cassX()); } break; // tests: jump the КАССЕТНИК FSM
     case "bosshp": if (run.boss && run.boss.state !== "descend" && !run.boss.gone && run.boss.state !== "dying") { run.boss.hp = Math.max(1, run.boss.max * (+m.f || 0.1)); } break;
     case "hurt": if (p.body) { const inv = p.inv; p.inv = 0; run.damagePlayer(p, +m.a || 10, p.body.x + 1, p.body.z, false); if (p.inv <= 0) p.inv = inv; } break;
@@ -233,7 +236,7 @@ function debugCmd(room, run, p, m) {
     case "rush": run.rush.m = G2.BALANCE.rush.max; break;
     case "cycle": c.count = 0; c.waveAt = 90; c.bossAt = 99; break;
     case "tp": if (p.body && fin(m.x, 1, 55) && fin(m.z, 1, 55)) { p.body.x = m.x; p.body.z = m.z; p.body.y = 0; G2.relocateBody(run.L, p.body); p.tp++; } break;
-    case "spawn": { const n = Math.min(20, m.n | 0 || 1), d = +m.d || 6; for (let i = 0; i < n; i++) { const a = p.body.yaw + (Math.random() - 0.5); const x = p.body.x - Math.sin(a) * d, z = p.body.z - Math.cos(a) * d; if (run.L.free(Math.floor(x), Math.floor(z))) run.spawnEnemy(m.k | 0, x, z, false); } break; }
+    case "spawn": { if (!p.body) break; const n = Math.min(20, m.n | 0 || 1), d = +m.d || 6; for (let i = 0; i < n; i++) { const a = p.body.yaw + (Math.random() - 0.5); const x = p.body.x - Math.sin(a) * d, z = p.body.z - Math.cos(a) * d; if (run.L.free(Math.floor(x), Math.floor(z))) run.spawnEnemy(m.k | 0, x, z, false); } break; }
     case "results": if (run.results) run.results.until = 0; break;
     case "tape": { // spawn the cassette m.d metres in front of the player (searches around for a free floor cell); d:0 = right on the player
       const b = p.body; if (!b) break; const d = m.d === undefined ? 4 : +m.d || 0; let x = b.x, z = b.z;
@@ -243,9 +246,9 @@ function debugCmd(room, run, p, m) {
     case "tapeforce": run.tapeForce = !!m.on; break;
     case "coins": p.coins = G.coinClean(m.v !== undefined ? m.v : (p.coins | 0) + (+m.d || 0)); break;
     // LEVEL SHOP: make the next regular zone change the shop (at:1 = as soon as possible) / close the open shop early
-    case "shop": if (run.shop || (run.pend && run.pend.kind === "shop")) break; run.shopIn = 1; if (m.now && !run.pend && !run.wave && !run.bseq && !run.results && !run.shop) { c.next = run.bar() + 1; run.ensureLead(); } break;
+    case "shop": if (run.shop || (run.pend && run.pend.kind === "shop")) break; run.shopIn = 1; if (m.now && calm) { c.next = run.bar() + 1; run.ensureLead(); } break;
     case "shopend": if (run.shop && !run.pend) run.shop.end = Math.ceil(run.steps) + G2.NETCFG.countdownSteps + 2; break;
-    case "bleed": { const q = m.p ? room.byId(m.p) : p; if (q && q.downed) q.bleed = Math.max(0.05, +m.t || 0.2); break; } // shorten a DOWNED player's bleed-out
+    case "bleed": { const q = m.p ? room.byId(m.p) : p; if (q && q.downed) q.bleed = Math.max(0.05, +m.s || 0.2); break; } // shorten a DOWNED player's bleed-out to m.s seconds ("t" is the packet type)
     case "items": if (p.w) { const n = Math.min(10, m.n | 0 || 1); for (let i = 0; i < n; i++) G.wGive(p.w, String(m.k || "")); } break;
   }
 }

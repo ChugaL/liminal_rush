@@ -128,15 +128,17 @@ function hudBL(c) {
 }
 // LEVEL SHOP items carried this run: vest points, almond water bottles, second take (bottom-left, above HP / RUSH)
 function waterIcon(c, x, y, col) { c.fillStyle = col; c.fillRect(x + 1, y, 3, 1); c.fillRect(x, y + 2, 5, 5); c.fillRect(x + 1, y + 1, 3, 1); c.fillStyle = PAL.ink; c.fillRect(x + 1, y + 4, 3, 1); }
+function sodaIcon(c, x, y, col) { c.fillStyle = "#cfd8dc"; c.fillRect(x, y, 5, 1); c.fillRect(x, y + 1, 1, 6); c.fillRect(x + 4, y + 1, 1, 6); c.fillRect(x + 1, y + 6, 3, 1); c.fillStyle = col; c.fillRect(x + 1, y + 3, 3, 3); c.fillStyle = PAL.wht; c.fillRect(x + 2, y + 2, 1, 1); }
 function takeIcon(c, x, y, col) { c.fillStyle = col; c.fillRect(x, y + 2, 9, 5); c.fillRect(x, y, 9, 1); for (let i = 0; i < 4; i++) c.fillRect(x + 1 + i * 2, y + 1, 1, 1); c.fillStyle = PAL.ink; c.fillRect(x + 3, y + 3, 3, 1); c.fillRect(x + 5, y + 4, 1, 1); c.fillRect(x + 3, y + 5, 3, 1); }
 function vestIcon(c, x, y, col) { c.fillStyle = col; c.fillRect(x, y, 2, 2); c.fillRect(x + 5, y, 2, 2); c.fillRect(x, y + 2, 7, 5); c.fillStyle = PAL.ink; c.fillRect(x + 3, y + 1, 1, 3); }
 function hudItems(c, x, y) {
-  if (S.hideVM || (NET.run && (CR.dead || CR.spec))) return false; const ar = WP.armor || 0, wa = WP.water | 0, tk = WP.take | 0; if (!(ar > 0) && !wa && !tk) return false;
+  if (S.hideVM || (NET.run && (CR.dead || CR.spec))) return false; const ar = WP.armor || 0, wa = WP.water | 0, tk = WP.take | 0, sd = (WP.soda | 0) > 0 && (WP.sodaZ | 0) > 0; if (!(ar > 0) && !wa && !tk && !sd) return false;
   let xx = x;
   if (ar > 0) { const hit = S.armT > 0 && S.real % 0.1 < 0.05, col = hit ? PAL.wht : "#8fb4d8"; vestIcon(c, xx, y, col); segBar(c, xx + 10, y + 1, 5, 5, 5, ar / BALANCE.items.vest.cap, col, "#2a2b1e"); xx += 10 + 30 + 2;
     xx += txt(c, String(Math.ceil(ar)), xx, y, col) + 6; }
   for (let i = 0; i < wa; i++) { waterIcon(c, xx, y, PAL.grnL); xx += 7; } if (wa) xx += 4;
   if (tk) { takeIcon(c, xx, y, S.takeT > 0 && blinkOn() ? PAL.wht : PAL.yel); xx += 13; }
+  if (sd) { const col = SODA_CSS[WP.soda - 1] || PAL.wht; sodaIcon(c, xx, y, col); xx += 7; xx += txt(c, String(WP.sodaZ | 0), xx, y, col) + 4; } // glass of soda: zones left
   return true;
 }
 let _brTop = 0;
@@ -194,7 +196,7 @@ function hudCards(c) {
 // ---------- debug line (settings: ОТЛАДКА СЕТИ) ----------
 function gpuShort() { const g = String(R.gpu || ""); const m = /ANGLE \([^,]+,\s*[^,]+,\s*([^,)]+)/.exec(g); return (m ? m[1] : g).replace(/SwiftShader Device.*/i, "SWIFTSHADER").trim().slice(0, 22) || "?"; }
 function hudDebug(c) {
-  if (!SETTINGS.netDebug && !SETTINGS.touchPerf) return; const W = UI.W, m = U_M, w = W - 2 * (m + 104); if (w < 60) return;
+  if (!SETTINGS.netDebug && !SETTINGS.touchPerf && !DEBUG_MENU.hud) return; const W = UI.W, m = U_M, w = W - 2 * (m + 104); if (w < 60) return;
   const y = S.boss && !S.boss.gone ? m + 19 : shopActive() ? m + 26 : m;
   if (NET.run) { // link + frame metrics: RTT, playout delay, last correction, server tick rate, snapshots/s, corrections, gaps/dups
     const a = "RTT " + Math.round(NET.rtt) + " · ЗАДЕРЖКА " + Math.round(CR.dly) + " · ERR " + CR.err.toFixed(2) + " · " + NET.kbIn.toFixed(1) + "КБ/С · EN " + CR.ne + " · " + S.fps + "FPS · " + R.H + "P";

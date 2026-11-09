@@ -40,6 +40,9 @@ const SHOP_ROOM = { x0: 19, x1: 37, z0: 22, z1: 36, sx: 28, sz: 33.2 };
 // Keep the item indices stable for the network protocol and existing save/test data.
 const SHOP_SLOTS = [{ x: 22, z: 29.5 }, { x: 22, z: 26.5 }, { x: 25, z: 26.5 }, { x: 28, z: 26.5 }, { x: 31, z: 26.5 }, { x: 28, z: 29.5 }, { x: 34, z: 29.5 }];
 const SHOP_BOX = { hx: 0.95, hz: 0.5, h: 1.5 }; // aim box of one counter + its goods
+// АВТОМАТ ГАЗВОДЫ (v2.1): the free cell of the west wall between the two shelf units (x 19, z 28), panel facing east;
+// the aim box is the whole cell (its east face x = 20 is the solid face the aim ray stops at)
+const SODA_POS = { x: 19.5, z: 28.5 }, SODA_BOX = { hx: 0.5, hz: 0.5, h: 1.95 };
 function shopSpawnPos(i, n) { n = Math.max(1, n | 0); return { x: SHOP_ROOM.sx + (i - (n - 1) / 2) * 1.3, z: SHOP_ROOM.sz }; }
 THEMES.forEach((t) => { t.fogRGB = hex(t.fogCol); t.ambSkyRGB = hex(t.ambSky); t.ambGndRGB = hex(t.ambGnd); t.tintRGB = hex(t.tint); t.palRGB = t.pal.map(hex); });
 
@@ -510,6 +513,9 @@ GEN.shop = (L, r) => {
   L.bake(27.4, 1.6, Z0 + 2.2, [0.4, 1, 0.5], 0.3, 2.5); L.bake(29.6, 1.5, Z0 + 2.1, [0.5, 0.8, 1], 0.4, 3);
   // ---- west: two shelf units, east: fridges + boxes
   for (const [z0, z1] of [[Z0 + 1, 28], [29, Z1]]) { L.occupy(X0, z0, 1, z1 - z0, 2.25); const tx = ptx[Math.floor(r() * 3)]; L.props.push((mb) => buildShelf(mb, X0, z0, z1, tx)); }
+  // ---- АВТОМАТ ГАЗВОДЫ between the shelves (this visit's syrup flask glow is drawn live in 24_shop drawShopOffers)
+  L.occupy(Math.floor(SODA_POS.x), Math.floor(SODA_POS.z), 1, 1, SODA_BOX.h); L.props.push((mb) => buildSodaMachine(mb, SODA_POS.x, SODA_POS.z));
+  L.bake(SODA_POS.x + 0.9, 1.75, SODA_POS.z, [1, 0.45, 0.35], 0.35, 2.4); L.vend = { x: SODA_POS.x, z: SODA_POS.z };
   L.occupy(X1 - 1, Z0 + 1, 1, 9, 2.0);
   L.props.push((mb) => { for (let z = Z0 + 1; z < Z0 + 10; z++) { mb.box(X1 - 0.9, 0, z, X1, 2.0, z + 1, Object.assign(O("white", { col: [0.82, 0.84, 0.86] }), { faces: { nx: O("milk", { em: 0.5, gloss: 1, col: [0.8, 0.92, 1] }) } })); mb.box(X1 - 0.95, 0, z + 0.96, X1 - 0.9, 2.0, z + 1, O("metal", { col: [0.4, 0.4, 0.42] })); } });
   for (let z = Z0 + 2; z < Z0 + 10; z += 3) L.bake(X1 - 1.6, 1.3, z + 0.5, cold, 0.55, 3.6);
@@ -557,6 +563,20 @@ GEN.shop = (L, r) => {
     else if (roll < 0.36 && fl < 2) { fl++; L.panel.set(i, { layer: T.panel, uv: "local", em: 1.25, sp: fl === 1 ? 1 : 4, col: [1, 0.9, 0.7] }); L.dyn(x + 0.5, ch - 0.25, z + 0.5, warm, 0.75, 6, fl === 1 ? 1 : 4); }
     else { L.panel.set(i, { layer: T.panel, uv: "local", em: 1.1, col: [1, 0.88, 0.66] }); L.bake(x + 0.5, ch - 0.2, z + 0.5, warm, 0.5, 5.5); } }
 };
+// АВТОМАТ ГАЗВОДЫ (street soda machine): red cabinet, lit sign box, dark niche with a faceted glass, coin plate; front faces +x
+function buildSodaMachine(mb, cx, cz) {
+  const x0 = cx - 0.44, x1 = cx + 0.4, z0 = cz - 0.42, z1 = cz + 0.42, red = O("laminate", { col: [0.62, 0.09, 0.07], gloss: 0.5 }), cream = O("white", { col: [0.88, 0.85, 0.76] });
+  mb.box(x0, 0, z0, x1, 0.1, z1, O("grain", { col: [0.1, 0.08, 0.07] })); mb.box(x0, 0.1, z0, x1, 1.6, z1, red);
+  mb.box(x0 - 0.005, 0.74, z0 - 0.005, x1 + 0.005, 0.79, z1 + 0.005, cream); mb.box(x0 + 0.02, 1.6, z0 + 0.02, x1 - 0.02, 1.93, z1 - 0.02, cream);
+  mb.quad([x1 - 0.015, 1.67, z1 - 0.06], [0, 0, -(z1 - z0 - 0.12)], [0, 0.2, 0], [1, 0, 0], { layer: T.sodasign, uv: "local", rv: 0.22, vo: 0.39, em: 2.0, sp: 2 });
+  mb.quad([x1 + 0.003, 0.86, cz + 0.2], [0, 0, -0.4], [0, 0.52, 0], [1, 0, 0], O("grain", { col: [0.03, 0.03, 0.035] })); // niche
+  mb.box(x1, 0.86, cz - 0.19, x1 + 0.07, 0.885, cz + 0.19, O("metal")); // drip grate
+  mb.box(x1 + 0.01, 0.885, cz - 0.035, x1 + 0.06, 1.0, cz + 0.035, O("glass", { col: [0.55, 0.66, 0.7], gloss: 1.2, em: 0.15 })); // the glass
+  mb.box(x1, 1.16, cz + 0.27, x1 + 0.02, 1.36, cz + 0.37, O("metal", { col: [0.78, 0.72, 0.55], gloss: 1 }));
+  mb.quad([x1 + 0.021, 1.3, cz + 0.34], [0, 0, -0.04], [0, 0.012, 0], [1, 0, 0], O("grain", { col: [0.02, 0.02, 0.02] })); // coin slot
+  for (let i = 0; i < 2; i++) mb.box(x1, 1.18 + i * 0.1, cz - 0.36, x1 + 0.025, 1.24 + i * 0.1, cz - 0.27, cream); // buttons
+  mb.box(x1, 0.42, cz - 0.2, x1 + 0.01, 0.66, cz + 0.2, cream); // price plate
+}
 // small CRT on the till (shared with the desk look)
 function buildDeskCRT(mb, x, y, z) {
   mb.box(x - 0.24, y, z - 0.2, x + 0.24, y + 0.4, z + 0.22, O("crtcase"));

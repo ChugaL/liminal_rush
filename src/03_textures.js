@@ -174,6 +174,9 @@ function shopBoardTex(a, rows) { a.fill(() => [18, 16, 30]);
   rows.forEach((r, i) => { const y0 = i * 16; a.rect(0, y0, 64, 16, r.bg || [36, 28, 60]); a.rect(0, y0, 64, 1, [10, 8, 16]); a.rect(0, y0 + 15, 64, 1, [10, 8, 16]); a.rect(1, y0 + 1, 62, 1, r.edge || [255, 200, 60]);
     if (r.p) { texTextC(a, r.t, 32, y0 + 1, [245, 240, 225]); texTextC(a, r.p, 32, y0 + 9, [255, 214, 58]); } else texTextC(a, r.t, 32, y0 + 5, r.c || [245, 240, 225]); }); }
 const _slotRow = (i) => { const k = BALANCE.shopSlots[i]; return { t: _shopTxt((L) => L.items[k].tag, k), p: BALANCE.items[k].price + " ◉" }; };
+// АВТОМАТ ГАЗВОДЫ: lit sign box on top of the machine (red letters on milky glass)
+defTex("sodasign", (a) => { a.fill((x, y) => { const v = 200 + 20 * hash2(x, y, 71); return [v, v * 0.95, v * 0.85]; });
+  texGlowText(a, _shopTxt((L) => L.soda.sign, "SODA"), 32, 28, [200, 30, 24], [255, 150, 130]); });
 defTex("shopboard1", (a) => shopBoardTex(a, [0, 1, 2, 3].map(_slotRow)));
 defTex("shopboard2", (a) => shopBoardTex(a, [_slotRow(4), { t: _shopTxt((L) => L.shop.signs.till, "TILL"), bg: [90, 20, 24] }, { t: _shopTxt((L) => L.shop.signs.exit, "EXIT"), bg: [16, 120, 50], edge: [200, 255, 210] },
   { t: _shopTxt((L) => L.shop.signs.open, "OPEN"), bg: [24, 60, 120] }]));

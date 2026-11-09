@@ -50,8 +50,8 @@ function applyLevel(L, o = {}) {
   S.picks = S.picks.filter((p) => cellH(L, Math.floor(p.x), Math.floor(p.z)) < 0.5);
   if (!o.tape) { AUDIO.setZone(ZONE_KEYS[ti], o.at, o.instant || !(S.mode === "play" || S.mode === "pause")); AUDIO.setAmbience(L.th.amb); } AUDIO.setUnderwater(ti === 6); // tape world: the boss music keeps playing
   S.palT = L.th.palRGB;
-  TAPE.on = false; if (!NET.run && !o.tape && (S.mode === "play" || S.mode === "pause")) tapeZoneSP(L);
-  if (!NET.run && !o.tape && S.mode === "play" && old && old !== L && old.ti !== SHOP_TI) coinAdd(BALANCE.coins.zone, "z"); // solo: every survived zone pays (leaving the shop does not)
+  TAPE.on = false; if (!NET.run && !o.tape && !o.fresh && (S.mode === "play" || S.mode === "pause")) tapeZoneSP(L);
+  if (!NET.run && !o.tape && !o.fresh && S.mode === "play" && old && old !== L && old.ti !== SHOP_TI && L.ti !== 7) { coinAdd(BALANCE.coins.zone, "z"); if (sodaZone(WP)) itemFx("sx"); } // solo: every survived zone pays (leaving the shop does not; the storm swap is the same boss fight) - same kinds as the server; a glass of soda lasts N of them
   if (!o.quiet) { S.banner = { t: 0, a: L.th.name, b: L.th.sub }; S.flash = Math.max(S.flash, 0.55); S.flashCol = L.th.palRGB[0].slice(); S.gPulse = 1; addTrauma(0.22); }
   if (ti === 6) initFauna(); if (ti === 7) initRain();
 }
@@ -60,11 +60,11 @@ function startGame() {
   EN.length = 0; clearFX(); Object.assign(S, { score: 0, kills: 0, combo: 0, comboT: 0, maxCombo: 0, time: 0, steps: 0, loop: 0, shotsFired: 0, picks: [], fbs: [], rings: [], pops: [], hurtDirs: [], boss: null, bossSeq: null, wave: null, bossLight: null,
     trauma: 0, flash: 0, hurt: 0, flood: 0, floodY: 0, slowT: 0, timeScale: 1, deadT: 0, banner: null, warn: null, bossKills: 0, diff: 1, spawnCd: 1.5, hist: [], victory: null, over: null, freezeT: 0, tapeMsg: null });
   S.rockets.length = 0;
-  S.cyc = { next: 6, count: 0, waveAt: randi(3, 4), bossAt: 8, whoosh: false, shopIn: BALANCE.shop.first, shops: 0 };
+  S.cyc = { next: 6, count: 0, waveAt: randi(3, 4), bossAt: 8, whoosh: false, shopIn: BALANCE.shop.first, shops: 0, sy: -1, ds: -1 };
   S.trans.length = 0; S.trans.push(S.muzzle);
   resetPlayer(28, 28, Math.random() * TAU); resetWeapons(); S.ti = -1; railChargeSnd(false);
-  S.grens = []; S.shop = null; coinsReset(); // a new run always starts with 0 coins and no shop items
-  changeLevel(0, { keep: { x: 28, z: 28 } }); S.pal = S.palT.map((c) => c.slice());
+  S.grens = []; S.shop = null; coinsReset(); // a new run always starts with 0 coins and no shop items (fresh: its first level is not a survived zone, even when restarted mid-run)
+  changeLevel(0, { keep: { x: 28, z: 28 }, fresh: true }); S.pal = S.palT.map((c) => c.slice());
   if (AUDIO.ok()) AUDIO.startMusic();
   for (let i = 0; i < 6; i++) spawnRandomEnemy();
   S.mode = "play"; uiGo(null); tapeZoneSP(S.L);
@@ -84,7 +84,9 @@ function shopEnterSP(at) {
   const c = S.cyc; c.shopIn = randi(BALANCE.shop.every[0], BALANCE.shop.every[1]); c.shops++;
   EN.length = 0; S.picks = []; S.fbs = []; S.rings = []; S.grens = []; S.rockets = []; S.freezeT = 0; tapeReset(); bossLaserOff();
   const sp = shopSpawnPos(0, 1); Object.assign(P, { x: sp.x, z: sp.z, y: 0, cy: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, slideT: 0, inv: Math.max(P.inv, 1) });
-  changeLevel(SHOP_TI, { at, keep: sp, quiet: true }); S.shop = { at, end: at + BALANCE.shop.steps, n: c.shops };
+  changeLevel(SHOP_TI, { at, keep: sp, quiet: true });
+  c.sy = offerPick(c.sy, BALANCE.items.soda.syrups.length, Math.random()); c.ds = offerPick(c.ds, BALANCE.shopSlots.length, Math.random()); // never the same as last visit
+  S.shop = { at, end: at + BALANCE.shop.steps, n: c.shops, sy: c.sy, ds: c.ds };
   shopEnterFx(c.shops);
 }
 function shopExitSP() {

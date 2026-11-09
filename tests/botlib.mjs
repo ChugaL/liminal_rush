@@ -43,7 +43,7 @@ export class Bot {
     switch (e.e) {
       case "es": this.en.set(e.i, [e.i, e.x, e.y, e.z, 0, e.em ? 0 : 1]); break;
       case "ek": case "er": this.en.delete(e.i); break;
-      case "zs": this.ti = e.ti; this.zoneSwaps.push({ ti: e.ti, at: e.at, k: e.k, sp: e.sp, n: e.n, t: Date.now() }); if (e.k === "shop") this.sp = e.sp; else if (e.k === "shopx") this.sp = 0; break;
+      case "zs": this.ti = e.ti; this.zoneSwaps.push({ ti: e.ti, at: e.at, k: e.k, sp: e.sp, n: e.n, sy: e.sy, ds: e.ds, t: Date.now() }); if (e.k === "shop") this.sp = e.sp; else if (e.k === "shopx") this.sp = 0; break;
       case "buy": (this.buys || (this.buys = [])).push(e); if (e.c !== undefined) this.coins = e.c; break;
       case "bt": (this.bts || (this.bts = [])).push(e); break;
       case "cn": this.coinEv = (this.coinEv || 0) + e.n; break;

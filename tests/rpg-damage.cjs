@@ -6,7 +6,7 @@ const { test } = require("node:test");
 const G = require("../server/shared.js");
 const { Run, newStats, newBody } = require("../server/sim.js");
 
-const files = ["00_config.js", "01_util.js", "03_textures.js", "04_mesh.js", "05_levels.js", "08_player.js", "08a_rockets.js", "10_enemies.js", "11_boss.js", "11b_cassette.js", "23_items.js"];
+const files = ["00_config.js", "01_util.js", "03_textures.js", "04_mesh.js", "05_levels.js", "08_player.js", "08a_rockets.js", "08b_inventory.js", "10_enemies.js", "11_boss.js", "11b_cassette.js", "23_items.js"];
 const source = files.map((file) => fs.readFileSync(path.join(__dirname, "../src", file), "utf8")).join("\n;\n");
 const origin = { id: 1, p: 1, x: 10.5, y: 1, z: 10.5 };
 

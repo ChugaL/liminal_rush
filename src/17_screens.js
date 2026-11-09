@@ -263,6 +263,7 @@ SCREENS.pause = {
     let st, col = PAL.gryL;
     if (mp) { if (CR.downed) { st = "DOWNED · " + Math.max(0, Math.ceil(CR.bleed)) + " С · ЗОВИ НАПАРНИКОВ"; col = blinkOn() ? PAL.red : PAL.wht; } else if (CR.dead) st = "ВНЕ ИГРЫ ДО СЛЕДУЮЩЕГО SHIFT"; else if (CR.spec) st = "НАБЛЮДЕНИЕ"; else { st = "HP " + Math.ceil(P.hp) + " · ВРАГОВ " + (CR.ne | 0); col = P.hp < 30 ? PAL.red : PAL.grnL; } }
     else st = (S.L ? S.L.th.name + " · " : "") + "ЦИКЛ " + (S.loop + 1) + " · " + fmtTime(S.time);
+    if (!TOUCH.on && performance.now() - UI.capture.failT < 4000) { st = LOC.lockFail; col = PAL.red; }
     const head = 9 + 9 + 6, avail = A.bot - A.top, ph0 = Math.min(avail - head, 16 + 12 + rows.length * 18), y0 = Math.round(A.top + (avail - head - ph0) / 2);
     txt(c, mp ? "ЗАБЕГ ПРОДОЛЖАЕТСЯ" : "ЗАПИСЬ НА ПАУЗЕ", W / 2, y0, mp ? PAL.amb : PAL.yel, { al: 0.5, maxW: W - 24 });
     txt(c, st, W / 2, y0 + 10, col, { al: 0.5, maxW: W - 24 });

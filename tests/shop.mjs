@@ -20,6 +20,8 @@ const until = async (f, ms = 8000, step = 60) => { const t0 = Date.now(); while 
 const near = (a, b, e = 0.35) => Math.abs(a - b) <= e;
 const front = (i) => ({ x: SLOTS[i].x, z: SLOTS[i].z + 1.35 }); // standing spot in front of counter i (south side)
 const minPrice = Math.min(...SL.map((k) => IT[k].price));
+// price at the current visit: the server marks one counter УЦЕНКА (-20%) per visit (zs.ds)
+const PRb = (b, k) => { const z = b.zoneSwaps.filter((q) => q.k === "shop").pop(); return G.shopPrice(k, z && Number.isInteger(z.ds) ? z.ds : -1); };
 const wI = { rres: 16, water: 17, armor: 18, take: 19, gren: 12, rail: 10, shotgun: 23, sres: 24 }; // indices in the personal "w" array
 
 // ---- grid (no server): the shop layout must not depend on where the players stand when the zone is generated
@@ -80,7 +82,7 @@ if (ONLY.includes("A")) {
   const nb0 = bots.map((b) => (b.buys || []).length); bots.forEach((b) => b.buy(1));
   await until(() => bots.every((b, i) => (b.buys || []).length > nb0[i]), 3000); await sleep(250);
   ok(bots.every((b) => { const q = b.buys[b.buys.length - 1]; return q.ok && q.k === "vest"; }), "the same vest bought by all 5 players");
-  ok(bots.every((b, i) => b.coins === cset[i] - IT.vest.price), "each balance charged separately: " + bots.map((b) => b.coins).join(","));
+  ok(bots.every((b, i) => b.coins === cset[i] - PRb(b, "vest")), "each balance charged separately: " + bots.map((b) => b.coins).join(","));
   ok(bots.every((b) => b.w && b.w[wI.armor] === IT.vest.n), "each got +" + IT.vest.n + " armour");
   ok(bots.every((b) => (b.bts || []).length >= 5), "purchases broadcast to everyone (bt " + bots.map((b) => (b.bts || []).length).join(",") + ")");
   // a1 buys take twice -> cap
@@ -92,7 +94,7 @@ if (ONLY.includes("A")) {
     h.dbg("tp", front(4)); await sleep(350); h.buy(4); await h.wait((x) => x.buys.length > n + 2, 3000); await sleep(200);
     ok(h.buys.slice(n).every((q) => q.ok), "rail + grenades + water bought (" + h.buys.slice(n).map((q) => q.k + ":" + q.ok).join(" ") + ")");
     ok(h.w[wI.rail] === 1 && h.w[9] === IT.rail.mag && h.w[wI.rres] === IT.rail.add && h.w[wI.gren] === IT.gren.n && h.w[wI.water] === 1, "inventory: rail " + h.w[9] + "+" + h.w[wI.rres] + ", gren " + h.w[wI.gren] + ", water " + h.w[wI.water]);
-    ok(h.coins === 300 - IT.vest.price - IT.rail.price - IT.gren.price - IT.water.price, "a0 balance " + h.coins); }
+    ok(h.coins === 300 - ["vest", "rail", "gren", "water"].reduce((s, k) => s + PRb(h, k), 0), "a0 balance " + h.coins); }
   const coinsBefore = bots.map((b) => b.coins);
   ok(bots.every((b) => b.en.size === 0), "still no enemies in the shop");
   // ---- natural end: the server closes the shop after 30 s, everybody leaves together
@@ -196,19 +198,19 @@ if (ONLY.includes("B")) {
   const f0 = front(0); await E(pa, `G.net.dbg('tp', { x: ${f0.x - 0.5}, z: ${f0.z} })`); await E(pb, `G.net.dbg('tp', { x: ${f0.x + 0.5}, z: ${f0.z} })`); await sleep(900);
   { const a = await E(pa, `JSON.stringify(G.shop.lookAt(${SLOTS[0].x}, 0.9, ${SLOTS[0].z}))`); await sleep(150); await pa.screenshot({ path: "shots/shop/b2_aim_A.png" });
     const c = await check(pa); ok(a && a.kind === "item" && a.slot === 0 && !c.ov.length, "A aims at the rail counter, hint clean");
-    await key(pa, "KeyE"); const got = await until(async () => (await CO(pa)) === 300 - IT.rail.price && (await IT2(pa)).rres === IT.rail.add, 3000); const i = await IT2(pa); // coins (reply) and weapons (snapshot) may land a tick apart
+    await key(pa, "KeyE"); const got = await until(async () => (await CO(pa)) === 300 - PRb(bots[0], "rail") && (await IT2(pa)).rres === IT.rail.add, 3000); const i = await IT2(pa); // coins (reply) and weapons (snapshot) may land a tick apart
     ok(got && i.own[2] === 1 && i.rres === IT.rail.add, "A: [E] -> rail bought (" + (await CO(pa)) + " left, reserve " + i.rres + ")"); }
-  { await E(pb, `G.shop.lookAt(${SLOTS[0].x}, 0.9, ${SLOTS[0].z})`); await E(pb, "G.shop.use()"); const got = await until(async () => (await CO(pb)) === 150 - IT.rail.price, 3000);
-    ok(got && (await CO(pa)) === 300 - IT.rail.price, "B bought the same rail with its own coins (" + (await CO(pb)) + "), A's balance untouched");
+  { await E(pb, `G.shop.lookAt(${SLOTS[0].x}, 0.9, ${SLOTS[0].z})`); await E(pb, "G.shop.use()"); const got = await until(async () => (await CO(pb)) === 150 - PRb(bots[0], "rail"), 3000);
+    ok(got && (await CO(pa)) === 300 - PRb(bots[0], "rail"), "B bought the same rail with its own coins (" + (await CO(pb)) + "), A's balance untouched");
     const fa = (await NI(pa)).feed.join(" | "); ok(/КУПИЛ/.test(fa), "A sees B's purchase in the feed"); }
   { bots.forEach((b, i) => b.dbg("tp", { x: SLOTS[1].x - 0.6 + i * 0.6, z: SLOTS[1].z + 1.3 })); await sleep(500); bots.forEach((b) => b.buy(1)); await until(() => bots.every((b) => b.buys && b.buys.length), 3000);
-    ok(bots.every((b) => b.buys[0].ok && b.coins === 60 - IT.vest.price), "3 bots bought the same vest (" + bots.map((b) => b.coins).join(",") + ")"); }
-  { await E(pb, "G.shop.buy(3)"); await sleep(600); const fb = (await NI(pb)).feed.join(" | "); ok(/ПОДОЙДИ БЛИЖЕ/.test(fb) && (await CO(pb)) === 150 - IT.rail.price, "B: far counter -> ПОДОЙДИ БЛИЖЕ (server check), coins unchanged"); }
+    ok(bots.every((b) => b.buys[0].ok && b.coins === 60 - PRb(b, "vest")), "3 bots bought the same vest (" + bots.map((b) => b.coins).join(",") + ")"); }
+  { await E(pb, "G.shop.buy(3)"); await sleep(600); const fb = (await NI(pb)).feed.join(" | "); ok(/ПОДОЙДИ БЛИЖЕ/.test(fb) && (await CO(pb)) === 150 - PRb(bots[0], "rail"), "B: far counter -> ПОДОЙДИ БЛИЖЕ (server check), coins unchanged"); }
   // leave together
   await E(pa, "G.net.dbg('shopend')");
   const outA = await until(async () => !(await SI(pa)).active, 9000), outB = await until(async () => !(await SI(pb)).active, 2000);
   { const a = await NI(pa), b = await NI(pb); ok(outA && outB && a.ti === b.ti && a.ti !== SHOP_TI && a.hashOk && b.hashOk, "both left the shop into the same zone " + a.ti); }
-  ok((await CO(pa)) === 300 - IT.rail.price && (await IT2(pa)).rres === IT.rail.add, "coins + rail kept after the shop");
+  ok((await CO(pa)) === 300 - PRb(bots[0], "rail") && (await IT2(pa)).rres === IT.rail.add, "coins + rail kept after the shop");
   await sleep(600); await pa.screenshot({ path: "shots/shop/b3_after_A.png" });
   // LOST TAPE in co-op: look + E
   { await E(pa, "G.net.dbg('tape', { d: 1.6 })"); const t = await until(async () => (await NI(pa)).tape, 4000); await sleep(1200);
@@ -282,8 +284,8 @@ if (ONLY.includes("C")) {
     const f = front(i); await ev(`G.P.x = ${f.x}; G.P.z = ${f.z}; G.P.y = 0; G.step(0.05)`);
     const aim = await ev(`JSON.stringify(G.shop.lookAt(${SLOTS[i].x}, 0.9, ${SLOTS[i].z}))`); await ev("G.step(0.05)");
     await page.screenshot({ path: `shots/shop/c2_aim${i}_${SL[i]}.png` });
-    const c = await check(page); const okb = await ev("G.shop.use()"); await ev("G.step(0.05)"); spent += IT[SL[i]].price;
-    ok(aim && aim.kind === "item" && aim.slot === i && okb && (await coins()) === 1000 - spent && !c.ov.length, "aim + E: " + SL[i] + " bought for " + IT[SL[i]].price + " (hint clean, " + (await coins()) + " left)");
+    const c = await check(page); const pr = G.shopPrice(SL[i], (await ev("JSON.stringify(G.shop.offer())")).ds); const okb = await ev("G.shop.use()"); await ev("G.step(0.05)"); spent += pr; // this visit's УЦЕНКА counter is 20% off
+    ok(aim && aim.kind === "item" && aim.slot === i && okb && (await coins()) === 1000 - spent && !c.ov.length, "aim + E: " + SL[i] + " bought for " + pr + " (hint clean, " + (await coins()) + " left)");
   }
   let it = await I();
   ok(it.own[1] === 1 && it.mags[1] === IT.shotgun.mag && it.sres + it.mags[1] === IT.shotgun.add && it.own[2] === 1 && it.mags[2] === IT.rail.mag && it.rres === IT.rail.add && it.armor === IT.vest.n && it.take === 1 && it.gren === IT.gren.n && it.water === 1, "inventory: rail " + it.mags[2] + "+" + it.rres + ", armour " + it.armor + ", take " + it.take + ", gren " + it.gren + ", water " + it.water);

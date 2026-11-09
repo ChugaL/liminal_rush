@@ -21,12 +21,19 @@ const LOC = {
     gren: { name: "СТАТИК-ГРАНАТЫ ×3", short: "ГРАНАТА", desc: "РАЗРЯД ЗАМЕДЛЯЕТ ВРАГОВ · КЛАВИША G", more: "+3 ГРАНАТЫ", tag: "ГРАНАТЫ" },
     water: { name: "МИНДАЛЬНАЯ ВОДА", short: "ВОДА", desc: "САМА ВЫПЬЕТСЯ ПРИ HP НИЖЕ 35 · +40 HP", more: "+1 БУТЫЛКА", tag: "ВОДА" },
     bazooka: { name: "РПГ", short: "РПГ", desc: "1 В МАГАЗИНЕ + 6 В ЗАПАСЕ · КЛАВИША 4", more: "+12 РАКЕТ В ЗАПАС", tag: "РПГ", res: "ЗАПАС" },
+    soda: { name: "ГАЗВОДА", short: "ГАЗВОДА", desc: "", more: "", tag: "ГАЗВОДА" },
     tape: { name: "ПОТЕРЯННАЯ КАССЕТА", short: "КАССЕТА", desc: "ПАУЗА: ВРАГИ ЗАМИРАЮТ НА 3 С", act: "ВКЛЮЧИТЬ" },
   },
   buy: {
     ok: "КУПЛЕНО", coins: "НЕ ХВАТАЕТ КОИНОВ", cap: "УЖЕ МАКСИМУМ", closed: "МАГАЗИН ЗАКРЫТ", far: "ПОДОЙДИ БЛИЖЕ",
     dead: "СЕЙЧАС НЕЛЬЗЯ", item: "ТОВАР НЕДОСТУПЕН", busy: "ПОДОЖДИ", have: "ЕСТЬ", max: "МАКС", need: "НУЖНО",
-    other: "КУПИЛ", price: (n) => n + " ◉",
+    other: "КУПИЛ", price: (n) => n + " ◉", drunk: "ГАЗВОДА ЕЩЁ ДЕЙСТВУЕТ", sale: "УЦЕНКА",
+  },
+  // АВТОМАТ ГАЗВОДЫ: syrups in BALANCE.items.soda.syrups order; `stat` names what the syrup boosts
+  soda: {
+    machine: "АВТОМАТ ГАЗВОДЫ", sign: "ГАЗВОДА", worn: "ГАЗВОДА ВЫДОХЛАСЬ",
+    syrups: [{ name: "ТАРХУН", stat: "СТРЕЛЬБА" }, { name: "ДЮШЕС", stat: "СКОРОСТЬ" }, { name: "ВИШНЯ", stat: "УРОН" }, { name: "КРЕМ-СОДА", stat: "УРОН ПО ТЕБЕ" }],
+    zones: (n) => "НА " + n + " " + (n % 10 === 1 && n % 100 !== 11 ? "ЗОНУ" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "ЗОНЫ" : "ЗОН"),
   },
   used: { water: "МИНДАЛЬНАЯ ВОДА: +40 HP", take: "ВТОРОЙ ДУБЛЬ: +40 HP", vest: "БРОНЕЖИЛЕТ РАЗРУШЕН", railOut: "РЕЛЬСОТРОН РАЗРЯЖЕН", bazookaOut: "РПГ РАЗРЯЖЕН" },
   coins: { zone: "ЗОНА", kill: "УБИЙСТВО", tape: "КАССЕТА", boss: "БОСС", run: "КОИНЫ ЗАБЕГА", lost: "КОИНЫ И ПРЕДМЕТЫ СГОРЕЛИ" },
@@ -46,6 +53,8 @@ const LOC = {
     med: { n: "МЕДИЦИНА", s: "МЕД", d: "ЛЕЧЕНИЕ АПТЕЧКИ +4%" },
     got: "УЛУЧШЕНИЕ ПОЛУЧЕНО",
   },
+  // the browser refused to capture the mouse (e.g. Chromium throttles repeated pointer lock requests)
+  lockFail: "КУРСОР НЕ ЗАХВАЧЕН · НАЖМИТЕ ЕЩЁ РАЗ",
 };
 // "[E] NAME — PRICE" pieces for the aim hint
 function locPrice(n) { return LOC.buy.price(n | 0); }

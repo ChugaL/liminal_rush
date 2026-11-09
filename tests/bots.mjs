@@ -66,9 +66,11 @@ async function doZone(cmd, a, kind, ms = 15000) {
 if (!ONLY || ONLY.includes("zones")) {
   for (const ti of [1, 2, 3, 4, 5, 0]) { const r = await doZone("zone", { ti }, "shift"); ok(r && r.same && r.c.hashOk && !r.c.bad.length, `zone ${ti}: all 5 swapped, hash ok, safe positions ${r ? JSON.stringify(r.c.bad) : "timeout"}`); }
   const fl = await doZone("wave", {}, "flood", 30000); ok(fl && fl.zn.ti === 6 && fl.same && !fl.c.bad.length, "tidal wave -> flooded zone 6 synced");
-  const sf = await doZone("skip", {}, "surface", 40000).catch(() => null);
-  const sf2 = sf || (await (async () => { const b = bots[1], e0 = b.events.length; const zn = await waitEv(b, (e) => e.e === "zn" && e.k === "surface", 40000, e0); return zn ? { zn, same: true, c: { bad: [] } } : null; })());
-  ok(sf2 && sf2.zn.ti !== 6, "surfaced from flood -> zone " + (sf2 && sf2.zn.ti));
+  // NEXT ZONE while the zone is flooded surfaces early (idle() would wait for the flood to end on its own)
+  const b = bots[1], e0 = b.events.length, t0 = Date.now(); dbg(b, "skip");
+  const zn = await waitEv(b, (e) => e.e === "zn" && e.k === "surface", 9000, e0), zs = zn && (await waitEv(b, (e) => e.e === "zs" && e.at === zn.at, 8000, e0));
+  if (zs) { await sleep(450); zoneSeen.add(zn.ti); }
+  ok(zs && zn.ti !== 6 && bots.every((q) => q.ti === zn.ti) && !checkReloc(b, zn).bad.length && Date.now() - t0 < 6000, "skip surfaces from the flood -> zone " + (zn && zn.ti) + " in " + (Date.now() - t0) + " ms");
 }
 // ---------- boss: scaling, enrage, kill, results, next loop ----------
 if (!ONLY || ONLY.includes("boss")) {

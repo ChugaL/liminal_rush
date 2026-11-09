@@ -1,7 +1,7 @@
 // ===== co-op networking: connection, clock sync, reconnection (screens live in 17_screens.js) =====
 // Solo mode never touches this module: no socket is opened until CREATE / JOIN is pressed.
 const NET = { on: false, ws: null, url: "", state: "off", room: null, id: 0, token: "", code: "", host: false, leaving: false,
-  off: 0, offS: 0, rtt: 0, samples: [], lastMsg: 0, pingT: 0, pingN: 0, run: false, recon: null, err: "", debug: false, sentB: 0, recvB: 0, kbIn: 0, kbT: 0 };
+  off: 0, offS: 0, rtt: 0, samples: [], lastMsg: 0, pingT: 0, pingN: 0, run: false, recon: null, err: "", debug: false, dbgState: null, sentB: 0, recvB: 0, kbIn: 0, kbT: 0 };
 function sNow() { return performance.now() + NET.offS; }
 function netUrl(addr) {
   let a = String(addr || "").trim(); if (!a) a = location.protocol.startsWith("http") ? location.host : "localhost:" + NETCFG.port;
@@ -78,6 +78,7 @@ function netMsg(m) {
       return;
     }
     case "msg": { if (aboutMe(m.k, m.n)) return; const t = localizeMsg(m.k, m.n, m.txt); hudFeed(t); if (S.mode === "lobby" && UI.scr === "lobby") toast(t, PAL.yel); return; }
+    case "dbgs": NET.dbgState = m; return; // co-op debug toggles (server-owned) for the debug menu
     case "lk": lookTakenMsg(m); return;
     case "grid": coopGrid(m); return;
     case "kf": coopKeyframe(m); return;

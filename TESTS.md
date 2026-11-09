@@ -4,6 +4,9 @@
 ```bash
 node --test tests/upgrade-session.cjs tests/text-render.cjs  # session upgrades and pixel-exact cached HUD text
 node --test tests/debug-menu.cjs tests/coop-actions.cjs      # F2/Esc, курсор, права читов; V=RUSH, СКМ=метка
+node --test tests/debug-commands.cjs                        # контракт DEBUG-меню: группы, уникальные команды, сервер знает каждую, защита сцены, пропуск, bleed
+node --test tests/boss-dead-player.cjs                       # соло: Архонт не продолжает залп по погибшему игроку
+node --test tests/soda-shop.cjs                             # автомат газводы: сироп, 3 зоны, один стакан, цена УЦЕНКИ, offerPick без повторов, серверная покупка
 node --test tests/touch-input.cjs                           # сенсор: мёртвая зона, 8 направлений, гистерезис, масштаб обзора, раскладка
 node tests/debug-browser.mjs                               # Chromium: настоящий Pointer Lock и кнопки читов; сам запускает debug-сервер на 8197
 node tests/touch_browser.mjs                               # Chromium 844x390, ?touch: старт без pointer lock, ник/код, контекстные кнопки, лёгкая графика, стик/обзор/огонь/прыжок/подкат/E/R/оружие/граната/АВТО/автоогонь/пауза, shots/touch/

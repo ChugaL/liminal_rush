@@ -50,7 +50,7 @@ function railTrace(ox, oy, oz, dx, dy, dz, pierce, maxD, fat) {
 // one rail shot from the local player. apply = solo (deal damage); in co-op the server resolves hits, this only draws
 function railShot(w, ex, ey, ez, dx, dy, dz, apply) {
   WP.lastShot = S.time; WP.shots++; muzzleWorld(_mw); camBasis(CB);
-  const r = railTrace(ex, ey, ez, dx, dy, dz, w.pierce, 90, w.fat); let anyHit = false, anyKill = false; const dm = upMul(UPG, "dmg");
+  const r = railTrace(ex, ey, ez, dx, dy, dz, w.pierce, 90, w.fat); let anyHit = false, anyKill = false; const dm = upMul(UPG, "dmg") * sodaMul(WP, "dmg");
   for (const h of r.hits) { const hx = ex + dx * h.t, hy = ey + dy * h.t, hz = ez + dz * h.t; anyHit = true;
     railSliceFX(hx, hy, hz, dx, dy, dz, h.head);
     if (!apply) continue;
@@ -97,7 +97,7 @@ function updateRockets(dt) {
   }
 }
 function rocketBlastSP(g) {
-  const w = WEAPONS[3], L = S.L, dm = upMul(UPG, "dmg"); let hit = false, kill = false;
+  const w = WEAPONS[3], L = S.L, dm = upMul(UPG, "dmg") * sodaMul(WP, "dmg"); let hit = false, kill = false;
   for (const e of EN.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = rocketDamage(L, g, e.x, y, e.z, 0.35, e) * dm; if (!dmg) continue;
     const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hit = true;
     if (hitEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, w.kb, false, e.x, y, e.z)) kill = true; }
@@ -135,7 +135,7 @@ function updateGrens(dt) {
 }
 // solo blast: small damage + slow for regular enemies in radius with line of sight; BONE ARCHON: much less of both
 function grenBlastSP(g) {
-  const G = BALANCE.grenade, L = S.L, tg = [], dm = upMul(UPG, "dmg");
+  const G = BALANCE.grenade, L = S.L, tg = [], dm = upMul(UPG, "dmg") * sodaMul(WP, "dmg");
   for (const e of EN.slice()) {
     if (e.dead) continue; const ex = e.x - g.x, ey = e.y + 1 - g.y, ez = e.z - g.z, d = Math.hypot(ex, ey, ez); if (d > G.radius) continue;
     const dl = d || 1; if (d > 0.4 && rayLevel(L, g.x, g.y, g.z, ex / dl, ey / dl, ez / dl, d) < d - 0.3) continue;

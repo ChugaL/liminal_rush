@@ -3,9 +3,9 @@
 function wFull(w, k) {
   const I = BALANCE.items[k]; if (!I || !w) return true;
   switch (k) { case "shotgun": return !!w.own[1] && w.sres >= I.cap; case "rail": return !!w.own[2] && (w.rres | 0) >= I.cap; case "bazooka": return !!w.own[3] && (w.rres3 | 0) >= I.cap; case "gren": return (w.gren | 0) >= I.cap; case "water": return (w.water | 0) >= I.cap;
-    case "vest": return (w.armor || 0) >= I.cap - 0.5; case "take": return (w.take | 0) >= I.cap; } return true;
+    case "vest": return (w.armor || 0) >= I.cap - 0.5; case "take": return (w.take | 0) >= I.cap; case "soda": return (w.soda | 0) > 0 && (w.sodaZ | 0) > 0; } return true;
 }
-function wGive(w, k) {
+function wGive(w, k, sy) { // sy: syrup index of this shop visit (soda only)
   if (wFull(w, k)) return false; const I = BALANCE.items[k];
   switch (k) {
     case "shotgun": if (!w.own[1]) { w.own[1] = 1; w.mags[1] = I.mag; w.sres = I.add - I.mag; } else w.sres = Math.min(I.cap, w.sres + I.add); return true;
@@ -15,8 +15,20 @@ function wGive(w, k) {
     case "water": w.water = Math.min(I.cap, (w.water | 0) + I.n); return true;
     case "vest": w.armor = Math.min(I.cap, (w.armor || 0) + I.n); return true;
     case "take": w.take = 1; return true;
+    case "soda": if (!(Number.isInteger(sy) && sy >= 0 && sy < I.syrups.length)) return false; w.soda = sy + 1; w.sodaZ = I.zones; return true;
   }
   return false;
 }
+// АВТОМАТ ГАЗВОДЫ: pseudo slot after the counters ({t:"buy", s: SODA_SLOT}); w.soda = syrup index + 1 (0 = none), w.sodaZ = zones left
+const SODA_SLOT = BALANCE.shopSlots.length;
+function shopSlotKey(slot) { return slot === SODA_SLOT ? "soda" : BALANCE.shopSlots[slot]; }
+function sodaMul(w, k) { if (!w || !((w.soda | 0) > 0) || !((w.sodaZ | 0) > 0)) return 1; const s = BALANCE.items.soda.syrups[(w.soda | 0) - 1]; return s && s[0] === k ? s[1] : 1; }
+// one survived zone (same rule as the zone coins): true when the glass has just worn off
+function sodaZone(w) { if (!w || !((w.soda | 0) > 0)) return false; w.sodaZ = Math.max(0, (w.sodaZ | 0) - 1); if (w.sodaZ > 0) return false; w.soda = 0; return true; }
+// УЦЕНКА: the marked-down counter `ds` of this visit sells for BALANCE.shop.sale less (whole coins); the machine is never marked down
+function shopPrice(k, ds) { const I = BALANCE.items[k]; if (!I) return 0; return Number.isInteger(ds) && ds >= 0 && BALANCE.shopSlots[ds] === k ? Math.round(I.price * (1 - BALANCE.shop.sale)) : I.price; }
+// per-visit offer: a random index in [0, n) that differs from the previous visit's (r in [0, 1))
+function offerPick(prev, n, r) { if (n <= 1) return 0; if (!(Number.isInteger(prev) && prev >= 0 && prev < n)) return Math.min(n - 1, Math.floor(r * n));
+  return (prev + 1 + Math.min(n - 2, Math.floor(r * (n - 1)))) % n; }
 function wGiveRail(w) { return wGive(w, "rail"); }
 function wGiveGren(w) { return wGive(w, "gren"); }

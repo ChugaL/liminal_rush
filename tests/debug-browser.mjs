@@ -38,12 +38,15 @@ try {
   await page.waitForFunction(() => G.ui.scr === "debug" && document.pointerLockElement === null);
   assert.equal(await page.evaluate(() => G.S.mode), "pause");
 
-  // Click the drawn canvas control, rather than injecting an API action.
-  const coins = await page.evaluate(() => {
-    const item = G.ui.items().find((item) => item.id === "dbg_coins");
-    return { x: (item.x + item.w / 2) * G.ui.UI.k, y: (item.y + item.h / 2) * G.ui.UI.k };
-  });
-  await page.mouse.click(coins.x, coins.y);
+  // Click the drawn canvas controls (PLAYER tab, then +100), rather than injecting an API action.
+  for (const id of ["dbgt_player", "dbg_coins"]) {
+    await page.waitForFunction((id) => G.ui.items().some((item) => item.id === id && !item.dis), id);
+    const at = await page.evaluate((id) => {
+      const item = G.ui.items().find((item) => item.id === id);
+      return { x: (item.x + item.w / 2) * G.ui.UI.k, y: (item.y + item.h / 2) * G.ui.UI.k };
+    }, id);
+    await page.mouse.click(at.x, at.y);
+  }
   await page.waitForFunction(() => G.coins.get() === 100);
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => G.S.mode === "play" && G.ui.scr === null && document.pointerLockElement !== null);
@@ -89,10 +92,11 @@ try {
   assert.equal(await page.evaluate(() => G.net.NET.debug), true);
   await page.keyboard.press("F2");
   await page.waitForFunction(() => G.ui.scr === "debug");
+  await pressWhen(page, "dbgt_player");
   await pressWhen(page, "dbg_coins");
   await page.waitForFunction(() => G.coins.get() >= 100);
-  await pressWhen(page, "dbg_rail");
-  await page.waitForFunction(() => G.items().own[2] === 1);
+  await pressWhen(page, "dbg_kit");
+  await page.waitForFunction(() => G.items().own[2] === 1 && G.items().own[3] === 1);
   await page.keyboard.press("F2");
   await page.waitForFunction(() => G.S.mode === "play" && G.ui.scr === null && document.pointerLockElement !== null);
   assert.deepEqual(errors, []);

@@ -153,8 +153,11 @@ function updateBoss(dt) {
     } else { bossLaserOff(b); b.state = "idle"; b.st = 0; b.next = en ? rand(0.6, 1.1) : rand(1.2, 2.0); b.lzAt = b.t + (en ? BL.cdEnr : BL.cd); }
   } else if (b.state === "volley") {
     const N = en ? 10 : 7, iv = en ? 0.12 : 0.17;
-    b.volT -= dt; if (b.vol < N && b.volT <= 0 && b.st > 0.35) { b.vol++; b.volT = iv; fireball(b); }
-    if (b.vol >= N && b.st > 0.35 + N * iv + 0.4) { b.state = "idle"; b.st = 0; b.next = en ? rand(0.6, 1.0) : rand(1.1, 1.8); }
+    if (P.dead) { b.state = "idle"; b.st = 0; b.next = 2; } // the player died: the volley stops like the laser (the server only aims at targetable players)
+    else {
+      b.volT -= dt; if (b.vol < N && b.volT <= 0 && b.st > 0.35) { b.vol++; b.volT = iv; fireball(b); }
+      if (b.vol >= N && b.st > 0.35 + N * iv + 0.4) { b.state = "idle"; b.st = 0; b.next = en ? rand(0.6, 1.0) : rand(1.1, 1.8); }
+    }
   } else if (b.state === "summon") {
     if (b.st > 0.7 && !b.summoned) { b.summoned = true; const n = en ? 7 : 5; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, rr = rand(5, 9), x = Math.floor(28 + Math.cos(a) * rr), z = Math.floor(28 + Math.sin(a) * rr); if (!S.noSpawn && S.L.free(x, z)) spawnEnemy(Math.random() < 0.35 ? 1 : 0, x + 0.5, z + 0.5, true); } S.flash = 0.25; S.flashCol = [1, 0.2, 0.1]; }
     if (b.st > 1.6) { b.summoned = false; b.state = "idle"; b.st = 0; b.next = rand(0.8, 1.4); }

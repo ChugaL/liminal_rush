@@ -1,133 +1,126 @@
+// Contract between the grouped debug menu (client) and the authoritative server debug commands.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
+const G = require("../server/shared");
+const { Run } = require("../server/sim");
 
-function game() {
-  const calls = [], packets = [], toasts = [];
-  const record = (name) => (...args) => calls.push([name, ...args]);
-  const context = vm.createContext({
-    S: { mode: "play", L: {}, ti: 2, fps: 60, coins: 17,
-      cyc: { next: 16, count: 5, waveAt: 6, bossAt: 8 }, boss: { hp: 80, max: 100 } },
-    P: { dead: false }, NET: { on: false, run: false, debug: false }, SCREENS: {},
-    EN: [{ id: 1 }, { id: 2 }], PAL: { amb: "amber", grnL: "green" },
-    netSend: (packet) => packets.push(JSON.parse(JSON.stringify(packet))),
-    toast: (message) => toasts.push(message), bar: () => 7, doShift: record("shift"),
-    G: { hold: record("hold"), spawn: record("spawn"), wave: record("wave"), boss: record("boss"),
-      shop: { force: record("shop"), exit: record("shopend") },
-      tape: { spawn: record("tape"), force: record("tapeforce") },
-      coins: { set: record("coins") }, give: record("give"), hurt: record("hurt"),
-      net: { aim: record("aim"), freeYaw: record("yaw") }, setLevel: record("level") },
-  });
-  context.killEnemy = (enemy, ...args) => {
-    calls.push(["kill", enemy.id, ...args]);
-    context.EN.splice(context.EN.indexOf(enemy), 1);
-  };
-  const sources = ["25_debug.js", "25a_debug_commands.js"].map((name) =>
-    fs.readFileSync(path.join(__dirname, "..", "src", name), "utf8"));
-  vm.runInContext(sources.join("\n") + "\nthis.api = { DEBUG_ACTIONS, DEBUG_COMMANDS, debugLegacyAction, debugLegacyCanAct };", context);
-  return { context, calls, packets, toasts, ...context.api };
+const root = path.join(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const serverSrc = read("server.js");
+const debugSrc = serverSrc.slice(serverSrc.indexOf("function debugCmd("), serverSrc.indexOf("// ---------------- main loop"));
+const serverCmds = new Set([...debugSrc.matchAll(/case "(\w+)"/g)].map((m) => m[1]));
+
+function menu() {
+  const ctx = vm.createContext({ SCREENS: {}, S: { ti: 0, boss: null }, NET: { dbgState: null }, TAPE: { force: false }, DEBUG_MENU: null });
+  vm.runInContext(read("src/25_debug.js") + "\n;globalThis.out = { DEBUG_COMMANDS, DEBUG_GROUPS, DEBUG_KIT };", ctx);
+  return ctx.out;
 }
 
-const packets = {
-  godOn: ["god", { on: true }], godOff: ["god", { on: false }],
-  godAllOn: ["godall", { on: true }], godAllOff: ["godall", { on: false }],
-  spawnOn: ["nospawn", { on: false }], spawnOff: ["nospawn", { on: true }],
-  hold: ["hold", { on: true }], release: ["hold", { on: false }],
-  clear: ["killall", {}], kill: ["killall", {}], spawn: ["spawn", { n: 3, d: 6 }], skip: ["skip", {}],
-  wave: ["wave", {}], boss: ["boss", {}], bosshp: ["bosshp", { f: 0.5 }], cycle: ["cycle", {}],
-  shop: ["shop", { now: 1 }], shopend: ["shopend", {}], tape: ["tape", { d: 4 }],
-  tapeforce: ["tapeforce", { on: true }], coins: ["coins", { d: 100 }],
-  hurt: ["hurt", { a: 10 }], down: ["down", {}], downall: ["downall", {}],
-  bleed: ["bleed", { t: 0.2 }], results: ["results", {}], rush: ["rush", {}],
-  level0: ["zone", { ti: 0 }], level6: ["zone", { ti: 6 }], level7: ["zone", { ti: 7 }],
-};
+function serverDebug() {
+  const ctx = vm.createContext({ G, fin: (v, a, b) => Number.isFinite(v) && v >= a && v <= b });
+  vm.runInContext(debugSrc + "\n;globalThis.debugCmd = debugCmd;", ctx);
+  return ctx.debugCmd;
+}
 
-test("all 34 existing commands follow the twelve quick actions with working callbacks", () => {
-  const g = game();
-  assert.equal(g.DEBUG_ACTIONS.length, 46);
-  assert.equal(g.DEBUG_COMMANDS.length, 34);
-  assert.deepEqual(Array.from(g.DEBUG_ACTIONS.slice(0, 12), (row) => row[0]),
-    ["godOn", "godOff", "spawnOff", "spawnOn", "clear", "coins", "rail", "bazooka", "archon", "cassette", "wave", "zone"]);
-  const expected = new Set([...Object.keys(packets), "kit", "aim", "yaw", "info"]);
-  assert.deepEqual(new Set(Array.from(g.DEBUG_COMMANDS, (row) => row[0])), expected);
-  for (const [id, , , , execute, available] of g.DEBUG_ACTIONS.slice(12)) {
-    assert.equal(typeof execute, "function", id);
-    assert.equal(available(), true, id);
+const runStub = (extra = {}) => Object.assign({
+  cyc: { count: 0, waveAt: 3, bossAt: 8, next: 20 }, steps: 100, shopIn: 0, en: [],
+  bar: () => 6, ensureLead() { this.led = (this.led || 0) + 1; }, schedZone(ti) { this.zoned = ti; },
+}, extra);
+
+test("every menu command has a unique id, a known group, a short label and a way to run", () => {
+  const { DEBUG_COMMANDS, DEBUG_GROUPS } = menu();
+  const groups = DEBUG_GROUPS.map((g) => g.id);
+  assert.deepEqual(JSON.parse(JSON.stringify(groups)), ["diag", "level", "player", "enemy", "boss", "render", "sound", "net"]);
+  assert.equal(new Set(DEBUG_COMMANDS.map((d) => d.id)).size, DEBUG_COMMANDS.length, "duplicate ids");
+  for (const g of groups) assert(DEBUG_COMMANDS.some((d) => d.group === g), "empty group " + g);
+  for (const d of DEBUG_COMMANDS) {
+    assert(groups.includes(d.group), d.id);
+    assert(d.label.length > 0 && d.label.length <= 16, "label too long: " + d.label);
+    assert.equal(d.label, d.label.toUpperCase(), d.id);
+    if (!d.coop) assert.equal(typeof d.solo, "function", "solo command without a solo operation: " + d.id);
+    else assert(d.cmd || d.packets || d.solo, d.id);
+    if (d.on) assert.equal(typeof d.on, "function", d.id);
+  }
+  for (const g of DEBUG_GROUPS) assert(g.label.length <= 7, "tab label too long: " + g.label);
+});
+
+test("no two buttons send the same server command", () => {
+  const { DEBUG_COMMANDS } = menu();
+  const seen = new Set();
+  for (const d of DEBUG_COMMANDS.filter((x) => x.cmd && typeof x.args !== "function")) {
+    const key = d.cmd + JSON.stringify(d.args || {});
+    assert(!seen.has(key), "duplicate command: " + d.id);
+    seen.add(key);
   }
 });
 
-for (const key of [...Object.keys(packets), "kit", "aim", "yaw", "info"]) {
-  test("existing command " + key + " dispatches its multiplayer operation", () => {
-    const g = game(); Object.assign(g.context.NET, { on: true, run: true, debug: true });
-    const row = g.DEBUG_ACTIONS.find((action) => action[0] === "legacy_" + key);
-    assert.equal(row[4](), true);
-    if (key === "kit") {
-      assert.deepEqual(g.packets, ["shotgun", "rail", "gren", "vest", "water", "take"].map((k) => ({ t: "dbg", cmd: "items", k })));
-    } else if (packets[key]) {
-      const [cmd, args] = packets[key]; assert.deepEqual(g.packets, [{ ...args, t: "dbg", cmd }]);
-    } else {
-      assert.deepEqual(g.packets, []);
-      if (key === "info") assert.match(g.toasts[0], /^COOP/);
-      else assert.deepEqual(g.calls, [[key]]);
+test("every co-op packet maps to a server debug command", () => {
+  const { DEBUG_COMMANDS, DEBUG_KIT } = menu();
+  for (const d of DEBUG_COMMANDS) {
+    if (d.cmd) assert(serverCmds.has(d.cmd), `${d.id}: server has no "${d.cmd}"`);
+    if (d.packets) for (const m of d.packets()) assert(serverCmds.has(m.cmd), d.id + " -> " + m.cmd);
+    const args = typeof d.args === "function" ? d.args() : d.args;
+    if (args) assert(!("t" in args) && !("cmd" in args), d.id + ": argument collides with the packet envelope");
+  }
+  assert(serverCmds.has("state"), "the menu asks for toggle state when it opens");
+  for (const k of DEBUG_KIT) assert.equal(G.wGive(G.newWeapons(), k), true, "server cannot give " + k);
+  assert.match(serverSrc, /t: "dbgs"/, "server answers with toggle state");
+  assert.match(read("src/14_net.js"), /case "dbgs":/, "client stores toggle state");
+});
+
+test("server scene commands never stack on a pending change, wave, boss, shop, results or defeat", () => {
+  const debugCmd = serverDebug(), p = {};
+  for (const busy of [{ pend: { kind: "shift" } }, { wave: { phase: 1 } }, { bseq: {} }, { results: {} }, { shop: { end: 900 } }, { defeat: {} }]) {
+    const name = Object.keys(busy)[0];
+    for (const m of [{ cmd: "zone", ti: 2 }, { cmd: "wave" }, { cmd: "boss", kind: "cassette" }, { cmd: "shop", now: 1 }]) {
+      const run = runStub(busy);
+      debugCmd({ arr: [p] }, run, p, m);
+      assert.equal(run.zoned, undefined, name + " " + m.cmd);
+      assert.equal(run.cyc.next, 20, name + " " + m.cmd);
+      assert.equal(run.cyc.count, 0, name + " " + m.cmd);
+      assert.equal(run.bossForce, undefined, name + " " + m.cmd);
     }
-  });
-}
-
-const soloCalls = {
-  hold: [["hold", true]], release: [["hold", false]], spawn: [["spawn", 3]], skip: [["shift"]],
-  wave: [["wave"]], boss: [["boss"]], shop: [["shop", true]], shopend: [["shopend"]],
-  tape: [["tape", 4]], tapeforce: [["tapeforce", true]], coins: [["coins", 117]],
-  kit: ["shotgun", "rail", "gren", "vest", "water", "take"].map((k) => ["give", k]),
-  hurt: [["hurt", 10]], down: [["hurt", 999]], downall: [["hurt", 999]],
-  aim: [["aim"]], yaw: [["yaw"]], level0: [["level", 0]], level6: [["level", 6]], level7: [["level", 7]],
-  kill: [["kill", 1, 0, 0, false], ["kill", 2, 0, 0, false]],
-};
-
-test("all existing commands retain solo effects, including clear versus ordinary deaths", () => {
-  for (const [key] of game().DEBUG_COMMANDS) {
-    const g = game(); assert.equal(g.debugLegacyAction(key), true, key);
-    assert.deepEqual(g.packets, [], key);
-    assert.deepEqual(g.calls, soloCalls[key] || [], key);
-    if (["godOn", "godAllOn", "godOff", "godAllOff"].includes(key)) assert.equal(g.context.S.god, key.endsWith("On"));
-    if (["spawnOn", "spawnOff"].includes(key)) assert.equal(g.context.S.noSpawn, key === "spawnOff");
-    if (["clear", "kill"].includes(key)) assert.equal(g.context.EN.length, 0);
-    if (key === "bosshp") assert.equal(g.context.S.boss.hp, 50);
-    if (key === "skip") assert.equal(g.context.S.cyc.next, 8);
-    if (key === "cycle") assert.deepEqual(JSON.parse(JSON.stringify(g.context.S.cyc)), { next: 16, count: 0, waveAt: 90, bossAt: 99 });
-    if (["bleed", "results", "rush"].includes(key)) assert.deepEqual(g.toasts, ["CO-OP ONLY"]);
-    if (key === "info") assert.match(g.toasts[0], /^SOLO/);
   }
+  const zone = runStub(); debugCmd({ arr: [p] }, zone, p, { cmd: "zone", ti: 2 }); assert.equal(zone.zoned, 2);
+  const wave = runStub(); debugCmd({ arr: [p] }, wave, p, { cmd: "wave" }); assert.deepEqual([wave.cyc.count, wave.cyc.next], [2, 7]);
+  const boss = runStub(); debugCmd({ arr: [p] }, boss, p, { cmd: "boss", kind: "cassette" });
+  assert.deepEqual([boss.bossForce, boss.cyc.count, boss.cyc.next], ["cassette", 7, 7]);
+  const shop = runStub(); debugCmd({ arr: [p] }, shop, p, { cmd: "shop", now: 1 }); assert.deepEqual([shop.shopIn, shop.cyc.next], [1, 7]);
 });
 
-test("all commands respect disabled servers, multiplayer lobby, and dead-player guards", () => {
-  for (const setup of [
-    (g) => Object.assign(g.context.NET, { on: true, run: true, debug: false }),
-    (g) => { Object.assign(g.context.NET, { on: true, run: false, debug: true }); g.context.S.mode = "lobby"; },
-    (g) => { g.context.P.dead = true; },
-  ]) for (const [key] of game().DEBUG_COMMANDS) {
-    const g = game(); setup(g);
-    const before = JSON.stringify({ S: g.context.S, EN: g.context.EN });
-    assert.equal(g.debugLegacyCanAct(key), false, key);
-    assert.equal(g.debugLegacyAction(key), false, key);
-    assert.deepEqual(g.packets, []); assert.deepEqual(g.calls, []); assert.deepEqual(g.toasts, []);
-    assert.equal(JSON.stringify({ S: g.context.S, EN: g.context.EN }), before, key);
-  }
+test("server toggles and bleed use their own arguments", () => {
+  const debugCmd = serverDebug(), a = {}, b = { downed: true, bleed: 30 }, room = { arr: [a, b], byId: (id) => (id === 2 ? b : null) };
+  const run = runStub();
+  debugCmd(room, run, a, { cmd: "godall", on: true });
+  assert.equal(a.god && b.god, true);
+  debugCmd(room, run, a, { cmd: "nospawn", on: true }); assert.equal(run.noSpawn, true);
+  debugCmd(room, run, a, { cmd: "tapeforce", on: false }); assert.equal(run.tapeForce, false);
+  debugCmd(room, run, a, { t: "dbg", cmd: "bleed", p: 2, s: 0.5 }); assert.equal(b.bleed, 0.5);
+  debugCmd(room, run, a, { t: "dbg", cmd: "bleed", p: 2 }); assert.equal(b.bleed, 0.2);
+  debugCmd(room, run, a, { t: "dbg", cmd: "state" });
+  assert.equal(run.zoned, undefined);
+  // a spectator / dead player has no body: body-relative commands are ignored instead of throwing in the handler
+  for (const cmd of ["spawn", "tape", "tp", "hurt"]) assert.doesNotThrow(() => debugCmd(room, run, {}, { cmd, n: 3, x: 5, z: 5 }), cmd);
+  assert.equal(run.en.length, 0);
 });
 
-test("solo pre-run permits original configuration and inspection but rejects run-only operations", () => {
-  const g = game(); g.context.S.mode = "menu"; g.context.S.L = null;
-  for (const key of ["godOn", "godOff", "godAllOn", "godAllOff", "spawnOn", "spawnOff", "aim", "yaw", "info"]) {
-    assert.equal(g.debugLegacyAction(key), true, key);
-  }
-  for (const key of ["hold", "release", "kill", "shop", "down", "level6"]) assert.equal(g.debugLegacyAction(key), false, key);
-  assert.equal(g.debugLegacyAction("unknown"), false);
-});
-
-test("boss health command preserves minimum HP and reports a missing boss", () => {
-  const g = game(); g.context.S.boss.max = 1;
-  assert.equal(g.debugLegacyAction("bosshp"), true); assert.equal(g.context.S.boss.hp, 1);
-  g.context.S.boss = null;
-  assert.equal(g.debugLegacyAction("bosshp"), true); assert.deepEqual(g.toasts, ["NO BOSS"]);
+test("server skip ends the current scene at the next safe boundary", () => {
+  const lead = 100 + G.NETCFG.countdownSteps + 1;
+  const mk = ({ steps = 100, ...extra } = {}) => Object.assign(Object.defineProperty(Object.create(Run.prototype), "steps", { value: steps }), { cyc: { next: 20 }, ensureLead() {} }, extra);
+  for (const blocked of [{ pend: {} }, { bseq: {} }, { results: {} }, { defeat: {} }]) assert.equal(mk(blocked).dbgSkip(), false, JSON.stringify(blocked));
+  { const r = mk({ steps: -5 }); assert.equal(r.dbgSkip(), true, "start countdown"); assert.equal(r.cyc.next, 0, "countdown skip schedules the change on bar 0"); } // tests/shop.mjs skips right after the start
+  const shop = mk({ shop: { end: 900 } });
+  assert.equal(shop.dbgSkip(), true); assert.equal(shop.shop.end, lead + 1);
+  const held = mk({ shop: { end: 900 }, cyc: { next: 20, hold: {} } });
+  assert.equal(held.dbgSkip(), false); assert.equal(held.shop.end, 900);
+  assert.equal(mk({ wave: { phase: 0, end: 900 } }).dbgSkip(), false, "flood cannot be cut");
+  assert.equal(mk({ wave: { phase: 1, end: 900, sched: true } }).dbgSkip(), false, "surface already scheduled");
+  const wave = mk({ wave: { phase: 1, end: 900 } });
+  assert.equal(wave.dbgSkip(), true); assert.equal(wave.wave.end, Math.ceil(lead / 16) * 16);
+  assert.equal(mk({ cyc: { next: 20, hold: {} } }).dbgSkip(), false);
+  const idle = mk();
+  assert.equal(idle.dbgSkip(), true); assert.equal(idle.cyc.next, idle.bar() + 1);
 });

@@ -11,6 +11,7 @@ vm.runInContext(`
 const S = { real: 0 }, NET = {}, CR = {}, SETTINGS = { vhs: false }, TXT = { on: true, boxes: [] };
 const UPGRADE_MAX = 10, UPG = { dmg: 0, spd: 1, resist: 2, rate: 3, regen: 4, jump: 5, luck: 8, med: 9 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function touchCanFullscreen() { return false; } // 26_touch.js is not loaded: the settings list is built at load time
 function drawText(c, t, x, y, s, col, al) { TXT.boxes.push({ t, x: Math.round(x - tw(t, s) * al), y, w: tw(t, s), h: 7 * s }); }
 ${source}
 const c = { fillRect() {} };
