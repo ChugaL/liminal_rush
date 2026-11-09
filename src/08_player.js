@@ -1,6 +1,6 @@
 // ===== input =====
 const IN = { keys: new Set(), hit: new Set(), dx: 0, dy: 0, mouse: false, autoFire: false, wheel: 0, locked: false, touch: false, touchAt: 0, lookAt: 0 };
-const TOUCH = { on: false, mode: "auto", inited: false, ptr: new Map(), keys: new Set(), rotDraw: 0, fsPseudo: false,
+const TOUCH = { on: false, mode: "auto", inited: false, ptr: new Map(), keys: new Set(), rotDraw: 0,
   stick: { active: false, ox: 0, oy: 0, dx: 0, dy: 0, dirs: "" }, safe: { l: 0, r: 0, t: 0, b: 0 } };
 const kd = (c) => IN.keys.has(c), kh = (c) => IN.hit.has(c);
 function clearGameInput() {
@@ -195,17 +195,22 @@ const WEAPONS = [
   // БАЗУКА (LEVEL SHOP item, current run only): 1 rocket loaded + reserve (BALANCE.items.bazooka), normal reload; gone when empty.
   { name: "RPG", rate: 0.8, mag: 1, reload: 2.1, dmg: 450, splashDmg: 270, pellets: 1, spread: 0, heat: 0, kb: 3, shake: 0.4, recoil: 1.2, light: 8, range: 12, tw: 0.04,
     rocket: true, speed: 24, life: 4.5, radius: 4.5, bossMul: 0.6 },
+  // АВТОМАТ (LEVEL SHOP item, current run only): full-auto mid-range rifle. Magazine `mag` + finite reserve w.ares (BALANCE.items.ak),
+  // gone when both are empty. Sustained fire blooms the spread (heat); damage falls off past fall[0] m down to x fall[2] at fall[1] m;
+  // `kick` = camera pitch per shot (the player has to pull the sight down on long bursts).
+  { name: "AUTOMAT", rate: 0.08, mag: BALANCE.items.ak.mag, reserve: "ares", reload: 1.7, dmg: 20, pellets: 1, spread: 0.011, heat: 0.008, kb: 0.6, shake: 0.08, recoil: 0.42, light: 5.2, range: 10, tw: 0.024,
+    fall: [16, 30, 0.6], kick: 0.0042 },
 ];
 // weapon state (solo WP, client prediction, server p.w): own = weapons in the inventory (pistol always, shotgun / rail / bazooka when
 // bought), rres = rail reserve, gren = STATIC GRENADE charges, chg = rail charge 0..1, prev = previous weapon (Q),
 // gn = grenades thrown (sequence). LEVEL SHOP items: water = МИНДАЛЬНАЯ ВОДА bottles, armor = БРОНЕЖИЛЕТ points, take = ВТОРОЙ ДУБЛЬ
-function newWeapons() { return { cur: 0, next: -1, sw: 0, cd: 0, mags: [WEAPONS[0].mag, 0, 0, 0], own: [1, 0, 0, 0], rel: 0, relDur: 0, heat: 0, shotHeat: 0, chg: 0, gren: 0, gcd: 0, prev: 0, gn: 0,
-  sres: 0, rres: 0, rres3: 0, water: 0, armor: 0, take: 0, soda: 0, sodaZ: 0 }; }
+function newWeapons() { return { cur: 0, next: -1, sw: 0, cd: 0, mags: [WEAPONS[0].mag, 0, 0, 0, 0], own: [1, 0, 0, 0, 0], rel: 0, relDur: 0, heat: 0, shotHeat: 0, chg: 0, gren: 0, gcd: 0, prev: 0, gn: 0,
+  sres: 0, ares: 0, rres: 0, rres3: 0, water: 0, armor: 0, take: 0, soda: 0, sodaZ: 0 }; }
 const WP = Object.assign(newWeapons(), { recoil: 0, swayX: 0, swayY: 0, lastShot: -9, flashes: [], shots: 0 });
 const WEAPON_BREAK_DUR = 0.62;
 function resetWeapons() { Object.assign(WP, newWeapons(), { recoil: 0, lastShot: -9, flashes: [] }); }
 // end of run (death / wipe / new run / lobby): temporary equipment is gone
-function wClearItems(w) { w.own[1] = 0; w.mags[1] = 0; w.sres = 0; w.own[2] = 0; w.mags[2] = 0; w.own[3] = 0; w.mags[3] = 0; w.rres = 0; w.rres3 = 0; w.chg = 0; w.gren = 0; w.gcd = 0; w.water = 0; w.armor = 0; w.take = 0; w.soda = 0; w.sodaZ = 0;
+function wClearItems(w) { w.own[1] = 0; w.mags[1] = 0; w.sres = 0; w.own[2] = 0; w.mags[2] = 0; w.own[3] = 0; w.mags[3] = 0; w.own[4] = 0; w.mags[4] = 0; w.ares = 0; w.rres = 0; w.rres3 = 0; w.chg = 0; w.gren = 0; w.gcd = 0; w.water = 0; w.armor = 0; w.take = 0; w.soda = 0; w.sodaZ = 0; w.tokV = 0;
   if (w.cur !== 0) { w.cur = 0; w.sw = 0; w.rel = 0; } if (w.next > 0) w.next = -1; if (w.prev > 0) w.prev = 0; }
 // БРОНЕЖИЛЕТ (solo + server): the vest takes `absorb` of every hit until its points are gone; returns the damage left for HP
 function armorAbsorb(w, amount) {
@@ -228,13 +233,15 @@ function wOut(w, i, fx) {
   if (w.cur === i) w.next = w.own[w.prev] && w.prev !== i ? w.prev : 0;
   if (fx && fx.weaponOut) fx.weaponOut(i);
 }
+// hitscan damage multiplier at distance t (weapons with `fall`: full damage up to fall[0] m, linear down to fall[2] at fall[1] m)
+function shotFall(d, t) { const f = d && d.fall; if (!f || !(t > f[0])) return 1; return t >= f[1] ? f[2] : 1 - ((1 - f[2]) * (t - f[0])) / (f[1] - f[0]); }
 // b: IB bits for this step. returns index of the weapon that fired, or -1. A thrown grenade bumps w.gn and calls fx.gren(w).
 function wpnStep(w, b, dt, rateMul, canFire, fx) {
   const chg0 = w.chg;
-  if (b & IB.W0) wSwitch(w, 0); if (b & IB.W1) wSwitch(w, 1); if (b & IB.W2) wSwitch(w, 2); if (b & IB.W3) wSwitch(w, 3);
+  if (b & IB.W0) wSwitch(w, 0); if (b & IB.W1) wSwitch(w, 1); if (b & IB.W2) wSwitch(w, 2); if (b & IB.W3) wSwitch(w, 3); if (b & IB.W4) wSwitch(w, 4);
   if (b & (IB.WQ | IB.WN | IB.WPV)) { const tg = w.next >= 0 ? w.next : w.cur;
     if (b & IB.WQ) { const bk = w.next >= 0 ? w.cur : w.prev; wSwitch(w, bk !== tg && w.own[bk] ? bk : tg === 0 ? 1 : 0); } // Q: last weapon, else pistol <-> shotgun
-    else { const st = b & IB.WN ? 1 : -1; let i = tg; for (let k = 0; k < 4; k++) { i = (i + st + 4) % 4; if (w.own[i]) break; } wSwitch(w, i); } } // wheel: next / previous owned
+    else { const st = b & IB.WN ? 1 : -1; let i = tg; for (let k = 0, nw = WEAPONS.length; k < nw; k++) { i = (i + st + nw) % nw; if (w.own[i]) break; } wSwitch(w, i); } } // wheel: next / previous owned
   if (b & IB.RL) wReload(w, fx);
   w.cd -= dt; w.heat = Math.max(0, w.heat - dt * 0.06); w.gcd = Math.max(0, w.gcd - dt);
   if (w.next >= 0) { w.sw += dt / 0.15; if (w.sw >= 1) { w.sw = 1; if (w.next !== w.cur) w.prev = w.cur; w.cur = w.next; w.next = -1; if (fx && fx.swap) fx.swap(); w.cd = Math.max(w.cd, 0.05); } }
@@ -255,7 +262,7 @@ function wpnStep(w, b, dt, rateMul, canFire, fx) {
   } else if ((b & IB.FIRE) && ready) {
     if (w.mags[w.cur] <= 0) { if (fx && fx.empty) fx.empty(); w.cd = 0.3; wReload(w, fx); }
     else {
-      w.mags[w.cur]--; w.cd = d.rate / (rateMul || 1); w.shotHeat = w.heat; fired = w.cur;
+      w.mags[w.cur]--; w.cd = (w.cd > -dt ? w.cd : 0) + d.rate / (rateMul || 1); w.shotHeat = w.heat; fired = w.cur; // keep the sub-frame remainder: rate independent of the frame rate
       w.heat = Math.min(0.03, w.heat + d.heat); if (w.mags[w.cur] === 0) w.cd = Math.max(w.cd, 0.12);
       if (fx && fx.fire) fx.fire(w, fired);
       if (d.rocket && w.mags[3] <= 0 && !(w.rres3 > 0)) wOut(w, 3, fx); // last rocket: the launcher is gone
@@ -342,7 +349,7 @@ function updateWeapons(dt) {
 }
 // 1 / 2 / 3 / 4 = pistol / shotgun / NEON RAIL / BAZOOKA, Q = last weapon, wheel = next / previous owned weapon, G = STATIC GRENADE, R = reload
 function weaponKeys() {
-  let b = 0; if (kh("Digit1")) b |= IB.W0; if (kh("Digit2")) b |= IB.W1; if (kh("Digit3")) b |= IB.W2; if (kh("Digit4")) b |= IB.W3; if (kh("KeyQ")) b |= IB.WQ;
+  let b = 0; if (kh("Digit1")) b |= IB.W0; if (kh("Digit2")) b |= IB.W1; if (kh("Digit3")) b |= IB.W2; if (kh("Digit4")) b |= IB.W3; if (kh("Digit5")) b |= IB.W4; if (kh("KeyQ")) b |= IB.WQ;
   if (IN.wheel > 0) b |= IB.WN; else if (IN.wheel < 0) b |= IB.WPV; if (kh("KeyG")) b |= IB.GREN; if (kh("KeyR")) b |= IB.RL; return b;
 }
 function weaponVisuals(dt) {
@@ -351,7 +358,7 @@ function weaponVisuals(dt) {
   for (let i = WP.flashes.length - 1; i >= 0; i--) { WP.flashes[i].t -= dt; if (WP.flashes[i].t <= 0) WP.flashes.splice(i, 1); }
 }
 // view-model local matrix (camera space); recoil push-back / kick per weapon
-const VM_RECOIL = [[0.045, 0.09], [0.09, 0.2], [0.11, 0.16], [0.12, 0.18]];
+const VM_RECOIL = [[0.045, 0.09], [0.09, 0.2], [0.11, 0.16], [0.12, 0.18], [0.06, 0.1]];
 function vmMatrix(out) {
   const breaking = WP.breakT > 0 && WP.breakWi !== undefined, vi = breaking ? WP.breakWi : WP.cur, w = R.weapons[vi], t = S.time; const bob = P.bobAmp, ph = P.bob;
   const rk = VM_RECOIL[vi], ch = vi === 2 ? WP.chg : 0, jit = ch > 0 ? (Math.random() - 0.5) * 0.004 * ch : 0;
@@ -385,19 +392,19 @@ function fireWeapon(w) {
     const h = traceShot(ex, ey, ez, dx, dy, dz, 90);
     const hx = ex + dx * h.t, hy = ey + dy * h.t, hz = ez + dz * h.t;
     addTracer(_mw[0], _mw[1], _mw[2], hx, hy, hz, w.tw, k === 0 ? 1 : 0.7);
-    if (h.kind === 1) { const r = hitEnemy(h.ent, w.dmg * dm * (h.head ? 2.2 : 1), dx, dz, w.kb, h.head, hx, hy, hz); anyHit = true; if (r) anyKill = true; }
-    else if (h.kind === 2) { hitBoss(w.dmg * dm * (h.head ? 2.5 : 1), hx, hy, hz, h.head); anyHit = true; }
+    if (h.kind === 1) { const r = hitEnemy(h.ent, w.dmg * dm * shotFall(w, h.t) * (h.head ? 2.2 : 1), dx, dz, w.kb, h.head, hx, hy, hz); anyHit = true; if (r) anyKill = true; }
+    else if (h.kind === 2) { hitBoss(w.dmg * dm * shotFall(w, h.t) * (h.head ? 2.5 : 1), hx, hy, hz, h.head); anyHit = true; }
     else if (h.kind === 3) { hitFish(h.ent, w.dmg * dm, dx, dy, dz, hx, hy, hz); anyHit = true; }
     else if (h.t < 89) impactFX(hx, hy, hz, RAYHIT_SAVE.nx, RAYHIT_SAVE.ny, RAYHIT_SAVE.nz, k === 0 || Math.random() < 0.4);
   }
   if (anyHit) { S.hitT = 0.12; if (!anyKill) AUDIO.hit(false); }
   if (anyKill) S.killT = 0.18;
   WP.recoil = Math.min(1.6, WP.recoil + w.recoil);
-  P.pitch = clamp(P.pitch + (WP.cur === 1 ? 0.018 : 0.006), -1.5, 1.5);
+  P.pitch = clamp(P.pitch + (w.kick || (WP.cur === 1 ? 0.018 : 0.006)), -1.5, 1.5);
   addTrauma(w.shake);
   addLight(_mw[0] + CB.fx * 0.4, _mw[1] + CB.fy * 0.4, _mw[2] + CB.fz * 0.4, pal[0], pal[1], pal[2], w.light * rand(0.85, 1.15), w.range, 0.065, true);
-  WP.flashes.push({ t: 0.05, max: 0.05, rot: Math.random() * TAU, s: (WP.cur === 1 ? 0.3 : 0.17) * rand(0.85, 1.2) });
-  if (WP.cur === 1) { AUDIO.shotgun(); P.vx -= CB.fx * 1.2; P.vz -= CB.fz * 1.2; if (!P.ground && CB.fy < -0.6) P.vy += 2.5; } else AUDIO.pistol();
+  WP.flashes.push({ t: 0.05, max: 0.05, rot: Math.random() * TAU, s: (WP.cur === 1 ? 0.3 : WP.cur === 4 ? 0.21 : 0.17) * rand(0.85, 1.2) });
+  if (WP.cur === 1) { AUDIO.shotgun(); P.vx -= CB.fx * 1.2; P.vz -= CB.fz * 1.2; if (!P.ground && CB.fy < -0.6) P.vy += 2.5; } else if (WP.cur === 4) AUDIO.rifle(); else AUDIO.pistol();
   for (let i = 0; i < (WP.cur === 1 ? 6 : 2); i++) spawnSpark(_mw[0], _mw[1], _mw[2], CB.fx * rand(3, 9) + rand(-1, 1), CB.fy * rand(3, 9) + rand(-0.5, 1.5), CB.fz * rand(3, 9) + rand(-1, 1), pal, 0.12, 0.02);
   S.shotsFired++;
 }

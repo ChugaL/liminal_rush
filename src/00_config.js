@@ -1,6 +1,6 @@
 // ===== shared config: client + server (server loads this file too) =====
 // Network protocol version. Bump on any incompatible message change.
-const NET_PROTO = 9; // v9: shop-only shotgun, ownership and finite reserve in the weapon snapshot
+const NET_PROTO = 11; // v11: enemy kinds 3–6 (snapshot state 4 = watched МАНЕКЕН, 5 = ГЛЮК charge, "eb" blink event); v10: АВТОМАТ (weapon 4, key 5, snapshot w[27..29]); v9: shop-only shotgun, ownership and finite reserve in the weapon snapshot
 // Which boss ends a loop: "archon" (BONE ARCHON), "cassette" (КАССЕТНИК) or "alt" (loop 0 archon, loop 1 cassette, ...).
 const BOSS_KIND = "alt";
 function bossKindFor(loop) { return BOSS_KIND === "alt" ? ((loop | 0) % 2 ? "cassette" : "archon") : BOSS_KIND === "cassette" ? "cassette" : "archon"; }
@@ -41,9 +41,9 @@ const BALANCE = {
   // LOST TAPE: a VHS cassette sometimes appears in a normal zone (0-5). Whoever grabs it "pauses the tape":
   // every regular enemy freezes for `freeze` seconds (same for solo and the whole co-op team).
   tape: { chance: 0.45, delay: [1.6, 3.6], minDist: 8, maxDist: 19, radius: 1.35, freeze: 3, score: 150 },
-  // coins: personal, earned during ONE run only (kill reward by enemy kind STALKER / RUNNER / BRUTE). Never saved: a new run,
+  // coins: personal, earned during ONE run only (kill reward by enemy kind STALKER / RUNNER / BRUTE / МАНЕКЕН / ГЛЮК / РАСКОЛ / ОСКОЛОК). Never saved: a new run,
   // solo death, leaving to the lobby or a co-op wipe start again from 0. In co-op every player has an own balance on the server.
-  coins: { kill: [2, 2, 5], assist: 1, tape: 15, zone: 8, boss: 40, max: 9999 },
+  coins: { kill: [2, 2, 5, 4, 3, 4, 1], assist: 1, tape: 15, zone: 8, boss: 40, max: 9999 },
   // LEVEL SHOP: an in-run shop zone that replaces a normal zone change roughly every 5 changes (first after `first`, then
   // every `every[0]..every[1]`), never instead of a wave / boss. Lasts `steps` music steps (280 * STEP_DUR = 30 s), then the
   // run continues with the next zone. `useDist`: aim + E range for goods and the LOST TAPE.
@@ -58,11 +58,13 @@ const BALANCE = {
     gren: { price: 35, n: 3, cap: 6 },                       // STATIC GRENADE: area damage and slow
     water: { price: 30, n: 1, cap: 2, at: 35, heal: 40 },    // МИНДАЛЬНАЯ ВОДА: drunk automatically below `at` HP
     bazooka: { price: 80, mag: 1, add: 6, more: 12, cap: 18 }, // БАЗУКА: 1 loaded + 6 reserve, each later purchase adds 12 reserve (cap 18)
+    ak: { price: 60, mag: 30, add: 120, more: 60, cap: 180 }, // АВТОМАТ: 30 loaded + 90 reserve, each later purchase adds 60 reserve (cap 180)
     // АВТОМАТ ГАЗВОДЫ (v2.1, not a counter): one glass per visit; this visit's syrup [upMul key, multiplier] boosts one stat for
     // the next `zones` survived zones (shops are >= 4 zones apart, so a glass never reaches the next shop). Stacks with upgrades.
+    token: { price: 40, cap: 1 }, // ЖЕТОН УЛУЧШЕНИЯ: only sold here (a death / wipe never grants one), permanent (lr_prog, 12_game), at most cap per shop visit; spent on the УЛУЧШЕНИЯ screen at the end of a run
     soda: { price: 25, zones: 3, syrups: [["rate", 1.15], ["spd", 1.12], ["dmg", 1.12], ["resist", 1.2]] },
   },
-  shopSlots: ["rail", "vest", "take", "gren", "water", "bazooka", "shotgun"],
+  shopSlots: ["rail", "vest", "take", "gren", "water", "bazooka", "shotgun", "ak", "token"],
   // BONE ARCHON eye lasers (solo + co-op): damage per second per beam hit, beam time (normal / enraged), pause before the next
   // laser may be chosen (normal / enraged). v1.2: 42 dps, 2.5 / 3.0 s, no pause. Telegraph, tracking speed and width unchanged.
   bossLaser: { dps: 33, dur: 2.2, durEnr: 2.6, cd: 6, cdEnr: 4.5 },
@@ -81,7 +83,7 @@ function coopScale(players) {
     dmg: 1 + B.enemyDamagePerPlayer * k1 + B.enemyDamagePerPlayerExtra * k2,
     boss: 1 + B.bossHealthPerPlayer * k, spawn: 1 + B.spawnRatePerPlayer * k, summon: Math.floor(B.summonPerPlayer * k) };
 }
-// ---- permanent progression: one +4% pick from three offers after every lost run ----
+// ---- permanent progression: +4% levels bought with shop tokens on the УЛУЧШЕНИЯ screen at the end of a run ----
 const UPGRADE_STEP = 0.04, UPGRADE_MAX = 10; // each level is +4%; 10 levels cap (= +40% damage / speed / rate, ~29% damage taken)
 const UPGRADE_KEYS = ["dmg", "spd", "resist", "rate", "regen", "jump", "luck", "med"];
 function upClean(u) {
@@ -89,6 +91,9 @@ function upClean(u) {
   for (const k of UPGRADE_KEYS) { const v = +u[k]; o[k] = Number.isFinite(v) ? Math.max(0, Math.min(UPGRADE_MAX, Math.floor(v))) : 0; }
   return o;
 }
+// ЖЕТОНЫ УЛУЧШЕНИЯ: a level costs 1 + floor(level / 4) tokens (levels 1-4: 1, 5-8: 2, 9-10: 3; 18 per upgrade); a profile holds at most TOKEN_MAX
+const TOKEN_MAX = 99;
+function upCost(lv) { return 1 + Math.floor(Math.max(0, lv | 0) / 4); }
 function upMul(u, k) { const v = u && u[k]; return 1 + UPGRADE_STEP * (Number.isFinite(+v) ? Math.max(0, Math.min(UPGRADE_MAX, Math.floor(+v))) : 0); }
 // ---- player looks: glow colour (= `c`, unique per room) + body colour + head variant ----
 // Glow/eye colours: a limited PS1/VHS palette. Picked so every pair is far apart (OKLab dE >= 0.14) and none of them
@@ -128,8 +133,8 @@ function lookAssign(want, others) {
 }
 // input command bits (client intent)
 // W2 = NEON RAIL (key 3), W3 = BAZOOKA (key 4), GREN = throw a STATIC GRENADE (key G), WN / WPV = next / previous owned weapon (mouse wheel)
-const IB = { F: 1, B: 2, L: 4, R: 8, JUMP: 16, JHIT: 32, SHIT: 64, FIRE: 128, RL: 256, W0: 512, W1: 1024, WQ: 2048, USE: 4096, W2: 8192, GREN: 16384, WN: 32768, WPV: 65536, W3: 131072 };
-const IB_ALL = 262143;
+const IB = { F: 1, B: 2, L: 4, R: 8, JUMP: 16, JHIT: 32, SHIT: 64, FIRE: 128, RL: 256, W0: 512, W1: 1024, WQ: 2048, USE: 4096, W2: 8192, GREN: 16384, WN: 32768, WPV: 65536, W3: 131072, W4: 262144 };
+const IB_ALL = 524287;
 // coin balance from the network
 const coinClean = (v) => (Number.isFinite(+v) ? Math.max(0, Math.min(BALANCE.coins.max, Math.floor(+v))) : 0);
 const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

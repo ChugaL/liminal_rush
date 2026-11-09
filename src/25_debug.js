@@ -68,7 +68,7 @@ const DEBUG_GROUPS = [
   { id: "diag", label: "ДИАГН." }, { id: "level", label: "УРОВЕНЬ" }, { id: "player", label: "ИГРОК" }, { id: "enemy", label: "ВРАГИ" },
   { id: "boss", label: "БОСС" }, { id: "render", label: "РЕНДЕР" }, { id: "sound", label: "ЗВУК" }, { id: "net", label: "СЕТЬ" },
 ];
-const DEBUG_KIT = ["shotgun", "rail", "bazooka", "gren", "vest", "water", "take"];
+const DEBUG_KIT = ["shotgun", "rail", "bazooka", "ak", "gren", "vest", "water", "take"];
 
 // Fields: cmd/args = co-op packet, solo = local operation (false = refused), on = toggle state,
 // ready = extra availability, coop = co-op only, free = usable outside a run.
@@ -100,7 +100,7 @@ const DEBUG_COMMANDS = [
 
   debugToggleCmd({ group: "enemy", id: "spawning", label: "СПАВН", cmd: "nospawn", on: () => !(NET.run ? debugRemote("ns") : S.noSpawn), args: () => ({ on: !(NET.run ? debugRemote("ns") : S.noSpawn) }), set: (v) => { S.noSpawn = !v; } }),
   { group: "enemy", id: "spawn", label: "+3 ВРАГА", cmd: "spawn", args: { n: 3, d: 6 }, solo: () => { G.spawn(3); }, ready: () => !shopActive() },
-  { group: "enemy", id: "killall", label: "УБИТЬ ВСЕХ", cmd: "killall", solo: () => { for (const e of EN.slice()) if (!e.dead) killEnemy(e, 0, 0, false); } },
+  { group: "enemy", id: "killall", label: "УБИТЬ ВСЕХ", cmd: "killall", solo: () => { for (const e of EN.slice()) if (!e.dead) killEnemy(e, 0, 0, false, true); } },
 
   { group: "boss", id: "archon", label: "АРХОНТ", cmd: "boss", args: { kind: "archon" }, solo: () => { G.boss("archon"); }, ready: () => !debugSceneBusy() },
   { group: "boss", id: "cassette", label: "КАССЕТНИК", cmd: "boss", args: { kind: "cassette" }, solo: () => { G.boss("cassette"); }, ready: () => !debugSceneBusy() },

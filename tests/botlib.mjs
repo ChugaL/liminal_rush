@@ -61,7 +61,7 @@ export class Bot {
   }
   pos() { return this.me ? { x: this.me[0], y: this.me[1], z: this.me[2] } : null; }
   think() {
-    const me = this.pos(); if (!me || this.brain === "idle") return [this.extraBits, this.yaw || 0, 0];
+    const me = this.pos(); if (!me || this.brain === "idle") return [this.extraBits, this.yaw || 0, this.pitch || 0];
     let b = this.extraBits; this.t = (this.t || 0) + 1;
     // revive downed teammates first
     let down = null, dd = 1e9;
@@ -76,7 +76,7 @@ export class Bot {
     if (best && this.brain !== "walk") {
       const ex = best[1] / 100, ey = best[2] / 100 + 1.2, ez = best[3] / 100; this.yaw = Math.atan2(-(ex - me.x), -(ez - me.z)); const pitch = Math.atan2(ey - (me.y + 1.62), Math.max(0.5, bd));
       if (bd < 28) b |= IB.FIRE; if (bd > 9) b |= IB.F; else if (bd < 4) b |= IB.B; if (this.t % 90 < 30) b |= IB.L; else if (this.t % 90 > 60) b |= IB.R;
-      if (this.t % 200 === 0) b |= IB.JHIT | IB.JUMP; if (this.t % 333 === 0) b |= IB.SHIT; if (this.t % 600 === 0) b |= IB.WQ;
+      if (this.t % 200 === 0) b |= IB.JHIT | IB.JUMP; if (this.t % 333 === 0) b |= IB.SHIT; if (this.t % 600 === 0 && !this.keepW) b |= IB.WQ; /* keepW: a test pins the current weapon */
       return [b, this.yaw, pitch];
     }
     this.yaw = (this.yaw || 0) + 0.01; b |= IB.F; if (this.t % 120 === 0) b |= IB.JHIT | IB.JUMP; return [b, this.yaw, 0];

@@ -4,15 +4,61 @@ const KINDS = [
   { h: 2.15, hp: 34, spd: 4.7, score: 100, w: 1, dmg: 10 },
   { h: 1.95, hp: 22, spd: 7.1, score: 130, w: 0.8, dmg: 8 },
   { h: 2.95, hp: 120, spd: 3.5, score: 300, w: 1.35, dmg: 18 },
+  // 3 МАНЕКЕН — pale shop dummy: a statue while ANY player looks at it, fast when unseen, creaks while it moves; long wind-up (turning around always saves you)
+  { h: 2.05, hp: 62, spd: 6.2, score: 220, w: 0.95, dmg: 14, base: 0, gaze: 1, wind: 0.5, max: 3 },
+  // 4 ГЛЮК — signal error: a 0.45 s static charge, then a 3–5.5 m blink towards its target; double damage while charging, STATIC GRENADE jams the blink
+  { h: 1.9, hp: 26, spd: 4.3, score: 180, w: 0.85, dmg: 9, base: 0, blink: 1, max: 4 },
+  // 5 РАСКОЛ — slow cracked hulk that bursts into 2 ОСКОЛКИ on death; an explosion shatters it whole
+  { h: 2.55, hp: 90, spd: 3.7, score: 240, w: 1.2, dmg: 14, base: 2, split: 6, max: 3 },
+  // 6 ОСКОЛОК — its shards: small, fast, fragile; never spawn on their own, rarely drop medkits
+  { h: 1.3, hp: 14, spd: 7.4, score: 40, w: 0.62, dmg: 5, base: 1, drop: 0.35 },
 ];
+// ----- kinds 3–6: behaviour helpers shared by solo and the co-op server (server/shared.js exports them) -----
+const GAZE_COS = 0.8, GAZE_D = 34, _kc = new Int16Array(KINDS.length), _gp = [null];
+function kindCounts(list, out) { out.fill(0); for (const e of list) if (!e.dead && e.kind < out.length) out[e.kind]++; return out; }
+// spawn mix: the classic three stay the core; the new kinds are a seasoning with difficulty gates and per-kind caps
+function pickEnemyKind(diff, r, r2, cnt) {
+  if (r2 < 0.1 && diff > 1.35 && cnt[4] < KINDS[4].max) return 4;
+  if (r2 >= 0.1 && r2 < 0.17 && diff > 1.55 && cnt[3] < KINDS[3].max) return 3;
+  if (r2 >= 0.17 && r2 < 0.23 && diff > 2 && cnt[5] < KINDS[5].max) return 5;
+  if (diff > 1.25 && r < 0.27) return 1; if (diff > 1.7 && r > 0.92) return 2; return 0;
+}
+// МАНЕКЕН: seen = inside the horizontal view cone (~37°) with line of sight
+function gazeSeen(L, e, x, z, yaw) {
+  const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz); if (d < 0.6) return true; if (d > GAZE_D) return false;
+  return (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / d > GAZE_COS && losCells(L, x, z, e.x, e.z, 0.46);
+}
+// ГЛЮК: blink target 3.2–5.5 m along the steering direction with a sideways jitter; open, reachable floor in line of
+// sight from the start, never closer than 2.4 m to any player (pts: objects with x/z)
+function glitchDest(L, ff, e, tx, tz, d, pts, out) {
+  if (!pts.length) return false; let px = 0, pz = 0, de = 1e9;
+  for (const p of pts) { const q = Math.hypot(p.x - e.x, p.z - e.z); if (q < de) { de = q; px = p.x; pz = p.z; } }
+  const n = L.N, step = Math.min(5.5, d - 2.4, de - 2.4); if (step < 3.2) return false;
+  const ux = (px - e.x) / de, uz = (pz - e.z) / de; // odd tries use the straight line to the nearest player
+  for (let k = 0; k < 8; k++) {
+    const ax = k & 1 ? ux : tx, az = k & 1 ? uz : tz, st = 3.2 + Math.random() * (step - 3.2), sd = (Math.random() * 2 - 1) * 1.5, x = e.x + ax * st - az * sd, z = e.z + az * st + ax * sd;
+    const cx = Math.floor(x), cz = Math.floor(z); if (!L.inb(cx, cz) || L.topH[cz * n + cx] > 0.45 || (ff && ff[cz * n + cx] < 0)) continue;
+    if (!losCells(L, e.x, e.z, x, z, 0.46) || Math.hypot(px - x, pz - z) > de - 1.5) continue; let ok = true; // a blink always closes in, never retreats
+    for (const p of pts) if (Math.hypot(p.x - x, p.z - z) < 2.4) { ok = false; break; }
+    if (ok) { out.x = x; out.z = z; return true; }
+  }
+  return false;
+}
+// ГЛЮК blink fx (client side): a burst of signal-coloured pixels and a cold flash
+function glitchFx(x, y, z, snd) {
+  const eye = S.L.th.eyes; for (let i = 0; i < 14; i++) { const c = i & 1; addVoxel(x + rand(-0.25, 0.25), y + Math.random() * 1.8, z + rand(-0.25, 0.25), rand(-0.8, 0.8), rand(-0.2, 0.8), rand(-0.8, 0.8), rand(0.04, 0.09), c ? 0.25 : eye[0], c ? 0.95 : eye[1], c ? 1 : eye[2], 2, rand(0.25, 0.5), T.white); }
+  addLight(x, y + 1, z, eye[0], eye[1], eye[2], 1.6, 4, 0.12); if (snd) AUDIO.glitch(x, z, 1);
+}
 let FF = null, FFQ = null;
+// 8 neighbours (4 straight, then 4 diagonal): constant tables, the field is rebuilt every 0.15 s (no per-cell array literals)
+const FF_DX = new Int8Array([1, -1, 0, 0, 1, 1, -1, -1]), FF_DZ = new Int8Array([0, 0, 1, -1, 1, -1, 1, -1]);
 function buildFlowField() {
   const L = S.L, n = L.N; if (!FF || FF.length !== n * n) { FF = new Int16Array(n * n); FFQ = new Int32Array(n * n); }
   FF.fill(-1); const sx = clamp(Math.floor(P.x), 0, n - 1), sz = clamp(Math.floor(P.z), 0, n - 1); let h = 0, t = 0; const s = sz * n + sx; FF[s] = 0; FFQ[t++] = s;
   while (h < t) {
     const c = FFQ[h++], x = c % n, z = (c / n) | 0, d = FF[c];
     for (let k = 0; k < 8; k++) {
-      const dx = k < 4 ? [1, -1, 0, 0][k] : [1, 1, -1, -1][k - 4], dz = k < 4 ? [0, 0, 1, -1][k] : [1, -1, 1, -1][k - 4];
+      const dx = FF_DX[k], dz = FF_DZ[k];
       const xx = x + dx, zz = z + dz; if (xx < 0 || zz < 0 || xx >= n || zz >= n) continue; const j = zz * n + xx;
       if (FF[j] >= 0 || L.topH[j] > 0.45) continue;
       if (k >= 4 && (L.topH[z * n + xx] > 0.45 || L.topH[zz * n + x] > 0.45)) continue;
@@ -23,7 +69,7 @@ function buildFlowField() {
 function spawnEnemy(kind, x, z, emerge = true) {
   if (EN.length >= ENEMY_CAP) return null; const k = KINDS[kind]; const hpM = 1 + (S.diff - 1) * 0.12;
   const e = { kind, x, z, y: 0, vx: 0, vz: 0, yaw: Math.atan2(-(P.x - x), -(P.z - z)), hp: k.hp * hpM, state: emerge ? 0 : 1, t: 0, ph: Math.random() * TAU, flash: 0, atkCd: 0.5, los: false, losCd: Math.random() * 0.2,
-    spd: k.spd * rand(0.92, 1.1) * Math.min(1.35, 1 + (S.diff - 1) * 0.06), tw: 0, twA: 0, hx: x, hy: 2, hz: z, dead: false, sw: 0, strike: 0, bob: Math.random() * TAU, scr: rand(2, 6) };
+    spd: k.spd * rand(0.92, 1.1) * Math.min(1.35, 1 + (S.diff - 1) * 0.06), tw: 0, twA: 0, hx: x, hy: 2, hz: z, dead: false, sw: 0, strike: 0, bob: Math.random() * TAU, scr: rand(2, 6), frozen: false, gzCd: 0, bk: rand(0.9, 1.8), crk: 0 };
   EN.push(e); if (emerge) { for (let i = 0; i < 10; i++) addVoxel(x + rand(-0.4, 0.4), 0.1, z + rand(-0.4, 0.4), rand(-1, 1), rand(3, 7), rand(-1, 1), rand(0.05, 0.12), 0.03, 0.03, 0.04, 0, rand(0.5, 1.2)); }
   return e;
 }
@@ -38,8 +84,7 @@ function pickSpawnCell(minD, maxD) {
 }
 function spawnRandomEnemy() {
   const c = pickSpawnCell(11, 30); if (!c) return;
-  const r = Math.random(); let kind = 0; if (S.diff > 1.25 && r < 0.27) kind = 1; else if (S.diff > 1.7 && r > 0.92) kind = 2;
-  spawnEnemy(kind, c.x + 0.5, c.z + 0.5, true);
+  spawnEnemy(pickEnemyKind(S.diff, Math.random(), Math.random(), kindCounts(EN, _kc)), c.x + 0.5, c.z + 0.5, true);
 }
 function relocateEnemies() {
   const L = S.L, n = L.N;
@@ -68,6 +113,17 @@ function updateEnemies(dt) {
       for (let oz = -1; oz <= 1; oz++) for (let ox = -1; ox <= 1; ox++) { if (!ox && !oz) continue; const x = cx + ox, z = cz + oz; if (!L.inb(x, z)) continue; const v = FF[z * n + x]; if (v >= 0 && v < bd) { bd = v; bx = x; bz = z; } }
       if (bx >= 0) { const ex = bx + 0.5 - e.x, ez = bz + 0.5 - e.z, el = Math.hypot(ex, ez) || 1; tx = ex / el; tz = ez / el; }
     }
+    if (k.gaze) { // МАНЕКЕН: a statue while looked at
+      e.gzCd -= dt; if (e.gzCd <= 0) { e.gzCd = 0.1; e.frozen = gazeSeen(L, e, P.x, P.z, P.yaw); }
+      if (e.frozen) { e.vx = 0; e.vz = 0; e.sw = 0; if (e.slowT > 0) e.slowT -= dt; if (e.state === 2) e.t -= dt; e.atkCd = Math.max(e.atkCd, 0.15); continue; }
+      e.crk -= dt; if (e.crk <= 0 && d < 14) { e.crk = rand(0.45, 0.8); AUDIO.creak(e.x, e.z, 1 - d / 14); }
+    } else if (k.blink) { // ГЛЮК: static charge, then a blink towards the player
+      if (e.state === 5) { e.vx = 0; e.vz = 0;
+        if (e.slowT > 0) { e.state = 1; e.t = 0; e.bk = 1.2; }
+        else if (e.t < 0.45) { e.sw = 0; continue; }
+        else { _gp[0] = P; if (glitchDest(L, FF, e, tx, tz, d, _gp, _eo)) { glitchFx(e.x, e.y, e.z, true); e.x = _eo.x; e.z = _eo.z; glitchFx(e.x, e.y, e.z, false); } e.state = 1; e.t = 0; e.bk = rand(2.2, 3.4); e.atkCd = Math.max(e.atkCd, 0.4); }
+      } else if (e.state === 1 && !(e.slowT > 0)) { e.bk -= dt; if (e.bk <= 0) { if (d > 5 && d < 24) { e.state = 5; e.t = 0; AUDIO.glitch(e.x, e.z, 0.6); } else e.bk = 0.5; } }
+    }
     let spd = e.spd * (under ? 0.75 : 1); if (e.slowT > 0) { e.slowT -= dt; spd *= BALANCE.grenade.slowMul; } if (e.state === 2) spd *= 0.25; if (e.state === 3) spd *= 0.5; if (d < 1.0) spd *= 0.2;
     let sx = 0, sz = 0;
     for (let j = 0; j < EN.length; j++) { if (j === i) continue; const o = EN[j]; const ox = e.x - o.x, oz = e.z - o.z, od = ox * ox + oz * oz; if (od < 0.64 && od > 1e-6) { const q = Math.sqrt(od); sx += (ox / q) * (0.8 - q); sz += (oz / q) * (0.8 - q); } }
@@ -86,24 +142,24 @@ function updateEnemies(dt) {
     // attack
     const dy = Math.abs(P.y - e.y);
     if (e.state === 1 && d < 1.55 && dy < 1.6 && e.atkCd <= 0) { e.state = 2; e.t = 0; AUDIO.screech(e.x, e.z, 0.13, e.kind); }
-    else if (e.state === 2 && e.t > 0.3) { e.state = 3; e.t = 0; e.strike = 0.15; enemyStrikeFx(e); if (d < 2.1 && dy < 1.8) damagePlayer(k.dmg * Math.min(1.8, 1 + (S.diff - 1) * 0.1), e.x, e.z); }
+    else if (e.state === 2 && e.t > (k.wind || 0.3)) { e.state = 3; e.t = 0; e.strike = 0.15; enemyStrikeFx(e); if (d < 2.1 && dy < 1.8) damagePlayer(k.dmg * Math.min(1.8, 1 + (S.diff - 1) * 0.1), e.x, e.z); }
     else if (e.state === 3 && e.t > 0.45) { e.state = 1; e.t = 0; e.atkCd = 0.6; }
     // head position for hit tests
     const s = k.h / 2.15, lean = 0.2 + Math.min(0.35, sp * 0.04), fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
     e.hx = e.x + fx * Math.sin(lean) * 0.95 * s; e.hz = e.z + fz * Math.sin(lean) * 0.95 * s; e.hy = e.y + (1.0 + Math.cos(lean) * 0.95) * s;
   }
 }
-function hitEnemy(e, dmg, dx, dz, kb, head, hx, hy, hz) {
+function hitEnemy(e, dmg, dx, dz, kb, head, hx, hy, hz, splash) {
   if (e.dead) return false;
-  e.hp -= dmg; e.flash = 0.09; e.vx += dx * kb * 2.2; e.vz += dz * kb * 2.2;
+  e.hp -= e.state === 5 ? dmg * 2 : dmg; e.flash = 0.09; e.vx += dx * kb * 2.2; e.vz += dz * kb * 2.2; // x2 while ГЛЮК is charging a blink (unstable)
   const c = S.L.th.eyes;
   for (let i = 0; i < 2; i++) addVoxel(hx, hy, hz, dx * rand(1, 4) + rand(-1, 1), rand(0.5, 3), dz * rand(1, 4) + rand(-1, 1), rand(0.04, 0.08), 0.03, 0.03, 0.035, 0, rand(1, 2));
   spawnSpark(hx, hy, hz, dx * 3 + rand(-2, 2), rand(0, 3), dz * 3 + rand(-2, 2), c, 0.25, 0.02);
   if (e.state === 0) { e.state = 1; e.t = 0; }
-  if (e.hp <= 0) { killEnemy(e, dx, dz, head); return true; }
+  if (e.hp <= 0) { killEnemy(e, dx, dz, head, splash); return true; }
   return false;
 }
-function killEnemy(e, dx, dz, head) {
+function killEnemy(e, dx, dz, head, splash) {
   e.dead = true; const k = KINDS[e.kind], s = k.h / 2.15;
   S.combo++; S.comboT = 2.6; S.maxCombo = Math.max(S.maxCombo, S.combo); S.kills++; const coins = BALANCE.coins.kill[e.kind] || 0; coinAdd(coins, "k");
   const mult = 1 + Math.min(S.combo - 1, 40) * 0.1, pts = Math.round((k.score + (head ? 50 : 0)) * mult); S.score += pts;
@@ -119,7 +175,11 @@ function killEnemy(e, dx, dz, head) {
   for (let i = 0; i < 3; i++) addVoxel(e.hx, e.hy, e.hz, dx * 4 + rand(-2, 2), rand(2, 5), dz * 4 + rand(-2, 2), 0.05, eye[0], eye[1], eye[2], 4, rand(1.5, 2.5), T.white);
   for (let i = 0; i < 8; i++) spawnSpark(e.hx, e.hy - 0.4, e.hz, rand(-4, 4), rand(0, 5), rand(-4, 4), eye, 0.4, 0.025);
   addLight(e.hx, e.hy, e.hz, eye[0], eye[1], eye[2], 2.2, 5, 0.18);
-  const lk = upMul(UPG, "luck"); if (Math.random() < BALANCE.medkit.chance * lk || (P.hp < 35 && Math.random() < BALANCE.medkit.lowHpChance * lk)) S.picks.push({ x: e.x, y: e.y + 0.9, z: e.z, t: 0, vy: 3 });
+  const lk = upMul(UPG, "luck") * (k.drop || 1); if (Math.random() < BALANCE.medkit.chance * lk || (P.hp < 35 && Math.random() < BALANCE.medkit.lowHpChance * lk)) S.picks.push({ x: e.x, y: e.y + 0.9, z: e.z, t: 0, vy: 3 });
+  if (k.split && !splash) for (let j = 0; j < 2; j++) { // РАСКОЛ bursts into shards (an explosion shatters it whole)
+    const a = e.yaw + (j ? 1.57 : -1.57), x = e.x - Math.sin(a) * 0.45, z = e.z - Math.cos(a) * 0.45, cx = Math.floor(x), cz = Math.floor(z), ok = S.L.inb(cx, cz) && S.L.topH[cz * S.L.N + cx] <= 0.45;
+    const c = spawnEnemy(k.split, ok ? x : e.x, ok ? z : e.z, false); if (c) { c.y = e.y; c.vx = -Math.sin(a) * 4 + dx * 2; c.vz = -Math.cos(a) * 4 + dz * 2; c.atkCd = 0.7; c.flash = 0.2; }
+  }
   const i = EN.indexOf(e); if (i >= 0) EN.splice(i, 1);
 }
 // ----- enemy rendering -----
@@ -131,14 +191,14 @@ function pbox(M, ox, oy, oz, sx, sy, sz, r, g, b, em, lr, lg, lb, layer, B) { _e
 //  2 BRUTE   — huge hunched shoulders with pale bone plates, bone mask with 4 eyes, big fists; telegraph: both arms overhead, slam = dust + shake
 const EBONE = [0.6, 0.56, 0.48], _eh = new Float32Array(3);
 function drawEnemy(e) {
-  const k = KINDS[e.kind], kd = e.kind, s = k.h / 2.15, w = k.w; const L = S.L; probeAt(L, e.x, e.z, _probe);
+  const k = KINDS[e.kind], ek = e.kind, kd = k.base !== undefined ? k.base : ek, pale = ek === 3, s = k.h / 2.15, w = k.w; const L = S.L; probeAt(L, e.x, e.z, _probe);
   const fl = e.flash > 0 ? 1.8 : 0, sl = e.slowT > 0 ? 0.45 + 0.3 * Math.sin(S.real * 47 + (Number.isFinite(e.id) ? e.id : e.bob || 0)) : 0; // STATIC GRENADE slow: flickering cold-blue light
   const lr = _probe[0] * 0.8 + fl + sl * 0.25, lg = _probe[1] * 0.8 + fl + sl * 0.7, lb = _probe[2] * 0.8 + fl + sl;
   // dark zones (parking, arcade, unlit corners): the shadow body picks up a faint cold glow tinted by the zone's eye colour,
   // so the silhouette still separates from a black background; in lit zones they stay pitch-black figures
-  const eye = L.th.eyes, dk = clamp(1.15 - (_probe[0] + _probe[1] + _probe[2]) * 0.75, 0, 1) * (L.th.shade || 0), sem = dk * 2.2;
-  const br = 0.055 + dk * (0.3 + eye[0] * 0.1), bg = 0.05 + dk * (0.3 + eye[1] * 0.1), bb = 0.065 + dk * (0.4 + eye[2] * 0.1), lay = T.skin, blr = lr * 0.9 + 0.08, blg = lg * 0.9 + 0.08, blb = lb * 0.9 + 0.08, bem = 0.04 + dk * 0.3;
-  const em = e.state === 0 ? smoothstep(0, 0.8, e.t) : 1, tele = e.state === 2 ? Math.min(1, e.t / 0.2) : 0, strk = e.strike > 0 ? e.strike / 0.15 : 0, eyeEm = 5 + tele * 4;
+  const eye = L.th.eyes, dk = clamp(1.15 - (_probe[0] + _probe[1] + _probe[2]) * 0.75, 0, 1) * (L.th.shade || 0), sem = dk * 2.2 + (ek === 4 ? (e.state === 5 ? 0.9 + Math.random() : 0.12) : 0);
+  const br = pale ? 0.5 : 0.055 + dk * (0.3 + eye[0] * 0.1), bg = pale ? 0.47 : 0.05 + dk * (0.3 + eye[1] * 0.1), bb = pale ? 0.43 : 0.065 + dk * (0.4 + eye[2] * 0.1), lay = pale ? T.bone : T.skin, blr = lr * 0.9 + 0.08, blg = lg * 0.9 + 0.08, blb = lb * 0.9 + 0.08, bem = 0.04 + dk * 0.3;
+  const em = e.state === 0 ? smoothstep(0, 0.8, e.t) : 1, tele = e.state === 2 ? Math.min(1, e.t / 0.2) : 0, strk = e.strike > 0 ? e.strike / 0.15 : 0, eyeEm = 5 + tele * 4, eyeOn = em > 0.5 && !(pale && (e.frozen || e.state === 4)); // МАНЕКЕН: eyes shut while it is watched
   const baseY = e.y - (1 - em) * k.h * 1.02 + (L.ti === 6 ? Math.sin(S.time * 2 + e.bob) * 0.08 : 0) - (kd === 1 ? tele * 0.08 : 0);
   const amp = Math.min(1, e.sw / 3), ph = e.ph; const lean = 0.2 + Math.min(0.35, e.sw * 0.04);
   // arm angles per side (0 = left, 1 = right): + raises forward/up
@@ -149,11 +209,15 @@ function drawEnemy(e) {
   } else if (strk > 0) {
     if (kd === 0) { aR = lerp(-0.2, 2.9, strk); aL = -0.3; elb = 0.25; } else if (kd === 1) { aL = aR = 1.5; elb = 0.1; } else { aL = aR = lerp(0.35, 3.0, strk); elb = 0.2; }
   }
-  const M = MS.push(m4.fromTY(_eM, e.x, baseY, e.z, e.yaw)); m4.scale(M, s, s, s);
+  const gj = ek === 4 ? (e.state === 5 ? 0.12 : Math.random() < 0.05 ? 0.06 : 0) : 0; // ГЛЮК: positional jitter, violent while charging
+  const M = MS.push(m4.fromTY(_eM, e.x + (gj ? rand(-gj, gj) : 0), baseY, e.z + (gj ? rand(-gj, gj) : 0), e.yaw)); m4.scale(M, s, s, s);
   const H = MS.push(M); m4.translate(H, 0, 1.0, 0); m4.rotY(H, Math.sin(ph) * 0.12 * amp);
   pbox(H, 0, 0, 0, 0.3 * w, 0.16, 0.17, br, bg, bb, sem, lr, lg, lb, lay);
   const J = MS.push(H); m4.rotX(J, -lean); m4.rotZ(J, Math.sin(ph) * (kd === 2 ? 0.1 : 0.05) * amp);
   pbox(J, 0, 0.4, 0, (kd === 1 ? 0.24 : 0.27) * w, 0.74, 0.15, br, bg, bb, sem, lr, lg, lb, lay);
+  if (ek === 4) { for (let i = 0; i < 3; i++) if (Math.random() < (e.state === 5 ? 0.85 : 0.22)) { const c = i === 1; pbox(J, rand(-0.05, 0.05), 0.08 + Math.random() * 0.72, 0, 0.3 * w, 0.022, 0.17, c ? 0.25 : eye[0], c ? 0.95 : eye[1], c ? 1 : eye[2], 3, 0, 0, 0, T.white); } } // ГЛЮК: flickering scanlines
+  else if (ek === 5 || ek === 6) { const cg = (2 + Math.sin(S.time * 5 + e.bob) * 0.8) * em, cz = ek === 5 ? -0.105 : -0.078; // РАСКОЛ / ОСКОЛОК: glowing cracks
+    pbox(J, -0.05, 0.46, cz, 0.018, 0.42, 0.01, eye[0], eye[1], eye[2], cg, 0, 0, 0, T.white); pbox(J, 0.035, 0.6, cz, 0.12, 0.018, 0.01, eye[0], eye[1], eye[2], cg, 0, 0, 0, T.white); pbox(J, 0.09, 0.4, cz, 0.018, 0.22, 0.01, eye[0], eye[1], eye[2], cg, 0, 0, 0, T.white); }
   if (kd === 2) { // hunched shoulder masses + bone plates
     for (const sx of [-1, 1]) { pbox(J, sx * 0.27, 0.74, 0.02, 0.27, 0.24, 0.26, br, bg, bb, sem, lr, lg, lb, lay); pbox(J, sx * 0.28, 0.875, 0.02, 0.24, 0.05, 0.22, EBONE[0], EBONE[1], EBONE[2], bem, blr, blg, blb, T.bone); }
     pbox(J, 0, 0.5, -0.085, 0.3, 0.26, 0.035, EBONE[0] * 0.85, EBONE[1] * 0.85, EBONE[2] * 0.85, bem, blr, blg, blb, T.bone);
@@ -161,18 +225,18 @@ function drawEnemy(e) {
     for (let i = 0; i < 4; i++) { const S2 = MS.push(J); m4.translate(S2, 0, 0.18 + i * 0.17, 0.07); m4.rotX(S2, 0.75 + i * 0.08); const l = 0.16 + (i === 1 || i === 2 ? 0.07 : 0);
       pbox(S2, 0, l / 2, 0, 0.032, l, 0.032, br, bg, bb, sem, lr, lg, lb, lay); pbox(S2, 0, l + 0.01, 0, 0.026, 0.03, 0.026, eye[0], eye[1], eye[2], 1.4 * em, 0, 0, 0, T.white); MS.pop(); }
   }
-  const N = MS.push(J); m4.translate(N, 0, 0.8, 0); m4.rotX(N, lean * 0.7 - 0.1); m4.rotZ(N, e.twA + (kd === 0 && e.twA ? Math.sin(S.time * 41 + e.bob) * 0.06 : 0)); m4.rotY(N, e.twA * 0.5);
+  const N = MS.push(J); m4.translate(N, 0, 0.8, 0); m4.rotX(N, lean * 0.7 - 0.1); m4.rotZ(N, e.twA + (kd === 0 && !pale && e.twA ? Math.sin(S.time * 41 + e.bob) * 0.06 : 0)); m4.rotY(N, e.twA * 0.5);
   if (kd === 1) { // long snout + single slit
     pbox(N, 0, 0.16, -0.05, 0.17, 0.2, 0.33, br, bg, bb, sem, lr, lg, lb, lay); pbox(N, 0, 0.06, -0.1, 0.13, 0.06, 0.24, br, bg, bb, sem, lr, lg, lb, lay);
     if (em > 0.5) pbox(N, 0, 0.2, -0.218, 0.15, 0.024, 0.02, eye[0], eye[1], eye[2], eyeEm, 0, 0, 0, T.white);
   } else {
     pbox(N, 0, 0.17, -0.01, kd === 2 ? 0.22 : 0.19, 0.31, 0.21, br, bg, bb, sem, lr, lg, lb, lay);
     if (kd === 2) { pbox(N, 0, 0.2, -0.118, 0.19, 0.22, 0.02, EBONE[0], EBONE[1], EBONE[2], bem, blr, blg, blb, T.bone); if (em > 0.5) for (const sx of [-1, 1]) for (const ey of [0.25, 0.17]) pbox(N, sx * (ey > 0.2 ? 0.042 : 0.062), ey, -0.132, 0.034, 0.028, 0.016, eye[0], eye[1], eye[2], eyeEm, 0, 0, 0, T.white); }
-    else if (em > 0.5) for (const sx of [-1, 1]) pbox(N, sx * 0.052, 0.2, -0.118, 0.05, 0.03, 0.02, eye[0], eye[1], eye[2], eyeEm, 0, 0, 0, T.white);
+    else if (eyeOn) for (const sx of [-1, 1]) pbox(N, sx * 0.052, 0.2, -0.118, 0.05, 0.03, 0.02, eye[0], eye[1], eye[2], eyeEm, 0, 0, 0, T.white);
   }
   // eye shine: a soft additive halo in front of the face (stronger in the dark and while telegraphing) — enemies read as
   // glowing eyes in unlit zones without changing their silhouettes
-  if (em > 0.5) { xpt(N, 0, 0.2, kd === 1 ? -0.25 : -0.15, _eh, 0); m4.fromTY(_pm, _eh[0], _eh[1], _eh[2], e.yaw); const hs = (kd === 2 ? 0.5 : kd === 1 ? 0.36 : 0.32) * s; m4.scale(_pm, hs, hs * 0.55, 0.02);
+  if (eyeOn) { xpt(N, 0, 0.2, kd === 1 ? -0.25 : -0.15, _eh, 0); m4.fromTY(_pm, _eh[0], _eh[1], _eh[2], e.yaw); const hs = (kd === 2 ? 0.5 : kd === 1 ? 0.36 : 0.32) * s; m4.scale(_pm, hs, hs * 0.55, 0.02);
     R.add.push(_pm, eye[0], eye[1], eye[2], (0.12 + dk * 0.6) * (1 + tele * 1.5), 0, 0, 0, T.flash); }
   MS.pop();
   const aw = kd === 2 ? 1.45 : 1;
@@ -183,7 +247,7 @@ function drawEnemy(e) {
     pbox(A, 0, -0.33, 0, 0.065 * aw, 0.66, 0.065 * aw, br, bg, bb, sem, lr, lg, lb, lay);
     if (kd === 2) pbox(A, 0, -0.74, -0.01, 0.2, 0.2, 0.19, br, bg, bb, sem, lr, lg, lb, lay); // fist
     else pbox(A, 0, -0.72, -0.02, 0.11, 0.16, 0.045, br, bg, bb, sem, lr, lg, lb, lay);
-    if (kd === 0) for (let c = -1; c <= 1; c++) pbox(A, c * 0.036, -0.89 - (c ? 0 : 0.03), -0.03, 0.014, 0.24, 0.016, EBONE[0] * 0.7, EBONE[1] * 0.7, EBONE[2] * 0.7, bem, blr, blg, blb, T.bone); // claws
+    if (kd === 0 && !pale) for (let c = -1; c <= 1; c++) pbox(A, c * 0.036, -0.89 - (c ? 0 : 0.03), -0.03, 0.014, 0.24, 0.016, EBONE[0] * 0.7, EBONE[1] * 0.7, EBONE[2] * 0.7, bem, blr, blg, blb, T.bone); // claws
     MS.pop();
   }
   MS.pop();

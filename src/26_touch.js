@@ -43,7 +43,6 @@ function touchInit() {
 function touchSetMode(mode) {
   TOUCH.mode = mode === "on" ? "on" : mode === "off" ? "off" : "auto";
   touchApplyMode();
-  if (!TOUCH.on && TOUCH.fsPseudo) touchIOSFullscreen(false);
   if (UI.ctx) uiResize();
   if (typeof touchLiteMode === "function") touchLiteMode();
   if (typeof resize === "function") resize(true);
@@ -60,46 +59,13 @@ function touchUpdateSafe() {
   TOUCH.safe = { t: px("--safe-t"), r: px("--safe-r"), b: px("--safe-b"), l: px("--safe-l") };
 }
 function touchPortrait() { return TOUCH.on && innerHeight > innerWidth + 2; }
-// iPhone/iPad Safari: the element Fullscreen API exists only on iPad (16.4+); iPhones get a CSS pseudo-fullscreen
-// plus the Add to Home Screen path, which is the only way Safari runs a web app without browser chrome.
-function touchIOS() {
-  try {
-    const ua = navigator.userAgent || "";
-    if (/iPhone|iPad|iPod/i.test(ua)) return true;
-    return /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1; // iPadOS desktop UA
-  } catch (e) { return false; }
-}
-function touchStandalone() {
-  try { return !!navigator.standalone || matchMedia("(display-mode: standalone)").matches; } catch (e) { return false; }
-}
-function touchFullscreenMode() {
-  const el = document.documentElement;
-  if (el.requestFullscreen || el.webkitRequestFullscreen) return "native";
-  return touchIOS() ? "ios" : "none";
-}
-function touchCanFullscreen() { return touchFullscreenMode() !== "none" || touchStandalone(); }
-function touchIsFullscreen() {
-  try {
-    return !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia("(display-mode: fullscreen)").matches || touchStandalone() || !!TOUCH.fsPseudo;
-  } catch (e) { return !!TOUCH.fsPseudo; }
-}
+function touchCanFullscreen() { const el = document.documentElement; return !!(el.requestFullscreen || el.webkitRequestFullscreen); }
+function touchIsFullscreen() { try { return !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia("(display-mode: fullscreen)").matches; } catch (e) { return false; } }
 function touchLockOrientation() {
   try { const o = screen.orientation; if (!o || !o.lock) return; const p = o.lock("landscape"); if (p && p.catch) p.catch(() => {}); } catch (e) {}
 }
-function touchIOSFullscreen(on) {
-  const de = document.documentElement;
-  TOUCH.fsPseudo = !!on;
-  if (on) { de.classList.add("fs-ios"); document.body.style.height = "calc(100dvh + 1px)"; try { scrollTo(0, 1); } catch (e) {} }
-  else { de.classList.remove("fs-ios"); document.body.style.height = ""; try { scrollTo(0, 0); } catch (e) {} }
-  SETTINGS.touchFull = touchIsFullscreen();
-  if (typeof saveSettings === "function") saveSettings();
-  if (typeof resize === "function") resize(true);
-  if (typeof hudFeed === "function" && typeof PAL !== "undefined") hudFeed(on ? "ПОЛНЫЙ ЭКРАН: IPHONE — «НА ЭКРАН ДОМОЙ»" : "ПОЛНЫЙ ЭКРАН ВЫКЛ", on ? PAL.amb : PAL.gryD);
-}
 function touchFullscreen(on) {
   try {
-    if (touchStandalone()) { SETTINGS.touchFull = true; if (typeof saveSettings === "function") saveSettings(); return true; }
-    if (touchFullscreenMode() === "ios") { touchIOSFullscreen(!!on); return touchIsFullscreen(); }
     if (on === false) {
       const ex = document.exitFullscreen || document.webkitExitFullscreen;
       if (ex) { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); }
@@ -119,7 +85,6 @@ function touchFsChange() {
 }
 function touchOrient() {
   touchUpdateSafe();
-  if (TOUCH.fsPseudo) { try { scrollTo(0, 1); } catch (e) {} }
   if (!TOUCH.on || !touchPortrait()) return;
   if (typeof uiClearInput === "function") uiClearInput(); else touchClear();
   if (S.mode === "play" && !UI.scr && !NET.run) pauseGame();
@@ -370,7 +335,7 @@ function touchRotateDraw(c) {
 // ---------- test / debug API ----------
 function touchInfo() {
   const z = touchZones(UI.W, UI.H);
-  return { on: TOUCH.on, mode: TOUCH.mode, k: UI.k, W: UI.W, H: UI.H, safe: Object.assign({}, TOUCH.safe), portrait: touchPortrait(), full: touchIsFullscreen(), canFull: touchCanFullscreen(), ios: touchIOS(), fullMode: touchFullscreenMode(), standalone: touchStandalone(), rotDraw: TOUCH.rotDraw | 0, inkeys: Array.from(IN.keys), avail: z.avail, fps: typeof S !== "undefined" ? S.fps : 0, res: typeof R !== "undefined" ? R.H : 0, gpu: typeof R !== "undefined" ? R.gpu || "" : "", lite: !!SETTINGS.touchLite,
+  return { on: TOUCH.on, mode: TOUCH.mode, k: UI.k, W: UI.W, H: UI.H, safe: Object.assign({}, TOUCH.safe), portrait: touchPortrait(), full: touchIsFullscreen(), canFull: touchCanFullscreen(), rotDraw: TOUCH.rotDraw | 0, inkeys: Array.from(IN.keys), avail: z.avail, fps: typeof S !== "undefined" ? S.fps : 0, res: typeof R !== "undefined" ? R.H : 0, gpu: typeof R !== "undefined" ? R.gpu || "" : "", lite: !!SETTINGS.touchLite,
     kbd: UI.kbd ? { open: !!UI.kbdOpen, id: UI.kbdItem && UI.kbdItem.id, active: document.activeElement === UI.kbd, value: UI.kbd.value } : null,
     assist: SETTINGS.touchAssist | 0, autoFire: !!IN.autoFire, aim: typeof autoAimInfo === "function" ? autoAimInfo() : null,
     keys: Array.from(TOUCH.keys), ptr: TOUCH.ptr.size, mouse: IN.mouse, stick: { active: TOUCH.stick.active, dx: TOUCH.stick.dx, dy: TOUCH.stick.dy, dirs: TOUCH.stick.dirs },

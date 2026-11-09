@@ -38,7 +38,7 @@ const SHOP_TI = 8;
 const SHOP_ROOM = { x0: 19, x1: 37, z0: 22, z1: 36, sx: 28, sz: 33.2 };
 // Weapons share the back row; upgrades and consumables stay on the front row.
 // Keep the item indices stable for the network protocol and existing save/test data.
-const SHOP_SLOTS = [{ x: 22, z: 29.5 }, { x: 22, z: 26.5 }, { x: 25, z: 26.5 }, { x: 28, z: 26.5 }, { x: 31, z: 26.5 }, { x: 28, z: 29.5 }, { x: 34, z: 29.5 }];
+const SHOP_SLOTS = [{ x: 22, z: 29.5 }, { x: 22, z: 26.5 }, { x: 25, z: 26.5 }, { x: 28, z: 26.5 }, { x: 31, z: 26.5 }, { x: 28, z: 29.5 }, { x: 34, z: 29.5 }, { x: 31, z: 29.5 }, { x: 34, z: 26.5 }];
 const SHOP_BOX = { hx: 0.95, hz: 0.5, h: 1.5 }; // aim box of one counter + its goods
 // АВТОМАТ ГАЗВОДЫ (v2.1): the free cell of the west wall between the two shelf units (x 19, z 28), panel facing east;
 // the aim box is the whole cell (its east face x = 20 is the solid face the aim ray stops at)
@@ -408,6 +408,9 @@ function buildShelfX(mb, z, x0, x1, ptex) { // wall shelf along x in cell row z,
   for (const y of [0.82, 1.52, 2.2]) mb.box(x0, y - 0.03, z + 0.92, x1, y + 0.04, z + 0.98, O("metal"));
 }
 const SHOP_RAILC = [0.35, 0.95, 1];
+// АВТОМАТ handguard + stock: slate-grey polymer (was brown wood) - shared by the shop goods, the view-model (07_render)
+// and the player model (22_look, AK_FURN_TP), so the rifle looks the same everywhere
+const AK_FURN = [0.3, 0.31, 0.36];
 // Weapon-only geometry copied from the hand model; the shop only applies a transform.
 function buildShotgunHandModel(mb, x, y, z, scale, yaw) {
   const gm = O("gunmetal", { col: [0.7, 0.72, 0.8], gloss: 0.6 }), cy = O("white", { col: SHOP_RAILC, em: 2.2 });
@@ -425,20 +428,31 @@ function buildShotgunHandModel(mb, x, y, z, scale, yaw) {
 function buildShopItem(mb, k, x, y, z) {
   const gm = O("gunmetal"), cy = O("white", { col: SHOP_RAILC, em: 2.2 }), dark = O("grain", { col: [0.12, 0.12, 0.14] });
   if (k === "rail") {
-    mb.box(x - 0.6, y, z - 0.16, x + 0.6, y + 0.03, z + 0.16, O("grain", { col: [0.1, 0.1, 0.12] })); // felt mat
+    mb.box(x - 0.6, y, z - 0.2, x + 0.6, y + 0.03, z + 0.2, O("grain", { col: [0.1, 0.1, 0.12] })); // felt mat
     mb.box(x - 0.3, y + 0.03, z - 0.07, x + 0.12, y + 0.15, z + 0.07, gm);
     mb.box(x + 0.12, y + 0.05, z - 0.07, x + 0.52, y + 0.08, z - 0.035, gm); mb.box(x + 0.12, y + 0.1, z + 0.035, x + 0.52, y + 0.13, z + 0.07, gm);
     mb.box(x + 0.1, y + 0.075, z - 0.022, x + 0.48, y + 0.105, z + 0.022, cy);
     for (const xx of [0.2, 0.3, 0.4]) mb.box(x + xx - 0.016, y + 0.03, z - 0.085, x + xx + 0.016, y + 0.16, z + 0.085, cy);
     mb.box(x - 0.55, y + 0.04, z - 0.05, x - 0.3, y + 0.13, z + 0.05, dark); mb.box(x - 0.12, y + 0.03, z + 0.02, x - 0.05, y + 0.03 + 0.02, z + 0.12, dark);
-    for (let i = 0; i < 3; i++) mb.box(x - 0.2 + i * 0.13, y + 0.03, z + 0.17 - 0.12, x - 0.12 + i * 0.13, y + 0.1, z + 0.12, O("white", { col: SHOP_RAILC, em: 1.2 })); // spare cells
+    // magazine = energy cell: one slotted into the receiver side facing the buyer, two spares on the mat (same casing as the АВТОМАТ mags)
+    const cell = O("gunmetal", { col: [0.26, 0.25, 0.25] }), core = O("white", { col: SHOP_RAILC, em: 1.2 });
+    mb.box(x - 0.27, y + 0.045, z + 0.07, x - 0.14, y + 0.135, z + 0.1, cell); for (let j = 0; j < 3; j++) mb.box(x - 0.25 + j * 0.032, y + 0.075, z + 0.1, x - 0.226 + j * 0.032, y + 0.1, z + 0.104, core);
+    for (let i = 0; i < 2; i++) { const cx = x - 0.24 + i * 0.18; mb.box(cx, y + 0.03, z + 0.125, cx + 0.13, y + 0.075, z + 0.175, cell); for (let j = 0; j < 3; j++) mb.box(cx + 0.02 + j * 0.032, y + 0.075, z + 0.145, cx + 0.044 + j * 0.032, y + 0.079, z + 0.155, core); }
   } else if (k === "shotgun") {
     // Same weapon geometry as the view-model, centred on the black display mat.
     mb.box(x - 0.72, y, z - 0.22, x + 0.72, y + 0.035, z + 0.22, dark);
     buildShotgunHandModel(mb, x - 0.05, y, z, 1.15, Math.PI * 1.5);
+    // magazine: a side-saddle of four shells on the receiver side facing the buyer (same transform as the gun), two loose shells on the mat
+    const hull = O("grain", { col: [0.46, 0.13, 0.11] }), brass = O("metal", { col: [0.95, 0.68, 0.25] });
+    const sm = m4.fromTY(m4.create(), x - 0.05, y + 0.11 * 1.15, z, Math.PI * 1.5); m4.scale(sm, 1.15, 1.15, 1.15);
+    mb.withXf(sm, () => {
+      mb.box(0.045, -0.03, -0.147, 0.056, 0.05, -0.031, O("grain", { col: [0.18, 0.18, 0.2] }));
+      for (let i = 0; i < 4; i++) { const zz = -0.145 + i * 0.03; mb.box(0.056, -0.025, zz, 0.078, 0.03, zz + 0.022, hull); mb.box(0.056, 0.03, zz, 0.078, 0.045, zz + 0.022, brass); }
+    });
+    for (let i = 0; i < 2; i++) { const sx = x + 0.22 + i * 0.11; mb.box(sx, y + 0.035, z + 0.14, sx + 0.055, y + 0.06, z + 0.165, hull); mb.box(sx + 0.055, y + 0.035, z + 0.14, sx + 0.07, y + 0.06, z + 0.165, brass); }
   } else if (k === "bazooka") {
     const tube = O("gunmetal", { col: [0.32, 0.4, 0.19], gloss: 0.35 });
-    mb.box(x - 0.7, y, z - 0.2, x + 0.7, y + 0.025, z + 0.2, dark);
+    mb.box(x - 0.7, y, z - 0.25, x + 0.7, y + 0.025, z + 0.25, dark);
     mb.box(x - 0.56, y + 0.07, z - 0.08, x + 0.52, y + 0.23, z + 0.08, tube);
     for (const xx of [-0.64, 0.5]) mb.box(x + xx, y + 0.04, z - 0.11, x + xx + 0.08, y + 0.26, z + 0.11, gm);
     mb.box(x + 0.581, y + 0.07, z - 0.08, x + 0.586, y + 0.23, z + 0.08, dark);
@@ -449,6 +463,22 @@ function buildShopItem(mb, k, x, y, z) {
     mb.box(x - 0.46, y + 0.13, z + 0.081, x + 0.2, y + 0.155, z + 0.087, cy);
     mb.box(x - 0.38, y + 0.231, z - 0.015, x + 0.05, y + 0.237, z + 0.015, cy);
     mb.box(x - 0.61, y + 0.035, z - 0.115, x - 0.585, y + 0.265, z + 0.115, cy);
+    // magazine: the loaded rocket - its warhead sits in the muzzle (+x) - and one spare rocket on the mat
+    const wh = O("gunmetal", { col: [0.26, 0.31, 0.16], gloss: 0.35 });
+    mb.box(x + 0.586, y + 0.12, z - 0.03, x + 0.63, y + 0.18, z + 0.03, gm); mb.box(x + 0.63, y + 0.08, z - 0.07, x + 0.72, y + 0.22, z + 0.07, wh);
+    mb.box(x + 0.72, y + 0.11, z - 0.04, x + 0.77, y + 0.19, z + 0.04, wh); mb.box(x + 0.77, y + 0.135, z - 0.015, x + 0.8, y + 0.165, z + 0.015, gm);
+    mb.box(x + 0.66, y + 0.078, z - 0.072, x + 0.672, y + 0.222, z + 0.072, cy);
+    mb.box(x - 0.32, y + 0.025, z + 0.14, x - 0.28, y + 0.095, z + 0.21, dark); mb.box(x - 0.28, y + 0.04, z + 0.155, x + 0.06, y + 0.08, z + 0.195, gm);
+    mb.box(x + 0.06, y + 0.025, z + 0.14, x + 0.18, y + 0.095, z + 0.21, wh); mb.box(x + 0.18, y + 0.04, z + 0.155, x + 0.22, y + 0.08, z + 0.195, wh);
+    mb.box(x + 0.09, y + 0.024, z + 0.139, x + 0.1, y + 0.096, z + 0.211, cy);
+  } else if (k === "ak") { // the rifle lies on its side, barrel to +x, two spare magazines
+    const furn = O("grain", { col: AK_FURN }), mag = O("gunmetal", { col: [0.26, 0.25, 0.25] });
+    mb.box(x - 0.66, y, z - 0.2, x + 0.66, y + 0.025, z + 0.2, dark);
+    mb.box(x - 0.18, y + 0.025, z - 0.05, x + 0.16, y + 0.1, z + 0.04, gm); mb.box(x + 0.16, y + 0.045, z - 0.016, x + 0.6, y + 0.075, z + 0.016, gm);
+    mb.box(x + 0.16, y + 0.025, z - 0.04, x + 0.38, y + 0.095, z + 0.036, furn); mb.box(x - 0.52, y + 0.025, z - 0.035, x - 0.18, y + 0.09, z + 0.03, furn);
+    mb.box(x + 0.02, y + 0.025, z - 0.2, x + 0.1, y + 0.075, z - 0.05, mag); mb.box(x - 0.1, y + 0.025, z + 0.04, x - 0.04, y + 0.07, z + 0.12, gm);
+    mb.box(x - 0.16, y + 0.1, z - 0.006, x + 0.14, y + 0.104, z + 0.006, cy); mb.box(x + 0.56, y + 0.075, z - 0.008, x + 0.58, y + 0.1, z + 0.008, cy);
+    for (let i = 0; i < 2; i++) { mb.box(x - 0.44 + i * 0.14, y + 0.025, z + 0.08, x - 0.34 + i * 0.14, y + 0.06, z + 0.18, mag); mb.box(x - 0.44 + i * 0.14, y + 0.06, z + 0.125, x - 0.34 + i * 0.14, y + 0.064, z + 0.135, cy); }
   } else if (k === "vest") {
     const ol = O("vestfab"); mb.box(x - 0.27, y, z - 0.3, x + 0.27, y + 0.08, z + 0.3, ol);
     mb.box(x - 0.2, y + 0.08, z - 0.22, x + 0.2, y + 0.11, z + 0.05, O("grain", { col: [0.3, 0.33, 0.2] }));
@@ -460,6 +490,13 @@ function buildShopItem(mb, k, x, y, z) {
     mb.withXf(m, () => { mb.box(-0.2, 0, -0.02, 0.2, 0.28, 0.02, Object.assign(O("grain", { col: [0.08, 0.08, 0.09] }), { faces: { pz: O("clapper", { col: [1, 1, 1] }) } }));
       const arm = m4.fromTY(m4.create(), -0.2, 0.3, 0, 0); m4.rotZ(arm, 0.22); mb.withXf(arm, () => mb.box(0, 0, -0.025, 0.42, 0.06, 0.025, O("stripes"))); mb.box(-0.2, 0.28, -0.025, 0.2, 0.3, 0.025, O("stripes")); });
     mb.box(x - 0.08, y, z + 0.12, x + 0.1, y + 0.02, z + 0.22, O("white", { col: [1, 0.15, 0.1], em: 1.6 })); // REC lamp
+  } else if (k === "token") { // ЖЕТОН УЛУЧШЕНИЯ: a red velvet tray, a stack of brass tokens and one on edge with a lit inlay
+    const br = O("metal", { col: [0.95, 0.68, 0.25] }), gl = O("white", { col: [1, 0.72, 0.18], em: 1.5 });
+    mb.box(x - 0.32, y, z - 0.2, x + 0.32, y + 0.03, z + 0.2, O("grain", { col: [0.42, 0.05, 0.08] }));
+    for (let i = 0; i < 4; i++) { const h = y + 0.03 + i * 0.027, o = i % 2 ? 0.006 : 0; mb.box(x - 0.27 + o, h, z - 0.07, x - 0.13 + o, h + 0.022, z + 0.07, br); }
+    mb.box(x - 0.225, y + 0.139, z - 0.025, x - 0.175, y + 0.141, z + 0.025, gl);
+    mb.box(x + 0.02, y + 0.03, z - 0.016, x + 0.22, y + 0.23, z + 0.016, br);
+    mb.box(x + 0.09, y + 0.1, z + 0.016, x + 0.15, y + 0.16, z + 0.02, gl); mb.box(x + 0.09, y + 0.1, z - 0.02, x + 0.15, y + 0.16, z - 0.016, gl);
   } else if (k === "gren") {
     mb.box(x - 0.3, y, z - 0.16, x + 0.3, y + 0.04, z + 0.16, O("wood"));
     for (let i = 0; i < 3; i++) { const gx = x - 0.18 + i * 0.18;
@@ -651,7 +688,7 @@ function losCells(L, ax, az, bx, bz, minH) {
 function bakeLevel(L, data, cells) {
   const n = L.N, lights = L.bakeLights;
   for (const l of lights) {
-    l.cx = Math.floor(l.x); l.cz = Math.floor(l.z); l.R = Math.ceil(l.range); const D = 2 * l.R + 1; l.vis = new Float32Array(D * D);
+    l.cx = Math.floor(l.x); l.cz = Math.floor(l.z); l.R = Math.ceil(l.range); const D = 2 * l.R + 1; l.D = D; l.vis = new Float32Array(D * D);
     for (let dz = -l.R; dz <= l.R; dz++) for (let dx = -l.R; dx <= l.R; dx++) { const x = l.cx + dx, z = l.cz + dz; if (!L.inb(x, z)) continue; l.vis[(dz + l.R) * D + dx + l.R] = losCells(L, l.x, l.z, x + 0.5, z + 0.5) ? 1 : 0.08; }
   }
   const B = 8, nb = Math.ceil(n / B), buckets = []; for (let i = 0; i < nb * nb; i++) buckets.push([]);
@@ -659,9 +696,10 @@ function bakeLevel(L, data, cells) {
   const contrib = (px, py, pz, nx, ny, nz, ci, out, flat) => {
     const cx = ci % n, cz = (ci / n) | 0; const bl = buckets[Math.floor(cz / B) * nb + Math.floor(cx / B)]; let r = 0, g = 0, b = 0;
     for (let k = 0; k < bl.length; k++) {
-      const l = bl[k]; const dx = l.x - px, dy = l.y - py, dz = l.z - pz; const d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d >= l.range) continue;
-      const lx = cx - l.cx + l.R, lz = cz - l.cz + l.R, D = 2 * l.R + 1; if (lx < 0 || lz < 0 || lx >= D || lz >= D) continue;
+      // cheap integer window + visibility skips before the sqrt (the skips are independent, so their order does not change the result)
+      const l = bl[k], D = l.D, lx = cx - l.cx + l.R, lz = cz - l.cz + l.R; if (lx < 0 || lz < 0 || lx >= D || lz >= D) continue;
       const vis = l.vis[lz * D + lx]; if (!vis) continue;
+      const dx = l.x - px, dy = l.y - py, dz = l.z - pz; const d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d >= l.range) continue;
       let att = 1 - d / l.range; att *= att; const ndl = flat ? 0.75 : Math.max(0, (nx * dx + ny * dy + nz * dz) / (d + 1e-4)) * 0.8 + 0.2; const k2 = att * ndl * vis;
       r += l.r * k2; g += l.g * k2; b += l.b * k2;
     }

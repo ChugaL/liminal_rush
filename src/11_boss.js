@@ -185,7 +185,7 @@ function explodeAt(x, y, z, r, dmg) {
   for (let i = 0; i < 10; i++) addPart(x + rand(-0.5, 0.5), y + rand(0, 0.6), z + rand(-0.5, 0.5), rand(-1.5, 1.5), rand(1, 3), rand(-1.5, 1.5), rand(0.3, 0.6), rand(0.4, 0.9), 1, rand(0.25, 0.5), 0.05, 2.5, 16 | 32 | 4, T.flash);
   for (let i = 0; i < 12; i++) addVoxel(x, y + 0.2, z, rand(-6, 6), rand(2, 8), rand(-6, 6), rand(0.06, 0.16), 0.05, 0.03, 0.02, 0, rand(1.5, 3));
   const d = Math.hypot(x - P.x, y - (P.y + 0.9), z - P.z); if (d < r) { damagePlayer(dmg * (1 - (d / r) * 0.6), x, z); const k = (1 - d / r) * 7, dl = Math.hypot(P.x - x, P.z - z) || 1; P.vx += ((P.x - x) / dl) * k; P.vz += ((P.z - z) / dl) * k; P.vy += k * 0.5; P.ground = false; }
-  for (const e of EN.slice()) { const de = Math.hypot(e.x - x, e.z - z); if (de < r * 0.8) hitEnemy(e, 60, (e.x - x) / (de || 1), (e.z - z) / (de || 1), 2, false, e.x, e.y + 1, e.z); }
+  for (const e of EN.slice()) { const de = Math.hypot(e.x - x, e.z - z); if (de < r * 0.8) hitEnemy(e, 60, (e.x - x) / (de || 1), (e.z - z) / (de || 1), 2, false, e.x, e.y + 1, e.z, true); }
 }
 function updateBossProjectiles(dt) {
   const L = S.L;

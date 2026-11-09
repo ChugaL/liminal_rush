@@ -25,8 +25,8 @@ async function lay(name, o = {}) {
   if (o.shot) await page.screenshot({ path: `/data/liminal_rush/shots/fit/${VP}_${name}.png` });
 }
 for (const [w, h] of VPS) {
-  VP = w + "x" + h; await page.setViewportSize({ width: w, height: h }); await ev("G.auto()"); await sleep(300);
-  await ev("G.ui.go('controls'); G.ui.UI.back.controls = 'main'"); await sleep(250); await lay("controls", { shot: w === 640 });
+  VP = w + "x" + h; await page.setViewportSize({ width: w, height: h }); await page.waitForFunction(`innerWidth === ${w} && innerHeight === ${h}`); await sleep(100); await ev("G.auto()"); await sleep(300); // wait for the resize itself: under load the old height was laid out (corner OSD "outside" at 1280x720)
+  await ev("G.ui.go('controls'); G.ui.UI.back.controls = 'main'"); await sleep(250); await page.waitForFunction("G.ui.UI.t - G.ui.UI.openT > 0.25"); await lay("controls", { shot: w === 640 }); // the 0.16 s VHS glitch-in shifts the screen up to 10 px; under load 250 ms of wall time is less UI time
   await ev("G.ui.go('main')"); await sleep(150);
   await ev("G.start(); G.god(true); G.noSpawn(true); G.clear(); G.S.cyc.shopIn = 99; G.step(1.2); G.S.banner = null");
   await ev("G.tape.spawn(2); G.step(0.05); G.tape.aim(); G.step(0.05)"); await lay("tape_hint", { plate: true, shot: true });
@@ -38,10 +38,11 @@ for (const [w, h] of VPS) {
   await ev("G.SHOP.introAt = -99; G.FEED.length = 0; G.step(0.1)");
   const slots = await ev("JSON.stringify(G.shop.info().slots)");
   for (const s of slots) {
-    for (const st of ["poor", "rich", "max"]) {
-      await ev(`G.FEED.length = 0; G.coins.set(${st === "poor" ? 0 : 9999}); ${st === "max" ? `for (let j = 0; j < 12; j++) G.give('${s.k}');` : ""} G.P.x = ${s.x}; G.P.z = ${s.z + 1.35}; G.step(0.05); G.shop.lookAt(${s.x}, 0.9, ${s.z}); G.step(0.05)`);
+    for (const st of ["poor", "rich", "sale", "max"]) { // sale: this slot is the visit's УЦЕНКА (otherwise none, so the run does not depend on the random pick)
+      await ev(`G.FEED.length = 0; G.S.shop.ds = ${st === "sale" ? `G.BALANCE.shopSlots.indexOf('${s.k}')` : -1}; G.coins.set(${st === "poor" ? 0 : 9999}); ${st === "max" ? `for (let j = 0; j < 12; j++) G.give('${s.k}');` : ""} G.P.x = ${s.x}; G.P.z = ${s.z + 1.35}; G.step(0.05); G.shop.lookAt(${s.x}, 0.9, ${s.z}); G.step(0.05)`);
       const a = await ev("JSON.stringify(G.shop.aim())"); ok(a && a.k === s.k, VP + " aim " + s.k + " (" + (a && a.k) + ")");
       await lay("aim_" + s.k + "_" + st, { plate: true, shot: st === "rich" && (s.k === "rail" || s.k === "take") });
+      if (st === "sale" && a && a.k !== "soda") ok(await ev(`(() => { const full = G.BALANCE.items['${s.k}'].price; return G.ui.UI.last.boxes.some((b) => { const m = /^([0-9]+) ◉/.exec(b.t || ""); return m && +m[1] < full; }) ? 1 : 0; })()`), VP + " aim " + s.k + ": the lowered price is on the hint");
     }
   }
   await ev("G.shop.exit(); G.step(0.5); G.menu()"); await sleep(150);

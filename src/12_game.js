@@ -5,31 +5,51 @@ const S = { mode: "menu", L: null, ti: 0, time: 0, real: 0, steps: 0, score: 0, 
   rockets: [],
   hist: [], bossKills: 0, fps: 60, best: 0, lightsOut: 0, bossHitT: 0, lastHurtFx: -9, grens: [], coins: 0, runCoins: 0, coinT: 0, shop: null, armT: 0, takeT: 0 };
 S.muzzle = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, i: 0, range: 1, life: 0, max: 1 };
-// Session progression: survives lost runs, ends on quit or when this page closes.
-const UPG = upClean({});
-function upReset() { Object.assign(UPG, upClean({})); S.upOffer = null; }
-function upChoices() {
-  const pool = UPGRADE_KEYS.filter((k) => (UPG[k] | 0) < UPGRADE_MAX);
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const q = pool[i]; pool[i] = pool[j]; pool[j] = q; }
-  return pool.slice(0, 3);
+// Permanent progression (localStorage "lr_prog" = {v, tok, up}): ЖЕТОНЫ УЛУЧШЕНИЯ bought in the LEVEL SHOP and the
+// upgrade levels they paid for. Every change is read-modify-write against storage, so two open tabs can never
+// duplicate or lose tokens; without storage (private mode) the session keeps a memory copy. Old profiles have no
+// "lr_prog" and simply start at 0 tokens / 0 levels; damaged or hand-edited values are clamped by progClean.
+const PROG_KEY = "lr_prog", PROG = { tok: 0 }, UPG = upClean({});
+let _progMem = null;
+function progClean(p) { p = p && typeof p === "object" ? p : {}; const t = +p.tok;
+  return { v: 1, tok: Number.isFinite(t) ? Math.max(0, Math.min(TOKEN_MAX, Math.floor(t))) : 0, up: upClean(p.up && typeof p.up === "object" ? p.up : {}) }; }
+function progRead() {
+  try { const s = localStorage.getItem(PROG_KEY); if (s) return progClean(JSON.parse(s)); if (!_progMem) return progClean(null); } catch (e) {}
+  return progClean(_progMem);
 }
+function progWrite(p) { _progMem = p; try { localStorage.setItem(PROG_KEY, JSON.stringify(p)); } catch (e) {} }
+function progLoad() { const p = progRead(); PROG.tok = p.tok; Object.assign(UPG, p.up); return p; }
+// fn(p) edits a fresh copy from storage and returns true to commit it
+function progMut(fn) { const p = progRead(), r = fn(p); if (r) { const q = progClean(p); progWrite(q); PROG.tok = q.tok; Object.assign(UPG, q.up); } else PROG.tok = p.tok; return r; } // a refused change still refreshes a stale balance
+function progAddToken() { return progMut((p) => { if (p.tok >= TOKEN_MAX) return false; p.tok += 1; return true; }); }
+progLoad();
+if (typeof addEventListener === "function") addEventListener("storage", (e) => { if (e.key === PROG_KEY || e.key === null) PROG.tok = progRead().tok; }); // another tab bought / spent
+// quitting no longer wipes anything: the levels are bought with tokens and live in lr_prog
+function upReset() { S.upOffer = null; progLoad(); }
+function upLeft() { return UPGRADE_KEYS.some((k) => (UPG[k] | 0) < UPGRADE_MAX); }
+function upCan(k) { const lv = UPG[k] | 0; return lv < UPGRADE_MAX && PROG.tok >= upCost(lv); }
+// spend tokens on one level of k; validated against storage, so rapid presses or a second tab can never overspend
 function pickUpgrade(k) {
-  if (!UPGRADE_KEYS.includes(k) || (UPG[k] | 0) >= UPGRADE_MAX) return;
-  UPG[k] = (UPG[k] | 0) + 1;
+  if (!UPGRADE_KEYS.includes(k)) return false;
+  const ok = progMut((p) => { const lv = p.up[k] | 0, c = upCost(lv); if (lv >= UPGRADE_MAX || p.tok < c) return false; p.up[k] = lv + 1; p.tok -= c; return true; });
+  if (!ok) return false;
   if (NET.run) netSend({ t: "up", u: UPG });
-  finishUpgrade();
-  if (NET.run) lockPointer(); // back to the defeat screen without a cursor: the next run must keep mouse-look
+  if (S.upOffer) S.upOffer.got = { k, t: UI.t };
+  if (UI.scr === "upgrade" && !UPGRADE_KEYS.some(upCan)) UI.focus = "up_done"; // nothing more to buy: ДАЛЕЕ
+  return true;
 }
-function upOpen() {
-  const picks = upChoices();
-  if (!picks.length) { finishUpgrade(); return; }
-  S.upOffer = { picks }; uiGo("upgrade"); IN.mouse = false;
-  if (document.pointerLockElement) document.exitPointerLock();
+// the upgrade screen: after a death when there is something to spend, or on demand (force: the УЛУЧШЕНИЯ button)
+function upOpen(force) {
+  const p = progLoad();
+  if (!force && !(p.tok > 0 && upLeft())) { finishUpgrade(); return; }
+  S.upOffer = { got: null }; uiGo("upgrade", { focus: "up_" + (UPGRADE_KEYS.find(upCan) || "") }); if (!UPGRADE_KEYS.some(upCan)) UI.focus = "up_done";
+  IN.mouse = false; if (document.pointerLockElement) document.exitPointerLock();
 }
 function finishUpgrade() {
   S.upOffer = null;
   if (NET.run) { if (document.pointerLockElement) document.exitPointerLock(); uiGo(null); } else uiGo("over");
 }
+function upDone() { finishUpgrade(); if (NET.run) lockPointer(); } // co-op: back to the defeat screen without a cursor (the next run keeps mouse-look)
 function addTrauma(a) { S.trauma = Math.min(1, S.trauma + a); }
 const bar = () => Math.floor(S.steps / 16);
 function nextTheme() { const c = [0, 1, 2, 3, 4, 5].filter((t) => t !== S.ti && t !== S.hist[S.hist.length - 2]); return pick(c); }
@@ -81,7 +101,7 @@ function doShift() {
 }
 // LEVEL SHOP (solo): safe boundary - every enemy, projectile, pickup and the cassette are gone, the player stands at the entrance
 function shopEnterSP(at) {
-  const c = S.cyc; c.shopIn = randi(BALANCE.shop.every[0], BALANCE.shop.every[1]); c.shops++;
+  const c = S.cyc; c.shopIn = randi(BALANCE.shop.every[0], BALANCE.shop.every[1]); c.shops++; WP.tokV = 0;
   EN.length = 0; S.picks = []; S.fbs = []; S.rings = []; S.grens = []; S.rockets = []; S.freezeT = 0; tapeReset(); bossLaserOff();
   const sp = shopSpawnPos(0, 1); Object.assign(P, { x: sp.x, z: sp.z, y: 0, cy: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, slideT: 0, inv: Math.max(P.inv, 1) });
   changeLevel(SHOP_TI, { at, keep: sp, quiet: true });
@@ -141,7 +161,7 @@ function updateBossSeq(dt) {
 }
 function onBossDead() {
   const q = S.bossSeq; if (q) { q.phase = 2; q.endAt = (bar() + 4) * 16; }
-  for (const e of EN.slice()) killEnemy(e, 0, 0, false);
+  for (const e of EN.slice()) killEnemy(e, 0, 0, false, true);
   S.rockets.length = 0;
   S.banner = null; S.victory = { at: S.real, loop: S.loop + 1 }; AUDIO.setZone("victory", (bar() + 1) * 16);
   coinAdd(BALANCE.coins.boss, "b"); // victory: the run goes on (next loop) - coins and LEVEL SHOP items are kept until the run ends

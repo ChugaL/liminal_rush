@@ -73,6 +73,9 @@ a = await info(A); b = await info(B); ok(a.ru[1] > 0 && a.ru[1] === b.ru[1], "RU
 await ev(B, "G.key('Mouse1', true)"); await sleep(80); await ev(B, "G.key('Mouse1', false)"); ok(!!(await until(A, (i) => i.pings >= 1, 3000)), "A sees B's ping"); await shot(A, "08_ping");
 // --- DOWNED / revive
 await dbg(A, "godall", { on: false }); await dbg(A, "down"); await sleep(700);
+// a medkit dropped next to the (god-mode, full-HP) A is picked up the moment A is downed and revives A (server updatePicks -> doRevive);
+// a medkit is taken once per player, so down A again in that case
+if (!(await info(A)).downed) { console.log("note: A was revived by a nearby medkit, downing again"); await dbg(A, "down"); await sleep(700); }
 a = await info(A); b = await info(B); ok(a.downed && b.rp.find((r) => r.id === a.id).fl & 4, "A downed, B sees it"); await shot(A, "09_downed_A"); await shot(B, "10_downed_seen_B"); await lay(A, "DOWNED HUD"); await lay(B, "teammate DOWNED HUD");
 await ev(A, "G.key('KeyW', true)"); await sleep(800); await ev(A, "G.key('KeyW', false)"); a = await info(A);
 await dbg(B, "tp", { x: a.pos[0] + 0.9, z: a.pos[2] }); await sleep(600); await ev(B, "G.key('KeyE', true)"); await sleep(1500); await shot(B, "11_reviving_B");

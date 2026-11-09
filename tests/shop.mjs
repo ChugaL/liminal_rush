@@ -58,6 +58,7 @@ if (ONLY.includes("A")) {
     const L = zn && G.buildGrid(SHOP_TI, { seed: zn.seed, keeps: zn.keeps.map((k) => ({ x: k[0], z: k[1] })) });
     ok(zn && out >= 3 && L && G.gridHash(L) === zn.h && shopFree(L) >= 150, "co-op shop generated with players outside the room (" + out + " keeps outside): room open, " + (L ? shopFree(L) : 0) + " free cells, hash " + (zn && zn.h)); }
   ok(zsShop.ti === SHOP_TI && zsShop.sp && (zsShop.sp[1] - zsShop.sp[0]) === B.shop.steps && near((zsShop.sp[1] - zsShop.sp[0]) * G.STEP_DUR, 30, 0.05), "shop zone " + SHOP_TI + ", server timer " + ((zsShop.sp[1] - zsShop.sp[0]) * G.STEP_DUR).toFixed(2) + " s");
+  await until(() => bots.every((b) => { const z = b.zoneSwaps[b.zoneSwaps.length - 1]; return z && z.k === "shop"; }), 3000); /* the other 4 bots get the same broadcast a moment after the host */
   ok(bots.every((b) => { const z = b.zoneSwaps[b.zoneSwaps.length - 1]; return z && z.k === "shop" && z.at === zsShop.at && z.sp[1] === zsShop.sp[1]; }), "all 5 got the same shop start / end (" + zsShop.sp.join("-") + ")");
   // economy: zone coins alone (no kills: nospawn) already pay for at least one item in the first shop
   await until(() => bots.every((b) => b.inShop()), 6000); await sleep(700);
@@ -74,7 +75,7 @@ if (ONLY.includes("A")) {
   let r = h.buys && h.buys[h.buys.length - 1]; ok(r && !r.ok && r.why === "far", "far from the counter -> far (" + (r && r.why) + ")");
   h.dbg("tp", front(0)); await sleep(350); h.buy(0); await h.wait((x) => x.buys.length >= 2, 3000).catch(() => {}); r = h.buys[h.buys.length - 1];
   ok(r && !r.ok && r.why === "coins" && h.coins === 10, "10 coins for the " + IT.rail.price + " rail -> coins (" + (r && r.why) + ")");
-  h.buy(9); await h.wait((x) => x.buys.length >= 3, 3000).catch(() => {}); r = h.buys[h.buys.length - 1]; ok(r && !r.ok && r.why === "item", "unknown slot -> item");
+  h.buy(42); await h.wait((x) => x.buys.length >= 3, 3000).catch(() => {}); r = h.buys[h.buys.length - 1]; ok(r && !r.ok && r.why === "item", "unknown slot -> item");
   const cset = [300, 200, 150, 120, 100];
   bots.forEach((b, i) => b.dbg("coins", { v: cset[i] })); await sleep(300);
   // everybody buys the same vest (slot 1) at the same counter
@@ -218,9 +219,9 @@ if (ONLY.includes("B")) {
     const k = await E(pa, "G.tape.aim()"); await key(pa, "KeyE"); const g = await until(async () => !(await NI(pa)).tape && (await NI(pb)).frz > 0, 3000);
     ok(k === "tape" && g, "A: look + [E] grabs the cassette, freeze on B too (" + (await NI(pb)).frz + " s)"); }
   // hold-E revive of a DOWNED bot by browser A
-  { const v = bots[0]; v.dbg("down"); await until(() => v.pl.get(v.id) && v.pl.get(v.id)[6] & 4, 3000); const vp = v.pos();
+  { await E(pa, "G.net.dbg('hold', { on: true })"); const v = bots[0]; v.dbg("down"); /* hold the zone: a regular zone change mid-hold moved A away (rv false, coins +8) */ await until(() => v.pl.get(v.id) && v.pl.get(v.id)[6] & 4, 3000); const vp = v.pos();
     await E(pa, `G.net.dbg('tp', { x: ${vp.x + 0.9}, z: ${vp.z} })`); await sleep(800); await E(pa, `G.shop.lookAt(${vp.x}, 0.4, ${vp.z})`);
-    const c0 = await CO(pa); await E(pa, "G.key('KeyE', true)"); const rv = await until(() => !(v.pl.get(v.id)[6] & 4), 6000); await E(pa, "G.key('KeyE', false)");
+    const c0 = await CO(pa); await E(pa, "G.key('KeyE', true)"); const rv = await until(() => !(v.pl.get(v.id)[6] & 4), 6000); await E(pa, "G.key('KeyE', false)"); await E(pa, "G.net.dbg('hold', { on: false })");
     const c1 = await CO(pa), na = await E(pa, "JSON.stringify([+G.P.x.toFixed(2), +G.P.z.toFixed(2), G.net.info().downed, G.net.info().dead])"); ok(rv && c1 >= c0, "A holds [E] -> DOWNED teammate revived (rv " + rv + ", coins " + c0 + "->" + c1 + ", flags " + v.pl.get(v.id)[6] + ", A " + JSON.stringify(na) + " bot " + JSON.stringify(vp) + ")"); v.dbg("god", { on: true }); }
   // bleed-out of browser B: its coins + items are gone, A keeps everything
   { const idB = (await NI(pb)).id, cA = await CO(pa); await E(pb, "G.net.dbg('down')"); await until(async () => (await NI(pb)).downed, 3000); await E(pa, `G.net.dbg('bleed', { p: ${idB} })`);
@@ -331,10 +332,10 @@ if (ONLY.includes("C")) {
     ok(pz, "P opens the pause"); await sleep(300); await noShopUI("pause");
     await pressWhen(page, "pResume"); for (let i = 0; i < 30 && (await ev("G.S.mode")) !== "play"; i++) await sleep(100); const rs = [await ev("G.ui.scr"), await ev("G.S.mode")]; ok(rs[0] !== "pause" && rs[1] === "play", "ПРОДОЛЖИТЬ resumes (" + rs.join("/") + ")"); }
   // ---- death: coins + items gone, over screen without a shop, the next run starts from 0
-  { await ev("G.step(0.05); G.god(false); G.WP.take = 0; G.P.inv = 0"); const hd = await ev("JSON.stringify(G.hurt(999))"); await ev("G.step(3); G.auto()"); const upg = await waitScr(page, "upgrade", 8000);
-    if (upg) { const picks = await ev("JSON.stringify(G.ui.items().filter(i=>/^up_/.test(i.id)))"); if (picks.length) await pressWhen(page, picks[0].id); }
+  { await ev("G.step(0.05); G.god(false); G.WP.take = 0; G.P.inv = 0"); const hd = await ev("JSON.stringify(G.hurt(999))"); await ev("G.step(3); G.auto()"); const tk = await ev("G.prog().tok"); const upg = tk > 0 ? await waitScr(page, "upgrade", 8000) : true; // no tokens -> no upgrade screen
+    if (tk > 0 && (await ev("G.ui.scr")) === "upgrade") await pressWhen(page, "up_done");
     const ov = await waitScr(page, "over", 8000); await sleep(400); it = await I();
-    ok(hd.dead && upg && ov, "lethal hit without ВТОРОЙ ДУБЛЬ -> upgrade pick -> game over");
+    ok(hd.dead && upg && ov, "lethal hit without ВТОРОЙ ДУБЛЬ -> game over (upgrade screen only with tokens: " + tk + ")");
     ok((await coins()) === 0 && it.armor === 0 && it.rres === 0 && it.own[1] === 0 && it.sres === 0 && it.own[2] === 0 && it.gren === 0 && it.water === 0, "death: coins 0, every shop item gone");
     const ids = await noShopUI("game over"); ok(ids.includes("bAgain") && ids.includes("bMenu"), "game over: ЕЩЁ РАЗ + МЕНЮ");
     await pressWhen(page, "bAgain"); await sleep(800); ok((await coins()) === 0 && (await info()).shopIn === B.shop.first, "ЕЩЁ РАЗ: new run from 0 coins, shop counter reset"); }

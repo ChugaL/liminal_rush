@@ -59,6 +59,8 @@ function ik2(o, si, ti, ji, l1, l2, px, py, pz) {
 const J_HL = 0, J_HR = 3, J_FL = 6, J_FR = 9, J_KL = 12, J_KR = 15, J_SL = 18, J_SR = 21, J_AL = 24, J_AR = 27, J_EL = 30, J_ER = 33, J_T = 36, J_U = 39;
 const LK_DARK = [0.075, 0.075, 0.085];
 // o: { ph, spd, pitch, w, slide, downed, swim, hit, em, dc, lr, lg, lb, t, fire, pump, under }
+// player-model tint of the АВТОМАТ furniture (pbox colours run darker than the shop / view-model materials)
+const AK_FURN_TP = AK_FURN.map((v) => v * 0.6);
 function drawPlayerModel(B, x, y, z, yaw, bi, gi, vi, o) {
   const bc = BODY_COLORS[bi] || BODY_COLORS[0], gc = PCOLORS[gi] || PCOLORS[0], t = o.t, j = _lj;
   const hit = o.hit > 0 ? 1.6 : 0, lr = o.lr + hit, lg = o.lg + hit * 0.55, lb = o.lb + hit * 0.45;
@@ -171,12 +173,20 @@ function drawPlayerModel(B, x, y, z, yaw, bi, gi, vi, o) {
     pbox(A, 0.12, 0.07, -0.22, 0.07, 0.04, 0.18, 0.12, 0.12, 0.15, 0, lr, lg, lb, T.gunmetal, B);
     pbox(A, 0.12, -0.055, -0.02, 0.06, 0.11, 0.24, dr, dg, db, 0, lr, lg, lb, T.grain, B);
     pbox(A, 0.163, 0.0, -0.26, 0.008, 0.02, 0.26, gr, gg, gb, em * 0.9, 0, 0, 0, T.white, B);
+  } else if (o.w === 4) { // АВТОМАТ: receiver, polymer handguard and stock (AK_FURN), thin long barrel, curved magazine, player glow strip
+    pbox(A, 0.12, 0.0, -0.3, 0.06, 0.09, 0.26, 0.24, 0.24, 0.27, 0, lr, lg, lb, T.gunmetal, B);
+    pbox(A, 0.12, 0.012, -0.66, 0.026, 0.026, 0.34, 0.2, 0.2, 0.22, 0, lr, lg, lb, T.gunmetal, B);
+    pbox(A, 0.12, -0.01, -0.52, 0.058, 0.07, 0.16, AK_FURN_TP[0], AK_FURN_TP[1], AK_FURN_TP[2], 0, lr, lg, lb, T.grain, B);
+    pbox(A, 0.12, -0.11, -0.33, 0.04, 0.13, 0.07, 0.15, 0.14, 0.14, 0, lr, lg, lb, T.gunmetal, B);
+    pbox(A, 0.12, -0.045, -0.03, 0.055, 0.09, 0.24, AK_FURN_TP[0], AK_FURN_TP[1], AK_FURN_TP[2], 0, lr, lg, lb, T.grain, B);
+    pbox(A, 0.152, 0.01, -0.32, 0.008, 0.02, 0.24, gr, gg, gb, em * 0.9, 0, 0, 0, T.white, B);
+    pbox(A, 0.12, 0.04, -0.8, 0.012, 0.03, 0.012, gr, gg, gb, em, 0, 0, 0, T.white, B);
   } else if (wp) {
     pbox(A, 0.12, -0.01, -0.28, 0.07, 0.1, 0.26, 0.24, 0.24, 0.27, 0, lr, lg, lb, T.gunmetal, B);
     pbox(A, 0.12, 0.016, -0.62, 0.046, 0.046, 0.44, 0.2, 0.2, 0.22, 0, lr, lg, lb, T.gunmetal, B);
     pbox(A, 0.12, -0.038, -0.56, 0.04, 0.034, 0.36, 0.15, 0.15, 0.16, 0, lr, lg, lb, T.gunmetal, B);
     pbox(A, 0.12, -0.045, -0.47 + (o.pump || 0) * 0.06, 0.068, 0.062, 0.15, dr, dg, db, 0, lr, lg, lb, T.grain, B);
-    pbox(A, 0.12, -0.055, -0.03, 0.06, 0.11, 0.26, 0.16, 0.13, 0.11, 0, lr, lg, lb, T.wood, B);
+    pbox(A, 0.12, -0.055, -0.03, 0.06, 0.11, 0.26, 0.13, 0.125, 0.135, 0, lr, lg, lb, T.gunmetal, B);
     pbox(A, 0.153, 0.016, -0.55, 0.008, 0.02, 0.38, gr, gg, gb, em * 0.9, 0, 0, 0, T.white, B);
     pbox(A, 0.12, 0.045, -0.2, 0.014, 0.012, 0.12, gr, gg, gb, em, 0, 0, 0, T.white, B);
   } else {
@@ -188,7 +198,7 @@ function drawPlayerModel(B, x, y, z, yaw, bi, gi, vi, o) {
 }
 // muzzle of a model drawn with drawPlayerModel (approximation of the aim frame; used for remote tracers)
 function lookMuzzle(x, y, z, yaw, pitch, w, slide, out) {
-  const cp = Math.cos(pitch), fx = -Math.sin(yaw) * cp, fz = -Math.cos(yaw) * cp, rx = Math.cos(yaw), rz = -Math.sin(yaw), f = w === 2 ? 0.9 : w === 1 ? 0.84 : 0.6, s = w >= 1 ? 0.12 : 0.07;
+  const cp = Math.cos(pitch), fx = -Math.sin(yaw) * cp, fz = -Math.cos(yaw) * cp, rx = Math.cos(yaw), rz = -Math.sin(yaw), f = w === 2 ? 0.9 : w === 1 || w === 4 ? 0.84 : 0.6, s = w >= 1 ? 0.12 : 0.07;
   out[0] = x + fx * f + rx * s; out[1] = y + (slide ? 0.95 : 1.41) + Math.sin(pitch) * f; out[2] = z + fz * f + rz * s; return out;
 }
 // ---------- preview (character screen): rendered into the low-res scene target, so it gets the same PS1 look ----------

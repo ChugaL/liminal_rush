@@ -2,7 +2,7 @@
 // The shop only exists inside a run, as its own zone (THEMES[SHOP_TI]) that replaces a zone change roughly every 5
 // changes (BALANCE.shop). Solo: scheduled in 12_game (doShift). Co-op: the server schedules it, owns the 30 s timer
 // (snapshot "sp" = [startStep, endStep]), validates every purchase ({t:"buy", s}) and the cassette ({t:"use", k:"tape"}).
-// Coins are a run-only balance (S.coins; co-op: personal snapshot field). Nothing is stored in localStorage.
+// Coins are a run-only balance (S.coins; co-op: personal snapshot field). Only ЖЕТОНЫ УЛУЧШЕНИЯ persist (lr_prog, 12_game).
 const SHOP = { aim: null, introAt: -9, line: 0, lastSec: -1, closingSaid: false, pend: 0, wasIn: false, flashK: 0, hl: 0, offerN: -1 };
 // АВТОМАТ ГАЗВОДЫ syrup colours (BALANCE.items.soda.syrups order): ТАРХУН, ДЮШЕС, ВИШНЯ, КРЕМ-СОДА
 const SODA_COL = [[0.35, 1, 0.45], [1, 0.85, 0.3], [1, 0.22, 0.28], [1, 0.93, 0.78]], SODA_CSS = SODA_COL.map((c) => "rgb(" + c.map((v) => Math.round(v * 255)).join(",") + ")");
@@ -19,9 +19,9 @@ function shopLeft() { const a = shopActive(); return a ? clamp((a.end - S.steps)
 function shopOffer() { const o = NET.run ? CR : S.shop; return { sy: o && Number.isInteger(o.sy) ? o.sy : -1, ds: o && Number.isInteger(o.ds) ? o.ds : -1 }; }
 // the card of one item at this visit's price (УЦЕНКА included); the soda card is built from the syrup of this visit
 function shopItem(k) { const I = BALANCE.items[k], L = LOC.items[k]; if (!I || !L) return null; const of = shopOffer(), price = shopPrice(k, of.ds);
-  if (k !== "soda") return { k, price, name: L.name, desc: L.desc, short: L.short, sale: price < I.price };
+  if (k !== "soda") return { k, price, name: L.name, desc: k === "token" ? L.desc + " · " + LOC.buy.have + " ◆ " + PROG.tok : L.desc, short: L.short, sale: price < I.price };
   const y = I.syrups[of.sy], Y = LOC.soda.syrups[of.sy]; if (!y || !Y) return null; const res = y[0] === "resist", pc = Math.round((res ? 1 - 1 / y[1] : y[1] - 1) * 100);
-  return { k, price, name: L.name + " · " + Y.name, short: Y.name, desc: Y.stat + " " + (res ? "−" : "+") + pc + "% " + LOC.soda.zones(I.zones), sale: false, sy: of.sy };
+  return { k, price, name: L.name + " · " + Y.name, short: Y.name, desc: Y.stat + " " + (res ? "-" : "+") + pc + "% " + LOC.soda.zones(I.zones), sale: false, sy: of.sy };
 }
 // where a purchase sparkles: the machine front or the counter (by slot when known)
 function shopSpot(k, slot) { if (!S.L) return null; if (k === "soda") return S.L.vend ? { x: S.L.vend.x + 0.45, z: S.L.vend.z } : null;
@@ -30,8 +30,10 @@ function shopSpot(k, slot) { if (!S.L) return null; if (k === "soda") return S.L
 function shopOfferFx() {
   const n = NET.run ? CR.shopN | 0 : S.shop ? S.shop.n : -1; if (n === SHOP.offerN || !shopActive()) return; const of = shopOffer(); if (of.sy < 0 && of.ds < 0) return; SHOP.offerN = n;
   const Y = LOC.soda.syrups[of.sy]; if (Y) hudFeed(LOC.soda.machine + ": " + Y.name, SODA_CSS[of.sy]);
-  const k = BALANCE.shopSlots[of.ds], it = k && shopItem(k); if (it) hudFeed(LOC.buy.sale + " −" + Math.round(BALANCE.shop.sale * 100) + "%: " + it.short, PAL.red);
+  const k = BALANCE.shopSlots[of.ds], it = k && shopItem(k); if (it) hudFeed(LOC.buy.sale + " -" + Math.round(BALANCE.shop.sale * 100) + "%: " + it.short, PAL.red);
 }
+// nothing more of k can be bought now (tokens: one per visit, TOKEN_MAX per profile)
+function shopFull(k) { return wFull(WP, k) || (k === "token" && PROG.tok >= TOKEN_MAX); }
 function shopCanAct() { return NET.run ? !CR.downed && !CR.dead && !CR.spec && !CR.results && !CR.defeat : !P.dead && S.mode === "play"; }
 // ---------- aim: ray from the camera vs counters (+ goods) and the cassette; walls in between block it ----------
 function rayBox(ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
@@ -69,25 +71,29 @@ function shopDeny(why) { const t = LOC.buy[why] || LOC.buy.item; hudFeed(t, PAL.
 function shopBought(k, mine) {
   const it = shopItem(k); hudFeed(LOC.buy.ok + ": " + (it ? it.name : k), PAL.grnL); AUDIO.register(1); AUDIO.ui("buy"); AUDIO.item(k);
   if (it && it.k === "soda") hudFeed(it.desc, SODA_CSS[it.sy] || PAL.grnL);
+  if (k === "token") hudFeed("◆ " + LOC.upg.tokN(PROG.tok) + " · " + LOC.upg.spend, PAL.amb);
   S.coinT = 0.5; SHOP.flashK = 1; SHOP.hl = S.real; const s = shopSpot(k);
   if (s) { for (let i = 0; i < 18; i++) spawnSpark(s.x + rand(-0.4, 0.4), 1.1, s.z + rand(-0.3, 0.3), rand(-1.5, 1.5), rand(1, 3.5), rand(-1.5, 1.5), i % 2 ? [1, 0.85, 0.3] : [1, 1, 0.8], 0.5, 0.028);
     addLight(s.x, 1.4, s.z, 1, 0.8, 0.35, 2.2, 4, 0.35); }
   if (k === "shotgun" && WP.cur !== 1 && !NET.run) wSwitch(WP, 1);
   if (k === "rail" && WP.cur !== 2 && !NET.run) wSwitch(WP, 2);
   if (k === "bazooka" && WP.cur !== 3 && !NET.run) wSwitch(WP, 3);
+  if (k === "ak" && WP.cur !== 4 && !NET.run) wSwitch(WP, 4);
 }
 function shopBuy(slot) {
   const k = shopSlotKey(slot), it = k && shopItem(k); if (!it) return shopDeny("item");
   if (!shopActive() || shopLeft() <= 0) return shopDeny("closed");
   if (!shopCanAct()) return shopDeny("dead");
+  if (k === "token" && PROG.tok >= TOKEN_MAX) return shopDeny("cap");
   if (NET.run) { if (performance.now() - SHOP.pend < 120) return false; SHOP.pend = performance.now(); netSend({ t: "buy", s: slot }); return true; } // server answers with {e:"buy"}
-  if (wFull(WP, k)) return shopDeny(k === "soda" ? "drunk" : "cap");
+  if (wFull(WP, k)) return shopDeny(k === "soda" ? "drunk" : k === "token" ? "once" : "cap");
   if (coinsGet() < it.price) return shopDeny("coins");
   if (!wGive(WP, k, shopOffer().sy)) return shopDeny("cap");
-  S.coins = coinsGet() - it.price; shopBought(k, true); return true;
+  S.coins = coinsGet() - it.price; if (k === "token") progAddToken(); shopBought(k, true); return true;
 }
 // co-op: personal purchase reply / somebody else bought something
-function shopReply(e) { SHOP.pend = 0; if (e.c !== undefined) S.coins = coinClean(e.c); if (e.ok) shopBought(e.k, true); else shopDeny(e.why); }
+function shopReply(e) { SHOP.pend = 0; if (e.c !== undefined) S.coins = coinClean(e.c); // personal events are sent once: no double credit
+  if (e.ok) { if (e.k === "token") { WP.tokV = 1; progAddToken(); } shopBought(e.k, true); } else shopDeny(e.why); }
 function shopOther(e) {
   const k = shopSlotKey(e.s), it = shopItem(k); if (!it) return; hudFeed(pname(e.p) + " " + LOC.buy.other + ": " + it.short, PAL.gryL);
   const s = shopSpot(k, e.s); AUDIO.register(0.45, s ? s.x : undefined, s ? s.z : undefined);
@@ -157,20 +163,21 @@ function hudShopCard(c, M, cx, y, maxW) {
 }
 // "[E] NAME — PRICE" + the description (wrapped, never cut), in the prompt slot under the crosshair. Returns the reserved height or 0.
 function hudUseHint(c, cx, y, maxW) {
-  const a = SHOP.aim; if (!a) return 0; let name, short, price = "", pcol = PAL.yel, desc = "", st = "";
-  if (a.kind === "item") { const it = shopItem(a.k); if (!it) return 0; name = it.name; short = it.short; price = locPrice(it.price) + (it.sale ? " " + LOC.buy.sale : ""); desc = it.desc;
-    if (wFull(WP, a.k)) { st = a.k === "soda" ? LOC.buy.drunk : LOC.buy.max; pcol = PAL.grn; } else if (coinsGet() < it.price) pcol = PAL.red; }
+  const a = SHOP.aim; if (!a) return 0; let name, short, price = "", plain = "", pcol = PAL.yel, desc = "", st = "";
+  if (a.kind === "item") { const it = shopItem(a.k); if (!it) return 0; name = it.name; short = it.short; price = locPrice(it.price) + (it.sale ? " " + LOC.buy.sale : ""); if (it.sale) plain = locPrice(it.price); desc = it.desc;
+    if (shopFull(a.k)) { st = a.k === "soda" ? LOC.buy.drunk : a.k === "token" && wFull(WP, a.k) ? LOC.buy.tokDone : LOC.buy.max; pcol = PAL.grn; } else if (coinsGet() < it.price) pcol = PAL.red; }
   else if (a.kind === "secret") { const secret = SHOP_SECRETS[a.key]; name = secret.name; short = secret.short; price = secret.action; desc = secret.desc; pcol = PAL.amb; }
   else { name = LOC.items.tape.name; short = LOC.items.tape.short; price = LOC.items.tape.act; desc = LOC.items.tape.desc; pcol = PAL.amb; }
-  const kw = 11, sep = " — ", tail = sep + (st || price), hw = (n) => kw + 4 + tw(n + tail);
+  const kw = 11, sep = " — "; let pr = st || price, tail = sep + pr; const hw = (n) => kw + 4 + tw(n + tail);
   if (hw(name) > maxW && short) name = short; // narrow screens: the short name (РЕЛЬСОТРОН, КАССЕТА) instead of a cut one
+  if (hw(name) > maxW && plain && !st) { pr = plain; tail = sep + pr; } // 320 px: drop the УЦЕНКА word (the price is already lowered, the counter strips pulse red, the feed said it)
   const lines = wrapSep(desc, maxW, 3), dw = Math.max(0, ...lines.map((l) => tw(l))), hW = Math.min(maxW, hw(name));
   const w = Math.min(maxW, Math.max(hW, dw)), x = Math.round(cx - w / 2), hx = Math.round(cx - hW / 2), h = 12 + 9 * lines.length; // one plate under every line
   c.fillStyle = "rgba(10,10,5,0.66)"; c.fillRect(x - 3, y - 2, w + 6, h); c.fillStyle = a.kind === "item" ? PAL.yelD : PAL.ambD; c.fillRect(x - 3, y - 2, 1, h);
   // key cap
   c.fillStyle = PAL.wht; c.fillRect(hx, y - 1, kw, 9); c.fillStyle = PAL.ink; c.fillRect(hx + 1, y, kw - 2, 7); txt(c, LOC.key.use, hx + 3, y, PAL.yel, { sh: false });
   let xx = hx + kw + 4; const nw = txt(c, name, xx, y, PAL.wht, { maxW: Math.max(20, hW - kw - 4 - tw(tail)) }); xx += nw;
-  xx += txt(c, sep, xx, y, PAL.gry); txt(c, st || price, xx, y, st ? PAL.grn : pcol);
+  xx += txt(c, sep, xx, y, PAL.gry); txt(c, pr, xx, y, st ? PAL.grn : pcol);
   lines.forEach((l, i) => txt(c, l, cx, y + 10 + i * 9, PAL.gryL, { al: 0.5, maxW }));
   reserve(x - 3, y - 2, w + 6, h); return h;
 }
@@ -186,7 +193,7 @@ function drawShopOffers() {
 // 3D highlight of the aimed counter: a thin pulsing frame on the counter top (goods stay unobstructed); the machine: a frame on its front
 function drawShopAim() {
   drawShopOffers(); const a = SHOP.aim; if (!a || a.kind !== "item" || !shopActive()) return; const it = shopItem(a.k); if (!it) return;
-  const B = SHOP_BOX, y = 0.965, p = 0.55 + 0.45 * Math.sin(S.real * 7), poor = coinsGet() < it.price && !wFull(WP, a.k), col = poor ? [1, 0.3, 0.2] : [1, 0.82, 0.3], w = 0.012;
+  const B = SHOP_BOX, y = 0.965, p = 0.55 + 0.45 * Math.sin(S.real * 7), poor = coinsGet() < it.price && !shopFull(a.k), col = poor ? [1, 0.3, 0.2] : [1, 0.82, 0.3], w = 0.012;
   if (a.k === "soda") { const x = a.x + 0.415, z0 = a.z - 0.4, z1 = a.z + 0.4, y0 = 0.14, y1 = 1.56;
     for (const [ay, az, by, bz] of [[y0, z0, y0, z1], [y0, z1, y1, z1], [y1, z1, y1, z0], [y1, z0, y0, z0]]) { beamMatrix(_pm, x, ay, az, x, by, bz, w, w); R.add.push(_pm, col[0], col[1], col[2], 2.2 * p, 0, 0, 0, T.white); } return; }
   const x0 = a.x - B.hx + 0.02, x1 = a.x + B.hx - 0.02, z0 = a.z - B.hz + 0.03, z1 = a.z + B.hz - 0.03;

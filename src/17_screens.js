@@ -64,7 +64,7 @@ SCREENS.main = {
       { id: "mJoin", label: "ПОДКЛЮЧИТЬСЯ", act: () => { setStatus(""); uiGo("join"); } },
     ];
     if (s) rows.push({ id: "mResume", label: "ВЕРНУТЬСЯ: " + s.code, act: () => netResume(), o: { hot: true, dis: NET.state === "connecting" } });
-    rows.push({ id: "mLook", label: "ПЕРСОНАЖ", act: () => { setStatus(""); uiGo("look", { ret: "main" }); } }, { id: "mSet", label: "НАСТРОЙКИ", act: () => uiGo("settings", { ret: "main" }) }, { id: "mCtl", label: "УПРАВЛЕНИЕ", act: () => uiGo("controls", { ret: "main" }) });
+    rows.push({ id: "mBrief", label: LOC.brief.btn, act: () => { setStatus(""); uiGo("brief", { ret: "main" }); } }, { id: "mLook", label: "ПЕРСОНАЖ", act: () => { setStatus(""); uiGo("look", { ret: "main" }); } }, { id: "mSet", label: "НАСТРОЙКИ", act: () => uiGo("settings", { ret: "main" }) }, { id: "mCtl", label: "УПРАВЛЕНИЕ", act: () => uiGo("controls", { ret: "main" }) });
     const st = UI.status.txt ? wrapStr(UI.status.txt, Math.min(W - 24, 300)).slice(0, 2) : [], foot = st.length * 9;
     // centre the whole stack (title, subtitle, buttons, status / record) in the content area — with the small UI size
     // (more virtual pixels) it used to hang at the top with a big empty band below
@@ -158,18 +158,16 @@ const SET_ROWS = [
   { id: "sInv", l: "ИНВЕРСИЯ МЫШИ Y", k: "tog", key: "invert" },
   { id: "sDbg", l: "ОТЛАДКА СЕТИ", k: "tog", key: "netDebug" },
 ];
-const TOUCH_HAS_FULL = typeof touchCanFullscreen === "function" && touchCanFullscreen();
-const TOUCH_FULL_IOS = typeof touchFullscreenMode === "function" && touchFullscreenMode() === "ios";
 const TOUCH_ROWS = [
-  { id: "sAssist", l: "АВТОПРИЦЕЛ", k: "choice", key: "touchAssist", vals: [0, 1, 2, 3], labels: ["ВЫКЛ", "ДОВОДКА", "АВТО", "АВТООГОНЬ"] },
+  { id: "sAssist", l: "АВТОПРИЦЕЛ", k: "choice", key: "touchAssist", vals: [0, 1, 2], labels: ["ВЫКЛ", "ДОВОДКА", "АВТО"] },
   { id: "sTSens", l: "ЧУВСТВ. СЕНСОРА", k: "slider", key: "touchSens", min: 0.4, max: 2.5, step: 0.05, fmt: (v) => v.toFixed(2) },
   { id: "sTSize", l: "РАЗМЕР КНОПОК", k: "choice", key: "touchScale", vals: [0.85, 1, 1.15], labels: ["МЕЛКИЕ", "ОБЫЧНЫЕ", "КРУПНЫЕ"] },
   { id: "sBloom", l: "BLoom", k: "tog", key: "mobileBloom" },
   { id: "sAutoQ", l: "АВТОКАЧЕСТВО", k: "tog", key: "autoQ" },
   { id: "sLite", l: "ЛЁГКАЯ ГРАФИКА", k: "tog", key: "touchLite" },
   { id: "sPerf", l: "ПОКАЗ FPS/GPU", k: "tog", key: "touchPerf" },
-  { id: "sTFull", l: TOUCH_FULL_IOS ? "ПОЛНЫЙ ЭКРАН (ДОМОЙ)" : "ПОЛНЫЙ ЭКРАН", k: "tog", key: "touchFull" },
-].filter((r) => r.id !== "sTFull" || TOUCH_HAS_FULL);
+  { id: "sTFull", l: "ПОЛНЫЙ ЭКРАН", k: "tog", key: "touchFull" },
+].filter((r) => r.id !== "sTFull" || touchCanFullscreen());
 function setVal(key, v) { SETTINGS[key] = v; applySettings(key); }
 function setRowItem(row, x, y, w, hid) {
   const v = SETTINGS[row.key], set = (nv) => setVal(row.key, nv);
@@ -191,7 +189,6 @@ SCREENS.settings = {
   scroll: 0,
   draw(c) {
     const W = UI.W, A = osd(c, S.mode === "pause" ? "pause" : "play", "←→ ИЗМЕНИТЬ · ESC НАЗАД"), rows = TOUCH.on ? TOUCH_ROWS.concat(SET_ROWS) : SET_ROWS;
-    const iosHint = TOUCH.on && TOUCH_FULL_IOS && !(typeof touchStandalone === "function" && touchStandalone());
     const two = W >= 600 && A.bot - A.top < 22 + rows.length * 14 + 40, cols = two ? 2 : 1, pw = Math.round(Math.min(W - 2 * U_M - 6, two ? 600 : 330));
     const perCol = Math.ceil(rows.length / cols), rh = A.bot - A.top >= 260 ? 15 : 13, need = 22 + perCol * rh + 8 + 15 + 6;
     const ph = Math.min(A.bot - A.top, need), y = Math.round(A.top + (A.bot - A.top - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "НАСТРОЙКИ");
@@ -210,22 +207,21 @@ SCREENS.settings = {
       btn(c, "sTDn", p.r - 30, p.b - 14, 30, "▼", () => { this.scroll = clamp(this.scroll + Math.max(1, vis - 1), 0, maxScroll); uiSfx("move"); }, { h: 14 });
     }
     if (up || dn) txt(c, (up ? "▲" : "") + (dn ? "▼" : "") + " ЕЩЁ " + (this.scroll + 1) + "–" + Math.min(rows.length, this.scroll + vis) + "/" + rows.length, pageR, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 });
-    else txt(c, iosHint ? "IPHONE: «НА ЭКРАН ДОМОЙ»" : "СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ", pageR, p.b - 11, iosHint ? PAL.yel : PAL.gryD, { al: 1, maxW: p.w - 130 });
+    else txt(c, "СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ", pageR, p.b - 11, PAL.gryD, { al: 1, maxW: p.w - 130 });
   },
   back() { saveSettings(); uiGo(UI.back.settings || "main"); },
 };
 // ---------- controls ----------
 const CONTROLS = [["WASD", "ДВИЖЕНИЕ"], ["МЫШЬ", "ОБЗОР"], ["ЛКМ", "ОГОНЬ (ЗАЖАТЬ)"], ["ПРОБЕЛ", "ПРЫЖОК / ВСПЛЫТЬ"], ["SHIFT / C", "ПОДКАТ"], ["R", "ПЕРЕЗАРЯДКА"],
-  ["1 2 3 / Q", "ОРУЖИЕ / ПРОШЛОЕ"], ["КОЛЕСО", "СЛЕД. / ПРЕД. ОРУЖИЕ"], ["G", LOC.ctl.gren], ["E", LOC.ctl.use], ["E (ДЕРЖАТЬ)", "ПОДНЯТЬ НАПАРНИКА"], ["V", "RUSH (ПОЛНАЯ ШКАЛА)"], ["СКМ", "МЕТКА"], ["TAB", "ТАБЛИЦА СЧЁТА"], ["ESC / P", "МЕНЮ / ПАУЗА"], ["F2", "DEBUG / ЧИТЫ"], ["ENTER", "ГОТОВ (ИТОГИ)"]];
+  ["1–5 / Q", "ОРУЖИЕ / ПРОШЛОЕ"], ["КОЛЕСО", "СЛЕД. / ПРЕД. ОРУЖИЕ"], ["G", LOC.ctl.gren], ["E", LOC.ctl.use], ["E (ДЕРЖАТЬ)", "ПОДНЯТЬ НАПАРНИКА"], ["V", "RUSH (ПОЛНАЯ ШКАЛА)"], ["СКМ", "МЕТКА"], ["TAB", "ТАБЛИЦА СЧЁТА"], ["ESC / P", "МЕНЮ / ПАУЗА"], ["F2", "DEBUG / ЧИТЫ"], ["ENTER", "ГОТОВ (ИТОГИ)"]];
 const TAPE_HINT = "КАССЕТА: НАВЕДИ ВЗГЛЯД И НАЖМИ [E] — ВСЕ ВРАГИ ЗАМРУТ НА 3 С. ИЩИ ПО СИГНАЛУ (ПИСК И ШКАЛА СПРАВА ВВЕРХУ). МАГАЗИН — ОТДЕЛЬНАЯ ЗОНА ЗАБЕГА: КОИНЫ ТОЛЬКО НА ЭТОТ ЗАБЕГ.";
 const TOUCH_CONTROLS = [["ЛЕВЫЙ СТИК", "ДВИЖЕНИЕ"], ["ПРАВЫЙ ОБЗОР", "КАМЕРА"], ["ОГОНЬ", "ЗАЖАТЬ; ДОВОДКА ОБЗОРА"], ["АВТО", "АВТОПРИЦЕЛ / АВТООГОНЬ"], ["ПРЫЖ", "ПРЫЖОК / ВСПЛЫТЬ"], ["СКАТ", "ПОДКАТ"],
   ["E", "ТОЛЬКО У ЦЕЛИ / ДЛЯ ПОДЪЁМА"], ["E (ДЕРЖАТЬ)", "ПОДНЯТЬ НАПАРНИКА"], ["R", "ЕСЛИ МАГАЗИН НЕ ПОЛОН"], ["ОРУЖ", "ЕСЛИ ЕСТЬ ВТОРОЕ ОРУЖИЕ"], ["ГРАН", "ЕСЛИ ЕСТЬ ГРАНАТЫ"], ["RUSH", "КООП, ПОЛНАЯ ШКАЛА"], ["II", "ПАУЗА / МЕНЮ"]];
-const TOUCH_HINT = "ТЕЛЕФОН: ЛАНДШАФТ. ЛЕВЫЙ СТИК — ДВИЖЕНИЕ, ПРАВЫЙ ОБЗОР — КАМЕРА. ОГОНЬ ДЕРЖАТЬ; ВЕДИ ПАЛЬЦЕМ, ЧТОБЫ ЦЕЛИТЬСЯ. АВТО — ВКЛ./ВЫКЛ. ПОСЛЕДНЕГО РЕЖИМА, ВЫБОР РЕЖИМА — В НАСТРОЙКАХ. КНОПКИ ПОЯВЛЯЮТСЯ ПО МЕРЕ НУЖДЫ; [E] ДЕРЖАТЬ — ПОДЪЁМ НАПАРНИКА.";
-const IOS_FULL_HINT = " IPHONE: ПОЛНЫЙ ЭКРАН — «ПОДЕЛИТЬСЯ» → «НА ЭКРАН ДОМОЙ».";
+const TOUCH_HINT = "ТЕЛЕФОН: ЛАНДШАФТ. ЛЕВЫЙ СТИК — ДВИЖЕНИЕ, ПРАВЫЙ ОБЗОР — КАМЕРА. ОГОНЬ ДЕРЖАТЬ; ВЕДИ ПАЛЬЦЕМ, ЧТОБЫ ЦЕЛИТЬСЯ. АВТО — АВТОПРИЦЕЛ И АВТООГОНЬ. КНОПКИ ПОЯВЛЯЮТСЯ ПО МЕРЕ НУЖДЫ; [E] ДЕРЖАТЬ — ПОДЪЁМ НАПАРНИКА.";
 SCREENS.controls = {
   scroll: 0, maxScroll: 0,
   draw(c) {
-    const W = UI.W, rows = TOUCH.on ? TOUCH_CONTROLS : CONTROLS, hintText = TOUCH.on ? TOUCH_HINT + (TOUCH_FULL_IOS ? IOS_FULL_HINT : "") : TAPE_HINT;
+    const W = UI.W, rows = TOUCH.on ? TOUCH_CONTROLS : CONTROLS, hintText = TOUCH.on ? TOUCH_HINT : TAPE_HINT;
     const A = osd(c, S.mode === "pause" ? "pause" : "play", this.maxScroll ? "↑↓ ПРОКРУТКА · ESC НАЗАД" : "ESC НАЗАД"), avail = A.bot - A.top, two = W >= 520, cols = two ? 2 : 1, per = Math.ceil(rows.length / cols);
     const pw = Math.round(Math.min(W - 2 * U_M - 6, two ? 500 : 320)), rh = avail >= 240 ? 12 : 10, hint = wrapStr(hintText, pw - 16), need = 22 + per * rh + 4 + hint.length * 9 + 6 + 15 + 6;
     const ph = Math.min(avail, need), y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "УПРАВЛЕНИЕ");
@@ -255,6 +251,67 @@ SCREENS.controls = {
   wheel(d) { return this.key(d > 0 ? "ArrowDown" : "ArrowUp"); },
   back() { this.scroll = 0; uiGo(UI.back.controls || "main"); },
 };
+// ---------- ИНСТРУКТАЖ (main menu): the run loop in short chapters; ←→ / A D / 1–8 / buttons switch chapters, ↑↓ / wheel scroll one that does not fit ----------
+SCREENS.brief = {
+  page: 0, scroll: 0, maxScroll: 0, cache: null,
+  // every chapter wrapped for the current panel width (re-wrapped only when the width or the input mode changes)
+  layout(iw) {
+    const key = iw + "|" + (TOUCH.on ? 1 : 0); if (this.cache && this.cache.key === key) return this.cache;
+    const stack = iw < 300, kw = stack ? 0 : Math.min(84, Math.round(iw * 0.27)), pages = LOC.brief.pages().map((pg) => {
+      const L = [];
+      pg.b.forEach(([k, d], bi) => { const g = bi ? 4 : 0;
+        if (stack) { L.push({ k, s: "", g }); wrapStr(d, iw).forEach((s) => L.push({ k: "", s, g: 0 })); }
+        else wrapStr(d, iw - kw).forEach((s, i) => L.push({ k: i ? "" : k, s, g: i ? 0 : g })); });
+      return { h: pg.h, L };
+    });
+    return (this.cache = { key, kw, pages, most: Math.max(...pages.map((pg) => this.span(pg.L, 0, pg.L.length))) });
+  },
+  // height of lines a..b-1 (9 px a line + the gap before every block but the first visible one)
+  span(L, a, b) { let h = 0; for (let i = a; i < b; i++) h += 9 + (i > a ? L[i].g : 0); return h; },
+  count() { return this.cache ? this.cache.pages.length : LOC.brief.pages().length; },
+  go(i) { const n = this.count(), j = ((i % n) + n) % n; if (j === this.page) return; this.page = j; this.scroll = 0; uiSfx("move"); },
+  draw(c) {
+    const W = UI.W, A = osd(c, "play", this.maxScroll ? LOC.brief.navS : LOC.brief.nav), avail = A.bot - A.top;
+    const pw = Math.round(Math.min(W - 2 * U_M - 6, 440)), Ly = this.layout(pw - 16), n = Ly.pages.length; this.page = clamp(this.page, 0, n - 1);
+    const need = 22 + 30 + Ly.most + 4 + 14 + 6, ph = Math.min(avail, need), y = Math.round(A.top + (avail - ph) / 2);
+    const p = panel(c, (W - pw) / 2, y, pw, ph, LOC.brief.title), L = Ly.pages[this.page].L, bw = 28, st = 30, dig = p.w >= (n + 2) * st + 28;
+    // chapter strip  ◀ 1 … n ▶  (narrow panels: ◀ ••●•• ▶); ▶ is registered first, so Enter right after opening pages forward
+    btn(c, "bfNext", dig ? p.x + (n + 1) * st : p.x + bw + 8 + n * 8, p.y, bw, "▶", () => this.go(this.page + 1), { h: 12 });
+    btn(c, "bfPrev", p.x, p.y, bw, "◀", () => this.go(this.page - 1), { h: 12 });
+    for (let i = 0; i < n; i++) {
+      if (dig) btn(c, "bf" + (i + 1), p.x + (i + 1) * st, p.y, bw, String(i + 1), () => this.go(i), { h: 12, hot: i === this.page });
+      else txt(c, i === this.page ? "●" : "•", p.x + bw + 6 + i * 8, p.y + 3, i === this.page ? PAL.yel : PAL.gry);
+    }
+    txt(c, this.page + 1 + "/" + n, p.r, p.y + 3, PAL.gry, { al: 1 });
+    txt(c, Ly.pages[this.page].h, p.x, p.y + 16, PAL.amb, { maxW: p.w }); hline(c, p.x, p.y + 26, p.w, PAL.gryD);
+    const top = p.y + 30, ch = p.b - 18 - top;
+    let ms = 0; while (ms < L.length - 1 && this.span(L, ms, L.length) > ch) ms++;
+    this.maxScroll = ms; this.scroll = clamp(this.scroll, 0, ms);
+    let yy = top, last = this.scroll;
+    for (let i = this.scroll; i < L.length; i++) { const l = L[i], g = i > this.scroll ? l.g : 0; if (yy + g + 9 > top + ch) break; yy += g;
+      if (l.k) txt(c, l.k, p.x, yy, PAL.yel, { maxW: Ly.kw ? Ly.kw - 6 : p.w });
+      if (l.s) txt(c, l.s, p.x + Ly.kw, yy, PAL.gryL, { maxW: p.w - Ly.kw });
+      yy += 9; last = i + 1; }
+    if (ms) { const up = this.scroll > 0, dn = this.scroll < ms;
+      txt(c, (up ? "▲" : "") + (dn ? "▼" : "") + " " + (this.scroll + 1) + "–" + last + "/" + L.length, TOUCH.on ? p.r - 76 : p.r, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 }); }
+    btn(c, "bfBack", p.x, p.b - 14, Math.min(120, p.w), LOC.brief.back, () => this.back(), { h: 14 });
+    if (TOUCH.on && ms) { const step = Math.max(1, Math.floor(ch / 9) - 1);
+      btn(c, "bfUp", p.r - 66, p.b - 14, 30, "▲", () => { this.scroll = clamp(this.scroll - step, 0, this.maxScroll); uiSfx("move"); }, { h: 14 });
+      btn(c, "bfDn", p.r - 30, p.b - 14, 30, "▼", () => { this.scroll = clamp(this.scroll + step, 0, this.maxScroll); uiSfx("move"); }, { h: 14 });
+    }
+  },
+  key(code) {
+    if (code === "ArrowLeft" || code === "KeyA" || code === "PageUp") { this.go(this.page - 1); return true; }
+    if (code === "ArrowRight" || code === "KeyD" || code === "PageDown") { this.go(this.page + 1); return true; }
+    const m = /^(?:Digit|Numpad)([1-9])$/.exec(code); if (m && +m[1] <= this.count()) { this.go(+m[1] - 1); return true; }
+    if (!this.maxScroll) return false; const d = code === "ArrowUp" || code === "KeyW" ? -1 : code === "ArrowDown" || code === "KeyS" ? 1 : 0; if (!d) return false;
+    const s = clamp(this.scroll + d, 0, this.maxScroll); if (s !== this.scroll) { this.scroll = s; uiSfx("move"); } return true;
+  },
+  wheel(d) { return this.maxScroll ? this.key(d > 0 ? "ArrowDown" : "ArrowUp") : false; },
+  // every opening starts from chapter 1
+  back() { this.page = 0; this.scroll = 0; uiGo(UI.back.brief || "main"); },
+};
+
 // ---------- pause (SP: real pause; co-op: overlay menu, the run continues) ----------
 SCREENS.pause = {
   draw(c) {
@@ -293,7 +350,7 @@ SCREENS.net = {
   },
   back() { UI.showCode = false; uiGo("pause"); },
 };
-// ---------- permanent progression: one +4% pick from three after a lost run ----------
+// ---------- permanent progression: +4% levels bought with ЖЕТОНЫ (sold in the LEVEL SHOP) at the end of a run ----------
 const UP_ICONS = {
   dmg: ["0010100", "0011100", "1111111", "0111110", "0011100", "0010100", "0100010"],
   spd: ["0001100", "0011000", "0111110", "0001100", "0011000", "0110000", "0100000"],
@@ -305,41 +362,47 @@ const UP_ICONS = {
   med: ["0011100", "0011100", "1111111", "1111111", "1111111", "0011100", "0011100"],
 };
 SCREENS.upgrade = {
+  // Spend ЖЕТОНЫ УЛУЧШЕНИЯ: all eight upgrades as cards (4x2, or 2x4 on narrow screens), each with its level bar and one
+  // clear state line (УЛУЧШИТЬ ◆ cost / НУЖНО ◆ cost / МАКС). Opened after a death when something can be bought, or from the
+  // death screen; ДАЛЕЕ / Esc leaves. Several levels can be bought in one visit.
   draw(c) {
-    const W = UI.W, o = S.upOffer; if (!o || !o.picks.length) return;
+    const W = UI.W, o = S.upOffer, L = LOC.upg; if (!o) return;
     c.fillStyle = "rgba(4,6,8,0.88)"; c.fillRect(0, 0, W, UI.H);
-    const A = osd(c, "stop", "←→ ВЫБОР · ENTER ОК"), n = o.picks.length, gap = W >= 450 ? 10 : 6;
-    const cw = Math.floor((Math.min(W - 2 * U_M - 6, 540) - gap * (n - 1)) / n), ch = Math.min(174, A.bot - A.top - 43);
-    const x0 = Math.floor((W - n * cw - (n - 1) * gap) / 2), y = Math.round(A.top + (A.bot - A.top - ch - 43) / 2), cy = y + 29;
-    txt(c, "СТАНЬ СИЛЬНЕЕ", W / 2, y, PAL.wht, { al: 0.5, s: ch >= 150 ? 2 : 1 });
-    txt(c, "ОДНО УЛУЧШЕНИЕ · НАВСЕГДА", W / 2, y + (ch >= 150 ? 18 : 12), PAL.gry, { al: 0.5 });
-    o.picks.forEach((k, i) => {
-      const u = LOC.upg[k], lv = UPG[k] | 0, x = x0 + i * (cw + gap), mid = x + cw / 2;
-      const col = ["#f2d43a", "#71d9d0", "#c1a0ed"][i], id = "up_" + k;
-      const foc = item({ id, x, y: cy, w: cw, h: ch, kind: "btn", label: u.n, act: () => pickUpgrade(k) });
-      panel(c, x, cy, cw, ch, "", { accent: foc ? col : PAL.edge, bg: foc ? "#20262a" : "#101519" });
-      hline(c, x + 6, cy + 3, cw - 12, col);
-      txt(c, "0" + (i + 1), x + 7, cy + 9, foc ? col : PAL.gryD);
-      c.fillStyle = col;
-      UP_ICONS[k].forEach((row, r) => { for (let j = 0; j < row.length; j++) if (row[j] === "1") c.fillRect(Math.round(mid - 7) + j * 2, cy + 9 + r * 2, 2, 2); });
-      // Split the longest name rather than shrinking or truncating the pixel font.
-      const name = k === "rate" && tw(u.n) > cw - 12 ? ["СКОРО", "СТРЕЛЬНОСТЬ"] : wrapStr(u.n, cw - 12);
-      name.forEach((line, j) => txt(c, line, mid, cy + 29 + j * 9, PAL.wht, { al: 0.5 }));
-      txt(c, "+4%", mid, cy + 49, col, { al: 0.5, s: 2 });
-      wrapStr(u.d, cw - 12).forEach((line, j) => txt(c, line, mid, cy + 67 + j * 9, PAL.gryL, { al: 0.5 }));
-      txt(c, "УР. " + lv + " → " + (lv + 1), mid, cy + ch - 29, col, { al: 0.5 });
-      const sw = (cw - 16) / UPGRADE_MAX;
-      for (let j = 0; j < UPGRADE_MAX; j++) { c.fillStyle = j < lv ? col : j === lv ? PAL.wht : "#30383b"; c.fillRect(Math.round(x + 8 + j * sw), cy + ch - 18, Math.max(1, Math.floor(sw) - 1), 3); }
-      txt(c, foc ? "[ ВЫБРАТЬ ]" : "ВЫБРАТЬ", mid, cy + ch - 11, foc ? PAL.wht : PAL.gryD, { al: 0.5 });
+    const A = osd(c, "stop", L.nav), avail = A.bot - A.top, gap = W >= 450 ? 6 : 4, aw = Math.min(W - 2 * U_M - 6, 560);
+    const cols = aw >= 4 * 96 + 3 * gap ? 4 : 2, rows = Math.ceil(UPGRADE_KEYS.length / cols), cw = Math.floor((aw - gap * (cols - 1)) / cols);
+    const big = avail >= 230 && aw >= 300, head = big ? 30 : 22, foot = 20;
+    const ch = clamp(Math.floor((avail - head - foot - gap * (rows - 1)) / rows), 24, 64);
+    const gw = cols * cw + (cols - 1) * gap, gh = rows * ch + (rows - 1) * gap, x0 = Math.floor((W - gw) / 2);
+    const y = Math.round(A.top + Math.max(0, (avail - head - gh - foot) / 2)), gy = y + head, can = UPGRADE_KEYS.some(upCan);
+    txt(c, L.title, x0, y, PAL.wht, { s: big ? 2 : 1 });
+    txt(c, "◆ " + L.tokN(PROG.tok), x0 + gw, y + (big ? 4 : 0), PROG.tok ? PAL.amb : PAL.gry, { al: 1 });
+    txt(c, tw(L.hint) <= gw ? L.hint : L.hintS, x0, y + (big ? 18 : 10), PAL.gry, { maxW: gw });
+    UPGRADE_KEYS.forEach((k, i) => {
+      const u = L[k], lv = UPG[k] | 0, mx = lv >= UPGRADE_MAX, cost = upCost(lv), ok = !mx && PROG.tok >= cost;
+      const x = x0 + (i % cols) * (cw + gap), cy = gy + Math.floor(i / cols) * (ch + gap);
+      const foc = item({ id: "up_" + k, x, y: cy, w: cw, h: ch, kind: "btn", label: u.n, dis: mx, quiet: true, act: () => AUDIO.ui(pickUpgrade(k) ? "buy" : "deny") });
+      const fl = o.got && o.got.k === k && UI.t - o.got.t < 0.45, col = mx ? PAL.yel : ok ? PAL.grnL : PAL.gry;
+      panel(c, x, cy, cw, ch, "", { accent: foc ? (ok ? PAL.grnL : PAL.red) : mx ? PAL.yelD : PAL.edge, bg: fl ? "#26352b" : foc ? "#20262a" : "#101519" });
+      c.fillStyle = col; UP_ICONS[k].forEach((row, r) => { for (let j = 0; j < row.length; j++) if (row[j] === "1") c.fillRect(x + 5 + j, cy + 5 + r, 1, 1); });
+      const lvT = lv + "/" + UPGRADE_MAX, nw = cw - 24 - tw(lvT);
+      txt(c, tw(u.n) <= nw ? u.n : u.s, x + 15, cy + 5, mx ? PAL.yel : PAL.wht, { maxW: nw });
+      txt(c, lvT, x + cw - 5, cy + 5, col, { al: 1 });
+      if (ch >= 34) { const sw = (cw - 10) / UPGRADE_MAX;
+        for (let j = 0; j < UPGRADE_MAX; j++) { c.fillStyle = j < lv ? (mx ? PAL.yel : PAL.grnL) : j === lv && ok && blinkOn() ? PAL.wht : "#30383b"; c.fillRect(Math.round(x + 5 + j * sw), cy + 16, Math.max(1, Math.floor(sw) - 1), 3); } }
+      if (ch >= 50) wrapStr(u.d, cw - 10).slice(0, Math.floor((ch - 37) / 9)).forEach((s, j) => txt(c, s, x + 5, cy + 24 + j * 9, PAL.gryL));
+      const st = mx ? L.max : ok ? L.up + " ◆ " + cost : L.need + " ◆ " + cost;
+      txt(c, st, x + 5, cy + ch - 11, mx ? PAL.yel : ok ? (foc ? PAL.wht : PAL.grnL) : PAL.red, { maxW: cw - 10 });
     });
-    txt(c, "СОХРАНЯЕТСЯ МЕЖДУ ЗАБЕГАМИ", W / 2, cy + ch + 7, PAL.gry, { al: 0.5 });
+    const bw = Math.min(140, gw);
+    btn(c, "up_done", Math.round((W - bw) / 2), gy + gh + 5, bw, L.done, () => upDone(), { hot: !can });
   },
+  back() { upDone(); },
 };
 // ---------- solo death screen ----------
 SCREENS.over = {
   draw(c) {
     const W = UI.W, A = osd(c, "stop", HINT_NAV), o = S.over || { score: 0, kills: 0, time: 0, maxCombo: 0, bossKills: 0, best: 0, nb: false, loop: 0 };
-    const pw = Math.round(Math.min(W - 2 * U_M - 6, 320)), avail = A.bot - A.top, cellH = avail >= 150 ? 30 : 27, ph = Math.min(avail, 22 + 12 + 2 * cellH + 6 + 15 + 6);
+    const pw = Math.round(Math.min(W - 2 * U_M - 6, 320)), avail = A.bot - A.top, cellH = avail >= 139 ? 30 : 27, ph = Math.min(avail, 22 + 12 + 2 * cellH + 6 + 15 + 6 + 18);
     const y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "ЗАПИСЬ ОБОРВАЛАСЬ", { accent: PAL.red });
     txt(c, "ТЕБЯ ПОГЛОТИЛА ТЬМА · ЦИКЛ " + (o.loop + 1), W / 2, p.y, PAL.gryL, { al: 0.5, maxW: p.w });
     const cells = [[String(o.score), "ОЧКИ"], [String(o.kills), "УБИЙСТВ"], [fmtTime(o.time), "ВРЕМЯ"], ["X" + o.maxCombo, "МАКС. КОМБО"], [String(o.bossKills), "БОССОВ"], [o.nb ? "НОВЫЙ!" : String(o.best), "РЕКОРД"]];
@@ -349,6 +412,7 @@ SCREENS.over = {
     const b2 = Math.floor((p.w - 6) / 2);
     btn(c, "bAgain", p.x, p.b - 14, b2, "ЕЩЁ РАЗ", () => { AUDIO.init(); startGame(); lockPointer(); }, { hot: true });
     btn(c, "bMenu", p.r - b2, p.b - 14, b2, "В МЕНЮ", () => toMenu());
+    btn(c, "bUp", p.x, p.b - 32, p.w, LOC.upg.open + " · ◆ " + PROG.tok, () => upOpen(true), { col: UPGRADE_KEYS.some(upCan) ? PAL.amb : undefined }); // spend / look up the requirements
   },
   back() { toMenu(); },
 };

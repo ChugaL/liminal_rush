@@ -30,6 +30,7 @@ await sleep(3500);
 // rewind scenario: state S1 (3 enemies near A, A at full HP and a known spot)
 a.send({ t: "dbg", cmd: "tp", x: 28, z: 33.4 }); a.send({ t: "dbg", cmd: "spawn", n: 3, d: 5 }); await sleep(1200);
 const s1 = { x: a.me[0], z: a.me[2], hp: a.me[13], en: a.en.size, bossHp: a.boss[11] };
+const s1p = [...a.en.values()].map((e) => [e[1], e[3]]); // S1 spots (x100)
 ok(s1.en >= 2, "S1: " + s1.en + " enemies, A hp " + s1.hp + " at " + s1.x.toFixed(1) + "," + s1.z.toFixed(1));
 // change everything inside the rewind window
 a.send({ t: "dbg", cmd: "god", on: false }); a.send({ t: "dbg", cmd: "hurt", a: 30 }); a.send({ t: "dbg", cmd: "god", on: true });
@@ -37,7 +38,8 @@ a.send({ t: "dbg", cmd: "killall" }); a.send({ t: "dbg", cmd: "tp", x: 28, z: 22
 await sleep(800); const s2 = { x: a.me[0], z: a.me[2], hp: a.me[13], en: a.en.size, bossHp: a.boss[11] };
 ok(s2.en === 0 && s2.hp < s1.hp - 20 && Math.hypot(s2.x - s1.x, s2.z - s1.z) > 8, "S2: enemies killed, A hurt (" + s2.hp + "), moved, boss hp " + s2.bossHp);
 const ca0 = a.events.filter((e) => e.e === "ca").length;
-await sleep(3200); a.send({ t: "dbg", cmd: "cassph", ph: "pull_tape" }); // rewind starts ~6 s after S1 and goes 6 s back
+// SPAWN OFF also blocks the rewind from restoring enemies (debug policy, same as the solo hook), so the switch is opened for the rewind itself
+await sleep(3200); a.send({ t: "dbg", cmd: "nospawn", on: false }); a.send({ t: "dbg", cmd: "cassph", ph: "pull_tape" }); // rewind starts ~6 s after S1 and goes 6 s back
 await a.wait((x) => x.events.some((e) => e.e === "cp" && e.ph === 5), 4000).catch(() => {});
 const rwA = a.events.find((e) => e.e === "cp" && e.ph === 5), rwB = b.events.find((e) => e.e === "cp" && e.ph === 5);
 ok(rwA && rwB && JSON.stringify(rwA.rw) === JSON.stringify(rwB.rw) && rwA.rw[1] > rwA.rw[0], "both clients get the same rewind window " + JSON.stringify(rwA && rwA.rw));
@@ -45,9 +47,10 @@ await sleep(1200); ok(a.boss[21] === 5 && b.boss[21] === 5, "both snapshots in r
 const midAtk = a.events.filter((e) => e.e === "ca").length; await sleep(800);
 await a.wait((x) => x.events.some((e) => e.e === "rwx"), 4000).catch(() => {}); await sleep(150);
 const s3 = { x: a.me[0], z: a.me[2], hp: a.me[13], en: a.en.size, bossHp: a.boss[11], ph: a.boss[21] };
+const back = s1p.filter(([x, z]) => [...a.en.values()].some((e) => Math.hypot(e[1] - x, e[3] - z) < 300)).length; a.send({ t: "dbg", cmd: "nospawn", on: true });
 ok(Math.hypot(s3.x - s1.x, s3.z - s1.z) < 1.5, "A rewound to the S1 spot (" + s3.x.toFixed(1) + "," + s3.z.toFixed(1) + " vs " + s1.x.toFixed(1) + "," + s1.z.toFixed(1) + ")");
 ok(s3.hp > s2.hp + 15, "A's HP rolled back (" + s2.hp + " -> " + s3.hp + ")");
-ok(s3.en >= s1.en, "killed enemies are back (" + s3.en + " / " + s1.en + ")");
+ok(s1p.length >= 2 && back === s1p.length, "killed enemies are back at their S1 spots (" + back + " / " + s1p.length + ", " + s3.en + " now)");
 ok(s3.bossHp <= s2.bossHp && s3.bossHp < s1.bossHp, "boss HP not rolled back (" + s1.bossHp + " -> " + s2.bossHp + " -> " + s3.bossHp + ")");
 ok(s3.ph === 6, "boss FSM went forward to return_tape (" + PH[s3.ph] + ")");
 ok(a.events.filter((e) => e.e === "ca").length === midAtk, "no attacks during pull / rewind");

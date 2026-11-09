@@ -9,7 +9,9 @@ a.send({ t: "dbg", cmd: "godall", on: true }); a.send({ t: "dbg", cmd: "cycle" }
 a.send({ t: "dbg", cmd: "spawn", n: 5, d: 9 }); await sleep(1800);
 a.send({ t: "dbg", cmd: "tape", d: 3 }); await a.wait((x) => x.tape, 3000).catch(() => {}); await b.wait((x) => x.tape, 3000).catch(() => {});
 ok(a.tape && b.tape && a.tape[0] === b.tape[0], "tp event: both players see cassette #" + (a.tape && a.tape[0]));
-const snapE = (bot) => [...bot.en.values()].filter((e) => e[5] > 0).map((e) => [e[0], e[1], e[3]]);
+const snapE = (bot) => [...bot.en.values()].filter((e) => e[5] > 0).map((e) => [e[0], e[1], e[3], e[5]]);
+// enemies whose AI state changed between two snapshots (an enemy already in melee range attacks in place: its state cycles, it does not move)
+const stCh = (p, q) => q.filter((e) => { const o = p.find((r) => r[0] === e[0]); return o && o[3] !== e[3]; }).length;
 const mv = (p, q) => Math.max(0, ...q.map((e) => { const o = p.find((r) => r[0] === e[0]); return o ? Math.hypot(e[1] - o[1], e[2] - o[2]) / 100 : 0; }));
 const e0 = snapE(b); await sleep(700); const e1 = snapE(b); ok(mv(e0, e1) > 0.2, "enemies move before the pickup (" + mv(e0, e1).toFixed(2) + "m)");
 const sc0 = a.ms[5], id0 = a.tape && a.tape[0]; a.send({ t: "dbg", cmd: "tape", d: 0 }); await a.wait((x) => x.tape && x.tape[0] !== id0, 3000).catch(() => {}); await sleep(700);
@@ -22,7 +24,7 @@ const f0 = snapE(b); await sleep(1500); const f1 = snapE(b); ok(f0.length > 0 &&
 const tok = b.token, code = a.room.code; b.drop(); await sleep(200);
 const r = await createBot(URL, "b2", { keepEvents: true, brain: "idle" }); r.send({ t: "resume", code, token: tok }); await r.wait((x) => x.kf, 4000).catch(() => {});
 ok(r.kf && r.kf.frz > 0, "resumed client's keyframe includes the freeze (" + (r.kf && r.kf.frz) + ")");
-await sleep(2200); const g0 = snapE(r); await sleep(800); const g1 = snapE(r); ok(mv(g0, g1) > 0.2, "enemies move again after the freeze (" + mv(g0, g1).toFixed(2) + "m)");
+await sleep(2200); const g0 = snapE(r); await sleep(800); const g1 = snapE(r); ok(mv(g0, g1) > 0.2 || stCh(g0, g1) > 0, "enemies act again after the freeze (max move " + mv(g0, g1).toFixed(2) + "m, state changes " + stCh(g0, g1) + ")");
 // zone change clears an unclaimed cassette
 a.send({ t: "dbg", cmd: "tape", d: 4 }); await a.wait((x) => x.tape, 3000).catch(() => {}); const id = a.tape && a.tape[0];
 const ti0 = a.ti; a.send({ t: "dbg", cmd: "zone", ti: ti0 === 3 ? 2 : 3 }); // (a natural shift may already be pending — any zone change must clear it)

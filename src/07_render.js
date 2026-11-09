@@ -1,7 +1,7 @@
 // ===== renderer =====
 const R = { lpos: new Float32Array(48), lcol: new Float32Array(48), nl: 0, view: m4.create(), proj: m4.create(), vp: m4.create(), camW: m4.create(), vmProj: m4.create(), vmVP: m4.create(), ident: m4.create(), tmp: m4.create() };
 const SETTINGS = { fov: 95, sens: 1.0, touchSens: 1.0, touchScale: 1, touchFull: false, touchAssist: 2, mobileBloom: false, touchLite: true, touchPerf: false, autoQ: true, res: 240, scan: true, ca: true, shake: true, music: 0.6, sfx: 0.85, alarm: 0.6, sting: 0.7, invert: false, uiSize: 0, vhs: true, netDebug: false };
-function loadSettings() { try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem("lr_settings") || "{}")); } catch (e) {} SETTINGS.fov = clamp(+SETTINGS.fov || 95, 90, 100); if (![60, 120, 180, 240, 360].includes(+SETTINGS.res)) SETTINGS.res = 240; SETTINGS.uiSize = clamp(SETTINGS.uiSize | 0, 0, 2); SETTINGS.touchSens = clamp(+SETTINGS.touchSens || 1, 0.4, 2.5); SETTINGS.touchScale = [0.85, 1, 1.15].includes(+SETTINGS.touchScale) ? +SETTINGS.touchScale : 1; SETTINGS.touchFull = !!SETTINGS.touchFull; SETTINGS.touchAssist = clamp(SETTINGS.touchAssist | 0, 0, 3); SETTINGS.mobileBloom = !!SETTINGS.mobileBloom; SETTINGS.autoQ = SETTINGS.autoQ !== false; SETTINGS.touchLite = SETTINGS.touchLite !== false; SETTINGS.touchPerf = !!SETTINGS.touchPerf; for (const k of ["music", "sfx", "alarm", "sting"]) { const v = +SETTINGS[k]; SETTINGS[k] = isFinite(v) ? clamp(v, 0, 1) : 0.6; } }
+function loadSettings() { try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem("lr_settings") || "{}")); } catch (e) {} SETTINGS.fov = clamp(+SETTINGS.fov || 95, 90, 100); if (![60, 120, 180, 240, 360].includes(+SETTINGS.res)) SETTINGS.res = 240; SETTINGS.uiSize = clamp(SETTINGS.uiSize | 0, 0, 2); SETTINGS.touchSens = clamp(+SETTINGS.touchSens || 1, 0.4, 2.5); SETTINGS.touchScale = [0.85, 1, 1.15].includes(+SETTINGS.touchScale) ? +SETTINGS.touchScale : 1; SETTINGS.touchFull = !!SETTINGS.touchFull; SETTINGS.touchAssist = clamp(SETTINGS.touchAssist | 0, 0, 2); SETTINGS.mobileBloom = !!SETTINGS.mobileBloom; SETTINGS.autoQ = SETTINGS.autoQ !== false; SETTINGS.touchLite = SETTINGS.touchLite !== false; SETTINGS.touchPerf = !!SETTINGS.touchPerf; for (const k of ["music", "sfx", "alarm", "sting"]) { const v = +SETTINGS[k]; SETTINGS[k] = isFinite(v) ? clamp(v, 0, 1) : 0.6; } }
 function saveSettings() { try { localStorage.setItem("lr_settings", JSON.stringify(SETTINGS)); } catch (e) {} }
 function initRenderer() {
   const WFS = WAVE_GLSL + WORLD_FS; R.pW = new Program(WORLD_VS, WFS, ""); R.pI = new Program(WORLD_VS, WFS, "#define INSTANCED"); R.pA = new Program(WORLD_VS, WFS, "#define INSTANCED\n#define ADDITIVE");
@@ -10,7 +10,7 @@ function initRenderer() {
   R.cube = new Batch(unitCubeData(), 7000); R.add = new Batch(unitCubeData(), 4000); R.vmAdd = new Batch(unitQuadData(), 16);
   const sky = new MB(); sky.box(-1, -1, -1, 1, 1, 1, { layer: T.storm, uv: "local", ru: 2, rv: 2, em: 1 }); R.sky = makeMesh(sky.data());
   waterInit();
-  R.weapons = [buildPistol(), buildShotgun(), buildRail(), buildRPG()];
+  R.weapons = [buildPistol(), buildShotgun(), buildRail(), buildRPG(), buildAK()];
   try { const ext = gl.getExtension("WEBGL_debug_renderer_info"); R.gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { R.gpu = ""; }
   R.uiTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, R.uiTex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -68,6 +68,21 @@ function buildShotgun() {
   for (const sx of [-1, 1]) B.box(sx * 0.0465 - 0.002, 0.005, -0.13, sx * 0.0465 + 0.002, 0.03, 0.12, O("white", { em: 2.2 }));
   B.box(-0.006, 0.066, -0.6, 0.006, 0.07, -0.16, O("white", { em: 2.0 }));
   return { parts: [{ m: makeMesh(base.data()), t: 0 }, { m: makeMesh(A.data()), t: 1 }, { m: makeMesh(B.data()), t: 2 }, { m: makeMesh(pump.data()), t: 0, pump: 1 }, { m: makeMesh(SL.data()), t: 3 }], off: [0.15, -0.16, -0.28], muzzle: [0, 0.03, -0.64] };
+}
+// АВТОМАТ: compact rifle - receiver, wooden handguard and stock, long barrel with a lit front sight, curved magazine; the bolt
+// (part bolt) snaps back on every shot. Same palette parts as the others: A = zone colour strip, B = player colour, SL = sleeve.
+function buildAK() {
+  const base = new MB(), A = new MB(), B = new MB(), bolt = new MB(), SL = new MB(); const gm = O("gunmetal", { col: [0.6, 0.62, 0.68], gloss: 0.55 }), furn = O("grain", { col: AK_FURN }), gv = O("glove");
+  base.box(-0.04, -0.035, -0.2, 0.04, 0.058, 0.16, gm); base.box(-0.016, 0.012, -0.66, 0.016, 0.04, -0.2, O("gunmetal", { col: [0.35, 0.35, 0.4] }));
+  base.box(-0.036, -0.03, -0.45, 0.036, 0.048, -0.2, furn); base.box(-0.011, 0.04, -0.645, 0.011, 0.072, -0.62, gm);
+  const m = m4.fromTY(m4.create(), 0, -0.035, -0.11, 0); m4.rotX(m, 0.34); base.withXf(m, () => base.box(-0.026, -0.17, -0.05, 0.026, 0, 0.03, O("gunmetal", { col: [0.28, 0.26, 0.26] })));
+  base.box(-0.022, -0.12, 0.05, 0.022, -0.035, 0.1, gm); base.box(-0.042, -0.115, 0.03, 0.042, -0.03, 0.12, gv); base.box(-0.03, -0.055, 0.16, 0.03, 0.04, 0.34, furn);
+  base.box(-0.058, -0.07, -0.4, 0.024, -0.005, -0.29, gv);
+  SL.box(-0.055, -0.17, 0.14, 0.055, -0.07, 0.48, O("grain", { col: [0.6, 0.6, 0.6] })); B.box(-0.057, -0.14, 0.15, 0.057, -0.128, 0.18, O("white", { em: 2.0 }));
+  bolt.box(0.04, 0.018, -0.13, 0.054, 0.04, -0.05, gm); bolt.box(0.054, 0.022, -0.075, 0.074, 0.036, -0.06, gm);
+  A.box(-0.006, 0.058, -0.19, 0.006, 0.062, 0.12, O("white", { em: 2.0 })); A.box(-0.014, 0.072, -0.642, 0.014, 0.077, -0.622, O("white", { em: 2.6 }));
+  for (const sx of [-1, 1]) B.box(sx * 0.0415 - 0.002, -0.01, -0.18, sx * 0.0415 + 0.002, 0.012, 0.12, O("white", { em: 2.2 }));
+  return { parts: [{ m: makeMesh(base.data()), t: 0 }, { m: makeMesh(A.data()), t: 1 }, { m: makeMesh(B.data()), t: 2 }, { m: makeMesh(bolt.data()), t: 0, bolt: 1 }, { m: makeMesh(SL.data()), t: 3 }], off: [0.15, -0.16, -0.28], muzzle: [0, 0.026, -0.68] };
 }
 // NEON RAIL: low-poly charge rifle - twin prongs around a cyan core, capacitor block, coils that glow with the charge (part t:4)
 function buildRail() {

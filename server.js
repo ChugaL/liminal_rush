@@ -222,7 +222,7 @@ function debugCmd(room, run, p, m) {
     case "god": p.god = !!m.on; break;
     case "godall": for (const q of room.arr) q.god = !!m.on; break;
     case "nospawn": run.noSpawn = !!m.on; break;
-    case "killall": for (const e of run.en.slice()) run.killEnemy(e, 0, 0, false, null); break;
+    case "killall": for (const e of run.en.slice()) run.killEnemy(e, 0, 0, false, null, true); break;
     case "hold": G.sceneHold(run, m.on !== false); if (run.cyc.hold && run.pend && run.pend.kind === "shopx") { run.pend = null; run.bc({ e: "zh" }); } break; // tests: keep the current zone (no regular changes) / release
     case "skip": run.dbgSkip(); break;
     case "zone": if (calm) { const at = Math.ceil(run.steps) + G2.NETCFG.countdownSteps + 1; run.schedZone(m.ti | 0, at, "shift"); } break;

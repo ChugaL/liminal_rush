@@ -70,16 +70,18 @@ const post = JSON.parse(await ev("JSON.stringify(G.cass.post())")); ok(post.v > 
 // (rage attacks are held back here so knockback does not blur what the rewind restores)
 await ev('G.cass.phase("insert"); G.ticks(1.8, null); G.S.boss.attack = ""; G.S.boss.aim.on = false; G.S.boss.cd = 99; G.P.x = 28; G.P.z = 33.4; G.P.y = 0; G.P.vx = G.P.vz = 0; G.look(0, 0); G.spawnK(0, 6, 0); G.spawnK(0, 6, 0.5); G.spawnK(1, 6, -0.5); G.ticks(2.5, null)');
 const s1 = JSON.parse(await ev("JSON.stringify({ x: G.P.x, z: G.P.z, hp: G.P.hp, en: G.EN.length })"));
-await ev("G.god(false); G.hurt(30); G.god(true); G.EN.splice(0, 1); G.P.x += 4; G.S.boss.hp -= 500");
+await ev("G.god(false); G.hurt(30); G.god(true); window.__kRid = G.EN[0].rid; G.EN.splice(0, 1); G.P.x += 4; G.S.boss.hp -= 500");
 const s2 = JSON.parse(await ev("JSON.stringify({ x: G.P.x, z: G.P.z, hp: G.P.hp, en: G.EN.length, bhp: G.S.boss.hp, time: G.S.time, steps: G.S.steps })"));
-await ev('G.ticks(3.0, null); G.cass.phase("pull_tape"); G.ticks(1.45, null)'); // the rewind (6 s back) lands before S1, after this world loaded
+// SPAWN OFF also blocks the rewind from restoring enemies (debug policy, tests/debug-scene-policy.cjs), so the switch is opened for the rewind itself
+await ev('G.ticks(3.0, null); G.noSpawn(false); G.cass.phase("pull_tape"); G.ticks(1.45, null)'); // the rewind (6 s back) lands before S1, after this world loaded
 const mid = JSON.parse(await ev("(() => { const a0 = G.WP.mags.slice(); G.fire(true); G.ticks(0.5, null); G.fire(false); return JSON.stringify({ ph: G.S.boss.phase, mags: G.WP.mags.join() === a0.join(), cur: G.cass.info().historyCursor }); })()"));
 ok(mid.ph === "rewind_active" && mid.mags, "rewind: player cannot fire (no ammo used), cursor " + mid.cur);
 await ev("G.ticks(2.6, null)");
-const s3 = JSON.parse(await ev("JSON.stringify({ x: G.P.x, z: G.P.z, hp: G.P.hp, en: G.EN.length, bhp: G.S.boss.hp, ph: G.S.boss.phase, time: G.S.time, steps: G.S.steps })"));
+const s3 = JSON.parse(await ev("JSON.stringify({ x: G.P.x, z: G.P.z, hp: G.P.hp, en: G.EN.length, back: G.EN.filter((e) => e.rid === window.__kRid).length, rid: window.__kRid, bhp: G.S.boss.hp, ph: G.S.boss.phase, time: G.S.time, steps: G.S.steps })"));
+await ev("G.noSpawn(true)");
 ok(Math.hypot(s3.x - s1.x, s3.z - s1.z) < 1.2, "player rewound to S1 (" + s3.x.toFixed(2) + "," + s3.z.toFixed(2) + " vs " + s1.x.toFixed(2) + "," + s1.z.toFixed(2) + ")");
 ok(Math.abs(s3.hp - s1.hp) < 3 && s3.hp > s2.hp + 20, "player HP rolled back (" + s2.hp + " -> " + s3.hp + ")");
-ok(s3.en === s1.en && s2.en === s1.en - 1, "killed enemy came back (" + s1.en + " -> " + s2.en + " -> " + s3.en + ")");
+ok(typeof s3.rid === "number" && s2.en === s1.en - 1 && s3.back === 1, "killed enemy came back (rid " + s3.rid + ", x" + s3.back + "; " + s1.en + " -> " + s2.en + " -> " + s3.en + ")");
 ok(s3.bhp === s2.bhp, "boss HP not rewound (" + s2.bhp + " -> " + s3.bhp + ")");
 ok(s3.ph === "return_tape", "boss FSM kept going (" + s3.ph + ")");
 ok(s3.time > s2.time + 6 && s3.steps > s2.steps, "S.time / music steps only go forward (" + s2.time.toFixed(1) + " -> " + s3.time.toFixed(1) + ")");

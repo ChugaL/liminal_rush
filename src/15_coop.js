@@ -137,7 +137,7 @@ function coopApplyMe(me, w) {
     if (w.length > 9) { WP.mags[2] = w[9]; WP.own[2] = w[10]; WP.chg = w[11]; WP.gren = w[12]; WP.gcd = w[13]; WP.prev = w[14]; WP.gn = w[15]; }
     if (w.length > 16) { WP.rres = w[16]; WP.water = w[17]; WP.armor = w[18]; WP.take = w[19]; }
     if (w.length > 20) { WP.mags[3] = w[20]; WP.own[3] = w[21]; if (w.length > 22) WP.rres3 = w[22]; }
-    if (w.length > 24) { WP.own[1] = w[23]; WP.sres = w[24]; } if (w.length > 26) { WP.soda = w[25]; WP.sodaZ = w[26]; } } // BAZOOKA ammo / owned / reserve (server-owned shop item)
+    if (w.length > 24) { WP.own[1] = w[23]; WP.sres = w[24]; } if (w.length > 26) { WP.soda = w[25]; WP.sodaZ = w[26]; } if (w.length > 29) { WP.own[4] = w[27]; WP.mags[4] = w[28]; WP.ares = w[29]; } } // BAZOOKA ammo / owned / reserve (server-owned shop item)
   if (!me) { CR.spec = true; CR.downed = false; CR.dead = false; return false; }
   const fl = me[15]; CR.downed = !!(fl & 1); CR.dead = !!(fl & 2); CR.spec = !!(fl & 4); CR.bleed = me[16]; P.hp = me[13]; P.inv = me[14]; P.dead = false;
   if (CR.dead || CR.spec) return false;
@@ -238,10 +238,10 @@ function coopFireFx(wi, heat) {
     if (h.kind === 1 || h.kind === 2) spawnSpark(hx, hy, hz, -dx * 3 + rand(-2, 2), rand(0, 3), -dz * 3 + rand(-2, 2), [1, 1, 1], 0.15, 0.02);
     else if (h.t < 89) impactFX(hx, hy, hz, RAYHIT_SAVE.nx, RAYHIT_SAVE.ny, RAYHIT_SAVE.nz, k === 0 || Math.random() < 0.4);
   }
-  WP.recoil = Math.min(1.6, WP.recoil + w.recoil); CR.kick += wi === 1 ? 0.018 : 0.006; addTrauma(w.shake);
+  WP.recoil = Math.min(1.6, WP.recoil + w.recoil); CR.kick += w.kick || (wi === 1 ? 0.018 : 0.006); addTrauma(w.shake);
   camBasis(CB); addLight(_mw[0] + CB.fx * 0.4, _mw[1] + CB.fy * 0.4, _mw[2] + CB.fz * 0.4, pal[0], pal[1], pal[2], w.light * rand(0.85, 1.15), w.range, 0.065, true);
-  WP.flashes.push({ t: 0.05, max: 0.05, rot: Math.random() * TAU, s: (wi === 1 ? 0.3 : 0.17) * rand(0.85, 1.2) });
-  if (wi === 1) AUDIO.shotgun(); else AUDIO.pistol();
+  WP.flashes.push({ t: 0.05, max: 0.05, rot: Math.random() * TAU, s: (wi === 1 ? 0.3 : wi === 4 ? 0.21 : 0.17) * rand(0.85, 1.2) });
+  if (wi === 1) AUDIO.shotgun(); else if (wi === 4) AUDIO.rifle(); else AUDIO.pistol();
   for (let i = 0; i < (wi === 1 ? 6 : 2); i++) spawnSpark(_mw[0], _mw[1], _mw[2], CB.fx * rand(3, 9) + rand(-1, 1), CB.fy * rand(3, 9) + rand(-0.5, 1.5), CB.fz * rand(3, 9) + rand(-1, 1), pal, 0.12, 0.02);
   S.shotsFired++;
 }
@@ -279,10 +279,11 @@ function coopEnemies(dt, rt) {
     const nx = a.x + (b.x - a.x) * f, ny = a.y + (b.y - a.y) * f, nz = a.z + (b.z - a.z) * f, mv = Math.hypot(nx - e.x, nz - e.z) / Math.max(dt, 1e-3);
     e.sw += (Math.min(mv, 12) - e.sw) * Math.min(1, dt * 10); e.x = nx; e.y = ny; e.z = nz; e.yaw = lerpAng(a.yaw, b.yaw, f);
     const st = f >= 1 ? b.st : a.st;
-    if (st !== e.state) { if (st === 2) AUDIO.screech(e.x, e.z, 0.13, e.kind); if (st === 3) { e.strike = 0.15; enemyStrikeFx(e); } e.state = st; e.t = 0; }
+    if (st !== e.state) { if (st === 5) AUDIO.glitch(e.x, e.z, 0.6); else if (e.state === 5) glitchFx(e.x, e.y, e.z, false); if (st === 2 && e.state !== 4) AUDIO.screech(e.x, e.z, 0.13, e.kind); if (st === 3) { e.strike = 0.15; enemyStrikeFx(e); } e.state = st; e.t = 0; }
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.strike = Math.max(0, e.strike - dt); e.ph += (e.sw * dt * 2.3) / (k.h / 2.15);
     e.tw -= dt; if (e.tw <= 0) { e.tw = rand(0.4, 2.5); e.twA = Math.random() < 0.4 ? rand(-0.6, 0.6) : 0; }
     e.scr -= dt; if (e.scr <= 0) { e.scr = rand(4, 9); if (Math.random() < 0.5 && Math.hypot(e.x - P.x, e.z - P.z) < 18) AUDIO.growl(e.x, e.z); }
+    if (e.kind === 3 && e.state === 1 && e.sw > 0.6) { e.crk = (e.crk || 0) - dt; if (e.crk <= 0) { const dd = Math.hypot(e.x - P.x, e.z - P.z); e.crk = rand(0.45, 0.8); if (dd < 14) AUDIO.creak(e.x, e.z, 1 - dd / 14); } }
     coopEnemyHead(e);
   }
 }
@@ -426,6 +427,7 @@ function coopEvent(e, st) {
       spawnSpark(x, y, z, dx * 3 + rand(-2, 2), rand(0, 3), dz * 3 + rand(-2, 2), c, 0.25, 0.02); break; }
     case "ek": { const en = coopEnemyGone(e.i); if (en) { coopKillFx(en, e.dx / 100, e.dz / 100); CR.kills.set(e.i, [en.hx, en.hy, en.hz]); if (CR.kills.size > 40) CR.kills.delete(CR.kills.keys().next().value); }
       if (me) { S.killT = 0.18; S.kills++; if (en) { const coins = BALANCE.coins.kill[en.kind] || 0; S.pops.push({ x: en.hx, y: en.hy + 0.3, z: en.hz, txt: "+" + coins + NARROW_SPACE + LOC.coin, t: 0.9 }); } } break; }
+    case "eb": glitchFx(e.x / 100, e.y / 100, e.z / 100, true); break; // ГЛЮК left this spot
     case "er": coopEnemyGone(e.i); break;
     case "et": { const en = CR.em.get(e.i); if (en) { en.buf.length = 0; en.buf.push({ t: st, x: e.x / 100, y: 0, z: e.z / 100, yaw: en.yaw, st: en.state, snap: true }); } break; }
     case "sh": coopRemoteShot(e); break;
@@ -446,7 +448,7 @@ function coopEvent(e, st) {
     case "rsp": if (me) { S.flash = 0.4; S.flashCol = [0.6, 1, 0.8]; hudFeed("СНОВА В ИГРЕ", PAL.grn); } else hudFeed("↑ " + pname(e.p) + " СНОВА В ИГРЕ", PAL.grn); break;
     case "zc": if (CR.nextL) { freeLevel(CR.nextL); CR.nextL = null; } CR.pend = { ti: e.ti, at: e.at, k: e.k }; CR.beepN = 0; break;
     case "zn": if (CR.nextL) freeLevel(CR.nextL); CR.pend = { ti: e.ti, at: e.at, k: e.k }; CR.nextL = coopBuildLevel(e); break;
-    case "zs": if (e.sp) { CR.sy = Number.isInteger(e.sy) ? e.sy : -1; CR.ds = Number.isInteger(e.ds) ? e.ds : -1; } if (CR.pend && CR.nextL && CR.pend.at === e.at) coopSwap(); if (e.sp) { CR.sp = e.sp; CR.shopN = e.n | 0; } break;
+    case "zs": if (e.sp) { CR.sy = Number.isInteger(e.sy) ? e.sy : -1; CR.ds = Number.isInteger(e.ds) ? e.ds : -1; } if (CR.pend && CR.nextL && CR.pend.at === e.at) coopSwap(); if (e.sp) { if ((e.n | 0) !== (CR.shopN | 0)) WP.tokV = 0; CR.sp = e.sp; CR.shopN = e.n | 0; } break;
     case "wv": S.wave = { phase: 0, start: e.st, yaw: waveYawFor(e.st), floodT: -1, end: 0, p: 0 }; S.warn = { txt: "!! ПРИЛИВНАЯ ВОЛНА !!", t: 3.6 }; AUDIO.rumble(3.5, 0.9); AUDIO.sting("danger"); S.flash = 0.3; S.flashCol = [0.6, 0.9, 1]; break;
     case "bq": CR.bseq = { warnAt: e.warnAt, at: e.at, warned: false }; break;
     case "bs": coopBossSpawn(e.hp, false, e.kd === 1 ? "cassette" : "archon"); break;

@@ -180,7 +180,7 @@ defTex("sodasign", (a) => { a.fill((x, y) => { const v = 200 + 20 * hash2(x, y, 
 defTex("shopboard1", (a) => shopBoardTex(a, [0, 1, 2, 3].map(_slotRow)));
 defTex("shopboard2", (a) => shopBoardTex(a, [_slotRow(4), { t: _shopTxt((L) => L.shop.signs.till, "TILL"), bg: [90, 20, 24] }, { t: _shopTxt((L) => L.shop.signs.exit, "EXIT"), bg: [16, 120, 50], edge: [200, 255, 210] },
   { t: _shopTxt((L) => L.shop.signs.open, "OPEN"), bg: [24, 60, 120] }]));
-defTex("shopboard3", (a) => shopBoardTex(a, [_slotRow(5), _slotRow(6)]));
+defTex("shopboard3", (a) => shopBoardTex(a, [5, 6, 7, 8].filter((i) => i < BALANCE.shopSlots.length).map(_slotRow)));
 defTex("counterfront", (a) => { a.fill((x, y) => { const g = 0.85 + 0.15 * Math.sin(x * 0.5 + fbm(x / 8, y / 8, 68, 8) * 4); if (y < 6) return [70 * g, 22 * g, 18 * g]; if (y < 8) return [230, 180, 60];
   const pn = (x % 32 < 2 || y > 60) ? 0.6 : 1; return [120 * g * pn, 78 * g * pn, 50 * g * pn]; }); grain(a, 0.06, 69); });
 defTex("vestfab", (a) => { a.fill((x, y) => { const v = 0.78 + 0.3 * fbm(x / 4, y / 4, 70, 16); const st = y % 16 < 2 ? 0.7 : 1; return [86 * v * st, 92 * v * st, 54 * v * st]; }); });

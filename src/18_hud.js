@@ -37,6 +37,7 @@ function wIcon(c, x, y, wi, col) { // 13x5 pixel weapon icons
   if (wi === 1) { c.fillRect(x, y + 1, 13, 2); c.fillRect(x + 8, y + 3, 3, 2); c.fillRect(x + 1, y + 3, 2, 2); c.fillRect(x + 4, y + 3, 3, 1); }
   else if (wi === 2) { c.fillRect(x, y + 2, 13, 1); c.fillRect(x + 5, y + 1, 6, 3); c.fillRect(x + 9, y + 3, 2, 2); for (const xx of [1, 3, 5]) c.fillRect(x + xx, y, 1, 5); }
   else if (wi === 3) { c.fillRect(x, y + 1, 13, 3); c.fillRect(x + 10, y + 4, 3, 1); c.fillRect(x + 2, y + 4, 2, 1); c.fillRect(x + 5, y + 4, 2, 1); }
+  else if (wi === 4) { c.fillRect(x, y + 1, 10, 2); c.fillRect(x + 10, y + 1, 3, 1); c.fillRect(x + 11, y, 1, 1); c.fillRect(x, y + 3, 2, 1); c.fillRect(x + 3, y + 3, 1, 1); c.fillRect(x + 6, y + 3, 2, 1); c.fillRect(x + 7, y + 4, 2, 1); }
   else { c.fillRect(x + 4, y, 8, 2); c.fillRect(x + 4, y + 2, 3, 3); c.fillRect(x + 7, y + 2, 1, 1); }
 }
 function grenIcon(c, x, y, col) { c.fillStyle = col; c.fillRect(x + 1, y + 1, 5, 5); c.fillRect(x, y + 2, 7, 3); c.fillRect(x + 2, y, 3, 1); c.fillStyle = PAL.ink; c.fillRect(x + 2, y + 3, 3, 1); }
@@ -104,11 +105,17 @@ function hudBoss(c) {
   c.fillStyle = "rgba(0,0,0,0.5)"; for (let x = bx + 8; x < bx + bw; x += 8) c.fillRect(x, m + 10, 1, 4);
   reserve(bx - 2, m - 1, bw + 4, 17);
 }
+// Bottom-left progression block, only what matters: the token balance (amber when it buys a level after the next
+// death, grey with the price otherwise) and the upgrades that have levels, two per row: short name + a 10-pip bar,
+// yellow at MAX. A fresh profile shows nothing.
+function hudUpRows() { if (S.hideVM) return 0; const n = UPGRADE_KEYS.reduce((a, k) => a + ((UPG[k] | 0) > 0 ? 1 : 0), 0); return Math.ceil(n / 2) + (PROG.tok > 0 ? 1 : 0); }
 function hudUpgrades(c, x, y) {
-  if (S.hideVM || !UPGRADE_KEYS.some((k) => (UPG[k] | 0) > 0)) return false;
-  UPGRADE_KEYS.forEach((k, i) => { const n = UPG[k] | 0;
-    txt(c, LOC.upg[k].s + " " + n, x + (i % 2) * 70, y + Math.floor(i / 2) * 9, n ? PAL.grnL : PAL.gryD, { maxW: 66 }); });
-  return true;
+  let yy = y;
+  if (PROG.tok > 0) { const can = UPGRADE_KEYS.some(upCan), lo = UPGRADE_KEYS.reduce((a, k) => ((UPG[k] | 0) < UPGRADE_MAX ? Math.min(a, upCost(UPG[k] | 0)) : a), 99);
+    txt(c, "◆ " + LOC.upg.tokN(PROG.tok) + (can || lo > 98 ? "" : " · " + LOC.upg.need + " " + lo), x, yy, can ? PAL.amb : PAL.gry, { maxW: 146 }); yy += 9; }
+  UPGRADE_KEYS.filter((k) => (UPG[k] | 0) > 0).forEach((k, i) => { const n = UPG[k] | 0, col = n >= UPGRADE_MAX ? PAL.yel : PAL.grnL, cx = x + (i % 2) * 72, cy = yy + Math.floor(i / 2) * 9;
+    txt(c, LOC.upg[k].s, cx, cy, col, { maxW: 30 });
+    for (let j = 0; j < UPGRADE_MAX; j++) { c.fillStyle = j < n ? col : "#3a4346"; c.fillRect(cx + 32 + j * 3, cy + 2, 2, 3); } });
 }
 function hudBL(c) {
   const m = U_M, H = UI.H, y = H - m - 8 - tInset(), hp = clamp(P.hp, 0, 100), low = hp < 30, bl = S.real % 0.5 < 0.25;
@@ -123,7 +130,7 @@ function hudBL(c) {
     top = ry;
   }
   const iy = top - 11; if (hudItems(c, m, iy)) top = iy;
-  const uy = top - 38, hasUp = hudUpgrades(c, m, uy); if (hasUp) top = uy - 1;
+  const ur = hudUpRows(), hasUp = ur > 0; if (hasUp) { const uy = top - ur * 9 - 2; hudUpgrades(c, m, uy); top = uy - 1; }
   reserve(m - 1, top - 1, hasUp ? 148 : 112, H - m - top + 1);
 }
 // LEVEL SHOP items carried this run: vest points, almond water bottles, second take (bottom-left, above HP / RUSH)

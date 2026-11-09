@@ -8,7 +8,7 @@ const { Run } = require("../server/sim");
 test("new runs start with only the pistol; unowned shotgun cannot be selected", () => {
   const w = G.newWeapons();
   assert.equal(w.cur, 0);
-  assert.deepEqual(Array.from(w.own), [1, 0, 0, 0]);
+  assert.deepEqual(Array.from(w.own), Array.from(G.WEAPONS, (_, i) => (i ? 0 : 1)));
   assert.equal(w.mags[1], 0);
   for (const bits of [G.IB.W1, G.IB.WQ, G.IB.WN, G.IB.WPV]) {
     G.wpnStep(w, bits, 0.2, 1, true);
@@ -110,7 +110,7 @@ test("solo shop purchases use the same ammunition and deduct coins once", () => 
     const S = { coins: 100, mode: "play", steps: 0, real: 0, L: { ti: 7 }, shop: { at: 0, end: 100 } };
     const SHOP_TI = 7, NET = { run: false }, P = {}, CR = {}, PAL = { grnL: "green", red: "red" };
     const AUDIO = new Proxy({}, { get: () => () => {} });
-    const WP = { cur: 0, own: [1, 0, 0, 0], mags: [18, 0, 0, 0], sres: 0 };
+    const WP = { cur: 0, own: [1, 0, 0, 0, 0], mags: [18, 0, 0, 0, 0], sres: 0 };
     function hudFeed() {} function wSwitch(w, i) { w.next = i; }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   ` + read("08b_inventory.js") + read("24_shop.js") + `

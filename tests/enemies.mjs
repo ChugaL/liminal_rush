@@ -8,7 +8,9 @@ const res = []; const ok = (c, m) => { res.push(!!c); console.log((c ? "PASS " :
 const J = (v) => JSON.stringify(v), DIR = "/data/liminal_rush/shots/enemies";
 execFileSync("mkdir", ["-p", DIR]);
 // ---- gameplay data untouched (balance, hitbox sizes) ----
-ok(J(SH.KINDS) === J([{ h: 2.15, hp: 34, spd: 4.7, score: 100, w: 1, dmg: 10 }, { h: 1.95, hp: 22, spd: 7.1, score: 130, w: 0.8, dmg: 8 }, { h: 2.95, hp: 120, spd: 3.5, score: 300, w: 1.35, dmg: 18 }]), "KINDS (hp / speed / damage / hitbox height & width) unchanged");
+// the 3 classic kinds keep their numbers (4 new kinds follow them: tests/enemies_new.mjs covers those)
+ok(SH.KINDS.length === 7, "KINDS: 3 classic + 4 new kinds (" + SH.KINDS.length + ")");
+ok(J(SH.KINDS.slice(0, 3).map((k) => ({ h: k.h, hp: k.hp, spd: k.spd, score: k.score, w: k.w, dmg: k.dmg }))) === J([{ h: 2.15, hp: 34, spd: 4.7, score: 100, w: 1, dmg: 10 }, { h: 1.95, hp: 22, spd: 7.1, score: 130, w: 0.8, dmg: 8 }, { h: 2.95, hp: 120, spd: 3.5, score: 300, w: 1.35, dmg: 18 }]), "classic KINDS (hp / speed / damage / hitbox height & width) unchanged");
 const browser = await launch(); const errs = [];
 const page = await mkPage(browser, "file:///data/liminal_rush/index.html?test", { width: 960, height: 540 }, "en", errs);
 const ev = async (c) => { const r = await page.evaluate(c); return typeof r === "string" && /^[\[{]/.test(r) ? JSON.parse(r) : r; };

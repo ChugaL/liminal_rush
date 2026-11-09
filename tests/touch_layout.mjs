@@ -44,10 +44,6 @@ for (const [w, h] of SIZES) {
   await frames(3);
   const hasTouchRows = await page.evaluate(() => ["sTSens", "sTSize"].every((id) => G.ui.items().some((i) => i.id === id)));
   ok(hasTouchRows, w + "x" + h + " settings has touch rows");
-  await page.evaluate(() => G.touch.assist(3)); await frames(2);
-  ok(await page.evaluate(() => G.touch.info().assist === 3 && G.ui.texts().includes("АВТООГОНЬ")), w + "x" + h + " settings offers the auto-fire mode");
-  await shot("settings_autofire_" + w + "x" + h);
-  await page.evaluate(() => G.touch.assist(2)); await frames(2);
   const settingsPaged = await page.evaluate(() => G.ui.items().some((i) => i.id === "sTDn"));
   ok(settingsPaged, w + "x" + h + " settings has touch page buttons");
   if (settingsPaged) {

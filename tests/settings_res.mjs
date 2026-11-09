@@ -1,7 +1,7 @@
 // Settings: 3D resolution and UI size change on the fly (main menu and in-game pause), persist to localStorage, layout stays clean.
 import { launch, mkPage, check, pressWhen, waitScr } from "./uilib.mjs";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const res = []; const ok = (c, m) => { res.push(!!c); console.log((c ? "PASS " : "FAIL ") + m); };
-const browser = await launch(); const errs = []; const p = await mkPage(browser, "file:///data/liminal_rush/index.html?test", { width: 800, height: 450 }, "S", errs);
+const browser = await launch(); const errs = []; const p = await mkPage(browser, "file:///data/liminal_rush/index.html?test&full", { width: 800, height: 450 }, "S", errs); // &full: the fast test profile caps 3D at 180p, this test checks the real resolution
 const ev = (s) => p.evaluate(s), frames = (n) => sleep(400 * n);
 const clean = async (n) => { const c = await check(p); ok(!c.ov.length && !c.out.length, n + ": no overlap/clipping" + (c.ov.length || c.out.length ? " " + JSON.stringify(c.ov.concat(c.out)).slice(0, 200) : "")); };
 const setRow = async (id, dir, times = 1) => { for (let i = 0; i < times; i++) { await ev(`G.ui.UI.focus = ${JSON.stringify(id)}; G.ui.key(${JSON.stringify(dir)})`); await frames(1); } };

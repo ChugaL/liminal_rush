@@ -75,6 +75,7 @@ function drawViewModel() {
       m4.rotX(_tm, (pi % 2 ? 1 : -1) * 1.8 * f); m4.rotZ(_tm, (q % 2 ? -1 : 1) * 2.2 * f);
       const s = 1 - smoothstep(0.15, 0.72, bp) * 0.8; m4.scale(_tm, s, s, s); M = _tm;
     } else if (part.pump) { let k = WP.cur === 1 && ts > 0.22 && ts < 0.46 ? Math.sin((Math.PI * (ts - 0.22)) / 0.24) : 0; if (WP.rel > 0) k = Math.max(k, Math.abs(Math.sin((1 - WP.rel / WP.relDur) * Math.PI * 4)) * 0.5); _tm.set(_vmw); m4.translate(_tm, 0, 0, 0.09 * k); M = _tm; }
+    else if (part.bolt) { let k = WP.cur === 4 && ts < 0.07 ? 1 - ts / 0.07 : 0; if (WP.rel > 0) { const q = 1 - WP.rel / WP.relDur; k = Math.max(k, q > 0.62 && q < 0.86 ? Math.sin((Math.PI * (q - 0.62)) / 0.24) : 0); } _tm.set(_vmw); m4.translate(_tm, 0, 0, 0.07 * k); M = _tm; }
     pW.m("u_model", M); const c = part.t === 1 ? S.pal[0] : part.t === 2 ? PCOLORS[lk.g] || S.pal[1] : null;
     if (part.t === 3) { const b = BODY_COLORS[lk.b] || BODY_COLORS[0]; pW.f3("u_tint", b[0] * 1.45, b[1] * 1.45, b[2] * 1.45); pW.f1("u_emBoost", 1); }
     else if (part.t === 4) { pW.f3("u_tint", RAIL_COL[0], RAIL_COL[1], RAIL_COL[2]); pW.f1("u_emBoost", 1 + WP.chg * 2.5 + KICK * 0.3 + (S.time - WP.lastShot < 0.15 ? 2 : 0)); } // NEON RAIL coils: brighter with the charge
@@ -273,9 +274,9 @@ function boot() {
       msg: () => SHOP.aim, intro: () => !!shopIntroMsg(), S: SHOP },
     coins: { get: () => coinsGet(), set: (v) => { S.coins = coinClean(v); return S.coins; }, run: () => S.runCoins, reset: () => coinsReset(), ls: () => Object.keys(localStorage).filter((k) => /coin|wallet|shop/i.test(k)) },
     give: (k) => wGive(WP, k),
-    up: () => Object.assign({}, UPG), upOpen: () => upOpen(),
+    up: () => Object.assign({}, UPG), upOpen: (f) => upOpen(f), upPick: (k) => pickUpgrade(k), prog: () => ({ tok: PROG.tok, up: Object.assign({}, UPG), raw: (() => { try { return localStorage.getItem(PROG_KEY); } catch (e) { return null; } })() }), progSet: (p) => { progWrite(progClean(p)); progLoad(); },
     hurt: (a) => { const inv = P.inv; P.inv = 0; damagePlayer(a, P.x + 1, P.z, false); if (!P.dead && P.inv <= 0) P.inv = inv; return { hp: +P.hp.toFixed(1), dead: P.dead, armor: +(WP.armor || 0).toFixed(2), water: WP.water, take: WP.take, soda: WP.soda | 0, sodaZ: WP.sodaZ | 0, inv: +(P.inv || 0).toFixed(2) }; },
-    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, rres3: WP.rres3, sres: WP.sres, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, soda: WP.soda | 0, sodaZ: WP.sodaZ | 0, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
+    items: () => ({ cur: WP.cur, next: WP.next, own: WP.own.slice(), mags: WP.mags.slice(), gren: WP.gren, rres: WP.rres, rres3: WP.rres3, sres: WP.sres, ares: WP.ares | 0, water: WP.water, armor: +(WP.armor || 0).toFixed(2), take: WP.take, soda: WP.soda | 0, sodaZ: WP.sodaZ | 0, inv: +(P.inv || 0).toFixed(2), rel: +WP.rel.toFixed(2), chg: +WP.chg.toFixed(3), gn: WP.gn, gcd: +WP.gcd.toFixed(2), grens: S.grens.length, rockets: S.rockets.length, beams: BEAMS.length, statics: STATICS.length,
       slowed: EN.filter((e) => e.slowT > 0).length, bslow: S.boss ? +(S.boss.slowT || 0).toFixed(2) : 0 }),
     wheel: (d) => { IN.wheel += d; },
     touch: { info: () => touchInfo(), on: (v) => touchSetMode(v ? "on" : "off"), auto: () => touchSetMode("auto"), clear: () => touchClear(),

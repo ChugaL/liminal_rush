@@ -134,7 +134,7 @@ if (on("coop")) {
   for (let k = 0; k < 60 && !(await ev("G.net.NET.run && G.S.mode === 'play'")); k++) await sleep(200);
   await bot.wait((x) => x.w && x.me, 8000).catch(() => {}); await sleep(400);
   await ev("G.audio.log(true); G.net.dbg('nospawn', { on: true }); G.net.dbg('cycle'); G.net.dbg('killall'); G.net.dbg('god', { on: true })"); await sleep(400);
-  { const e0 = bot.events.length; bot.extraBits = IB.W1; await sleep(400); bot.extraBits = IB.FIRE; await sleep(250); bot.extraBits = 0; await sleep(500);
+  { bot.dbg("items", { k: "shotgun" }); await sleep(300); /* the shotgun is a LEVEL SHOP buy: a fresh player owns only the pistol */ const e0 = bot.events.length; bot.extraBits = IB.W1; await sleep(400); bot.extraBits = IB.FIRE; await sleep(250); bot.extraBits = 0; await sleep(500);
     const sh = bot.events.slice(e0).find((e) => e.e === "sh" && e.p === bot.id && e.w === 1);
     if (sh) { const o = sh.o.map((v) => v / 100), d = []; for (let k = 0; k < sh.d.length; k += 3) { const x = sh.d[k] / 100 - o[0], y = sh.d[k + 1] / 100 - o[1], z = sh.d[k + 2] / 100 - o[2], l = Math.hypot(x, y, z); d.push(x / l, y / l, z / l); }
       let mx = 0, my = 0, mz = 0; for (let k = 0; k < d.length; k += 3) { mx += d[k]; my += d[k + 1]; mz += d[k + 2]; } const yaw = Math.atan2(-mx, -mz), pitch = Math.atan2(my, Math.hypot(mx, mz));

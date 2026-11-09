@@ -3,9 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="lr-build" content="__BUILD__">
 <meta http-equiv="Cache-Control" content="no-store">
 <link rel="icon" href="data:,">
@@ -16,10 +13,6 @@
   :root { --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none; cursor: none; }
   body { height: 100dvh; }
-  /* iPhone Safari has no element fullscreen; this leaves a 1px scroll range so the pseudo-fullscreen toggle can
-     slide the browser bars away, and Add to Home Screen (the meta tags above) gives the real chrome-less launch. */
-  html.fs-ios { overflow-y: auto; }
-  html.fs-ios body { height: calc(100dvh + 1px); }
   canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; touch-action: none; }
   canvas#hud { display: none; position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; z-index: 2; }
   #kbd { position: fixed; left: -10px; top: -10px; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; opacity: 0.01; background: transparent; color: transparent; font-size: 16px; caret-color: transparent; pointer-events: none; z-index: 2; }

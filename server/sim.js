@@ -117,7 +117,7 @@ class Run {
     ps.forEach((p, i) => {
       const sp = G.shopSpawnPos(i, n), back = p.spec || p.dead || p.downed, hp = p.spec ? 100 : p.dead || p.downed ? Math.max(BALANCE.respawnHp, 35) : p.hp;
       for (const q of ps) if (q.revive && q.revive.tid === p.id) q.revive = null;
-      this.spawnPlayer(p, sp.x, sp.z, hp, 0); p.inv = Math.max(p.inv, 1); if (back) this.bc({ e: "rsp", p: p.id });
+      this.spawnPlayer(p, sp.x, sp.z, hp, 0); p.inv = Math.max(p.inv, 1); if (p.w) p.w.tokV = 0; if (back) this.bc({ e: "rsp", p: p.id });
     });
     // per-visit offers: the soda syrup and the УЦЕНКА counter, never the same as on the previous visit
     const of = this.offers || (this.offers = { sy: -1, ds: -1 }); of.sy = G.offerPick(of.sy, BALANCE.items.soda.syrups.length, Math.random()); of.ds = G.offerPick(of.ds, BALANCE.shopSlots.length, Math.random());
@@ -134,7 +134,7 @@ class Run {
     const c = k === "soda" ? this.L.vend : this.L.shop && this.L.shop.find((q) => q.i === slot); if (!c) return reply(false, "item");
     const B = k === "soda" ? G.SODA_BOX : G.SHOP_BOX, b = p.body, dx = Math.max(0, Math.abs(b.x - c.x) - B.hx), dz = Math.max(0, Math.abs(b.z - c.z) - B.hz);
     if (Math.hypot(dx, dz) > BALANCE.shop.useDist + 0.8) return reply(false, "far");
-    if (G.wFull(p.w, k)) return reply(false, k === "soda" ? "drunk" : "cap");
+    if (G.wFull(p.w, k)) return reply(false, k === "soda" ? "drunk" : k === "token" ? "once" : "cap");
     const price = G.shopPrice(k, this.shop.ds); if ((p.coins | 0) < price) return reply(false, "coins");
     if (!G.wGive(p.w, k, this.shop.sy)) return reply(false, "cap");
     p.coins = G.coinClean((p.coins | 0) - price); reply(true); this.bc({ e: "bt", p: p.id, s: slot }); return true;
@@ -253,7 +253,7 @@ class Run {
     if (!p.conn) { p.q.length = 0; return; }
     p.budget = Math.min(NETCFG.cmdBudgetMax, p.budget + TICK_DT);
     // anti speed-hack / clock drift: never more than real time, merge excess backlog
-    while (p.q.length > NETCFG.maxCmdsPerMsg + 4) { const a = p.q.shift(), b = p.q[0]; b.b |= a.b & (IB.JHIT | IB.SHIT | IB.RL | IB.W0 | IB.W1 | IB.W2 | IB.W3 | IB.WQ | IB.WN | IB.WPV | IB.GREN); p.ack = a.seq; }
+    while (p.q.length > NETCFG.maxCmdsPerMsg + 4) { const a = p.q.shift(), b = p.q[0]; b.b |= a.b & (IB.JHIT | IB.SHIT | IB.RL | IB.W0 | IB.W1 | IB.W2 | IB.W3 | IB.W4 | IB.WQ | IB.WN | IB.WPV | IB.GREN); p.ack = a.seq; }
     // p.cc counts applied commands: clients interpolate remote players on this uniform timeline
     while (p.q.length && p.budget >= CMD_DT - 1e-6) { const c = p.q.shift(); p.budget -= CMD_DT; this.applyCmd(p, c); p.ack = c.seq; p.cc = (p.cc | 0) + 1; }
   }
@@ -351,8 +351,8 @@ class Run {
       if (h.kind === 1) {
         mask |= 1 << k; const e = h.ent; if (h.head) head = true;
         if (!hitE.has(e.id)) hitE.set(e.id, [cm(hx), cm(hy), cm(hz)]);
-        if (this.damageEnemy(e, wd.dmg * dmul * (h.head ? 2.2 : 1), dx, dz, wd.kb, h.head, p)) kills++;
-      } else if (h.kind === 2) { mask |= 1 << k; bossHit = true; this.hitBoss(wd.dmg * dmul * (h.head ? 2.5 : 1), p, h.head, hx, hy, hz); }
+        if (this.damageEnemy(e, wd.dmg * dmul * G.shotFall(wd, h.t) * (h.head ? 2.2 : 1), dx, dz, wd.kb, h.head, p)) kills++;
+      } else if (h.kind === 2) { mask |= 1 << k; bossHit = true; this.hitBoss(wd.dmg * dmul * G.shotFall(wd, h.t) * (h.head ? 2.5 : 1), p, h.head, hx, hy, hz); }
     }
     if (mask) p.stats.hits++;
     for (const [id, pos] of hitE) this.bc({ e: "ed", i: id, x: pos[0], y: pos[1], z: pos[2], p: p.id });
@@ -395,7 +395,7 @@ class Run {
     for (const e of this.en.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = G.rocketDamage(this.L, g, e.x, y, e.z, 0.35, e) * dmul; if (!dmg) continue;
       const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hits++;
       this.bc({ e: "ed", i: e.id, p: g.p, x: cm(e.x), y: cm(y), z: cm(e.z) });
-      if (this.damageEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, wd.kb, false, p)) kills++; }
+      if (this.damageEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, wd.kb, false, p, true)) kills++; }
     const b = this.boss;
     if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) bh = Math.max(bh, G.rocketDamage(this.L, g, sp.x, sp.y, sp.z, sp.r, b)); if (bh) this.hitBoss(bh * dmul * wd.bossMul, p, false); }
     if (p && (hits || bh)) { p.stats.hits++; this.personal(p, { e: "hc", k: kills, hd: 0, b: bh ? 1 : 0 }); }
@@ -428,7 +428,7 @@ class Run {
       if (mp && md < B.radius) bh = [cm(mp.x), cm(mp.y), cm(mp.z)]; }
     this.bc({ e: "gx", i: g.id, p: g.p, x: cm(g.x), y: cm(g.y), z: cm(g.z), n: ids, b: bh }); // before the damage: clients draw arcs to enemies that die
     let kills = 0;
-    for (const [e, d, nx, nz] of tg) { e.slowT = B.slow; if (this.damageEnemy(e, B.dmg * dmul * (1 - (d / B.radius) * 0.5), nx, nz, 0.4, false, p)) kills++; }
+    for (const [e, d, nx, nz] of tg) { e.slowT = B.slow; if (this.damageEnemy(e, B.dmg * dmul * (1 - (d / B.radius) * 0.5), nx, nz, 0.4, false, p, true)) kills++; }
     if (bh) { this.hitBoss(B.dmg * dmul * B.bossMul, p, false); if (this.boss) this.boss.slowT = B.bossSlow; }
     if (p && (tg.length || bh)) this.personal(p, { e: "hc", k: kills, hd: 0, b: bh ? 1 : 0 });
   }
@@ -471,7 +471,7 @@ class Run {
     const e = this.allocEnemy(); const tg = this.nearestTarget(x, z);
     Object.assign(e, { id: this.eid++, kind, x, z, y: 0, vx: 0, vz: 0, yaw: tg ? Math.atan2(-(tg.body.x - x), -(tg.body.z - z)) : Math.random() * TAU, hp: k.hp * hpM, maxHp: k.hp * hpM, state: emerge ? 0 : 1, t: 0,
       atkCd: 0.5, los: false, losCd: Math.random() * 0.2, spd: k.spd * rand(0.92, 1.1) * Math.min(1.35, 1 + (this.diff - 1) * 0.06), hx: x, hy: 2, hz: z, dead: false, sp: 0,
-      tgt: tg ? tg.id : 0, rid: 0, retT: rand(0.8, 1.4), stT: 2, stX: x, stZ: z, stN: 0, sent: null, dmg: k.dmg, slowT: 0 });
+      tgt: tg ? tg.id : 0, rid: 0, retT: rand(0.8, 1.4), stT: 2, stX: x, stZ: z, stN: 0, sent: null, dmg: k.dmg, slowT: 0, frozen: false, gzCd: 0, bk: rand(0.9, 1.8) });
     e.dmgBy.clear(); for (let i = 0; i < HIST; i++) this.writeHist(e, i);
     this.en.push(e); this.eById.set(e.id, e);
     this.bc({ e: "es", i: e.id, k: kind, x: cm(x), y: 0, z: cm(z), yw: mr(e.yaw), em: emerge ? 1 : 0 });
@@ -498,8 +498,7 @@ class Run {
   }
   spawnRandomEnemy() {
     const c = this.pickSpawnCell(BALANCE.spawnMinDist, BALANCE.spawnMaxDist); if (!c) return;
-    const r = Math.random(); let kind = 0; if (this.diff > 1.25 && r < 0.27) kind = 1; else if (this.diff > 1.7 && r > 0.92) kind = 2;
-    this.spawnEnemy(kind, c.x + 0.5, c.z + 0.5, true);
+    this.spawnEnemy(G.pickEnemyKind(this.diff, Math.random(), Math.random(), G.kindCounts(this.en, this._kc || (this._kc = new Int16Array(KINDS.length)))), c.x + 0.5, c.z + 0.5, true);
   }
   enemyTarget(spawnBase) {
     let target = Math.min(ENEMY_CAP, Math.floor(9 + this.diff * 4)); if (this.boss) target = Math.min(target, 8 + this.loop * 3); if (this.ti === 6) target = Math.floor(target * 0.6);
@@ -559,6 +558,16 @@ class Run {
         for (let oz = -1; oz <= 1; oz++) for (let ox = -1; ox <= 1; ox++) { if (!ox && !oz) continue; const x = cx + ox, z = cz + oz; if (!L.inb(x, z)) continue; const v = FF[z * n + x]; if (v >= 0 && v < bd) { bd = v; bx = x; bz = z; } }
         if (bx >= 0) { const ex = bx + 0.5 - e.x, ez = bz + 0.5 - e.z, el = Math.hypot(ex, ez) || 1; tx = ex / el; tz = ez / el; }
       }
+      if (k.gaze) { // МАНЕКЕН: frozen while any living player looks at it
+        e.gzCd -= dt; if (e.gzCd <= 0) { e.gzCd = 0.1; let f = false; for (const q of bodies) if (G.gazeSeen(L, e, q.body.x, q.body.z, q.body.yaw)) { f = true; break; } e.frozen = f; }
+        if (e.frozen) { e.vx = 0; e.vz = 0; if (e.slowT > 0) e.slowT -= dt; if (e.state === 2) e.t -= dt; e.atkCd = Math.max(e.atkCd, 0.15); e.stT = 2; e.stX = e.x; e.stZ = e.z; this.enemyHead(e, k, 0); continue; }
+      } else if (k.blink) { // ГЛЮК: static charge, then a blink towards the target
+        if (e.state === 5) { e.vx = 0; e.vz = 0;
+          if (e.slowT > 0) { e.state = 1; e.t = 0; e.bk = 1.2; }
+          else if (e.t < 0.45) { this.enemyHead(e, k, 0); continue; }
+          else { const ox = e.x, oz = e.z; if (G.glitchDest(L, FF, e, tx, tz, d, bodies.map((q) => q.body), EO)) { e.x = EO.x; e.z = EO.z; e.stX = e.x; e.stZ = e.z; this.bc({ e: "eb", i: e.id, x: cm(ox), y: cm(e.y), z: cm(oz) }); } e.state = 1; e.t = 0; e.bk = rand(2.2, 3.4); e.atkCd = Math.max(e.atkCd, 0.4); }
+        } else if (e.state === 1 && !(e.slowT > 0)) { e.bk -= dt; if (e.bk <= 0) { if (d > 5 && d < 24) { e.state = 5; e.t = 0; } else e.bk = 0.5; } }
+      }
       let spd = e.spd * (under ? 0.75 : 1) * slow; if (e.slowT > 0) { e.slowT -= dt; spd *= BALANCE.grenade.slowMul; } if (e.state === 2) spd *= 0.25; if (e.state === 3) spd *= 0.5; if (d < 1.0) spd *= 0.2;
       let sx = 0, sz = 0;
       for (let j = 0; j < this.en.length; j++) { if (j === i) continue; const o = this.en[j]; const ox = e.x - o.x, oz = e.z - o.z, od = ox * ox + oz * oz; if (od < 0.64 && od > 1e-6) { const q = Math.sqrt(od); sx += (ox / q) * (0.8 - q); sz += (oz / q) * (0.8 - q); } }
@@ -576,7 +585,7 @@ class Run {
       // attack
       const dy = Math.abs(pb.y - e.y);
       if (e.state === 1 && d < 1.55 && dy < 1.6 && e.atkCd <= 0) { e.state = 2; e.t = 0; }
-      else if (e.state === 2 && e.t > 0.3) {
+      else if (e.state === 2 && e.t > (k.wind || 0.3)) {
         e.state = 3; e.t = 0; const dmg = k.dmg * Math.min(1.8, 1 + (this.diff - 1) * 0.1) * sc.dmg;
         let victim = d < 2.1 && dy < 1.8 && this.targetable(tp) ? tp : null;
         if (!victim) { let bd = 2.1; for (const q of this.players()) if (this.targetable(q)) { const dd = Math.hypot(q.body.x - e.x, q.body.z - e.z); if (dd < bd && Math.abs(q.body.y - e.y) < 1.8) { bd = dd; victim = q; } } }
@@ -586,13 +595,13 @@ class Run {
     }
   }
   enemyHead(e, k, sp) { const s = k.h / 2.15, lean = 0.2 + Math.min(0.35, sp * 0.04), fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw); e.hx = e.x + fx * Math.sin(lean) * 0.95 * s; e.hz = e.z + fz * Math.sin(lean) * 0.95 * s; e.hy = e.y + (1.0 + Math.cos(lean) * 0.95) * s; e.sp = sp; }
-  damageEnemy(e, dmg, dx, dz, kb, head, p) {
-    if (e.dead) return false; e.hp -= dmg; e.vx += dx * kb * 2.2; e.vz += dz * kb * 2.2; if (e.state === 0) { e.state = 1; e.t = 0; }
+  damageEnemy(e, dmg, dx, dz, kb, head, p, splash) {
+    if (e.dead) return false; e.hp -= e.state === 5 ? dmg * 2 : dmg; e.vx += dx * kb * 2.2; e.vz += dz * kb * 2.2; if (e.state === 0) { e.state = 1; e.t = 0; } // x2 while ГЛЮК is charging (unstable)
     if (p) { e.dmgBy.set(p.id, (e.dmgBy.get(p.id) || 0) + dmg); if (!e.tgt || Math.random() < 0.3) { if (this.targetable(p)) e.tgt = p.id; } }
-    if (e.hp <= 0) { this.killEnemy(e, dx, dz, head, p); return true; }
+    if (e.hp <= 0) { this.killEnemy(e, dx, dz, head, p, splash); return true; }
     return false;
   }
-  killEnemy(e, dx, dz, head, p) {
+  killEnemy(e, dx, dz, head, p, splash) {
     const k = KINDS[e.kind]; let pts = 0;
     if (p) {
       const s = p.stats; s.combo++; s.comboT = 2.6; s.maxCombo = Math.max(s.maxCombo, s.combo); s.kills++;
@@ -601,9 +610,14 @@ class Run {
       this.coin(p, BALANCE.coins.kill[e.kind] || 1);
       for (const [pid, dmg] of e.dmgBy) if (pid !== p.id && dmg >= e.maxHp * BALANCE.assistMinFrac) { const a = this.room.byId(pid); if (a && a.stats) { a.stats.assists++; a.stats.score += 25; this.addRush(BALANCE.rush.assist); this.personal(a, { e: "as", i: e.id }); this.coin(a, BALANCE.coins.assist); } }
     }
-    const lowHp = p && p.hp < 35, lk = p ? G.upMul(p.up, "luck") : 1; if (Math.random() < BALANCE.medkit.chance * lk || (lowHp && Math.random() < BALANCE.medkit.lowHpChance * lk)) this.spawnPick(e.x, e.y, e.z);
+    const lowHp = p && p.hp < 35, lk = (p ? G.upMul(p.up, "luck") : 1) * (k.drop || 1); if (Math.random() < BALANCE.medkit.chance * lk || (lowHp && Math.random() < BALANCE.medkit.lowHpChance * lk)) this.spawnPick(e.x, e.y, e.z);
     this.bc({ e: "ek", i: e.id, dx: cm(dx), dz: cm(dz), hd: head ? 1 : 0, p: p ? p.id : 0, pts });
+    const sp = k.split && !splash ? [e.x, e.y, e.z, e.yaw] : null; // read before the pooled object is recycled
     this.removeEnemy(e, false);
+    if (sp) for (let j = 0; j < 2; j++) { // РАСКОЛ bursts into shards (an explosion shatters it whole)
+      const L = this.L, a = sp[3] + (j ? 1.57 : -1.57), x = sp[0] - Math.sin(a) * 0.45, z = sp[2] - Math.cos(a) * 0.45, cx = Math.floor(x), cz = Math.floor(z), ok = L.inb(cx, cz) && L.topH[cz * L.N + cx] <= 0.45;
+      const c = this.spawnEnemy(k.split, ok ? x : sp[0], ok ? z : sp[2], false); if (c) { c.y = sp[1]; c.vx = -Math.sin(a) * 4 + dx * 2; c.vz = -Math.cos(a) * 4 + dz * 2; c.atkCd = 0.7; }
+    }
   }
   // ---------- pickups (personal states: every player can take every medkit once) ----------
   spawnPick(x, y, z) { const g = G.cellH(this.L, Math.floor(x), Math.floor(z)); const k = { id: this.pkid++, x, z, y: (g < 3 ? g : 0) + 0.6, t0: now(), taken: new Set() }; this.picks.push(k); this.bc({ e: "pk", i: k.id, x: cm(x), y: cm(y + 0.9), z: cm(z) }); }
@@ -755,7 +769,7 @@ class Run {
     const x = f.x, y = Math.max(0.2, f.y), z = f.z; this.bc({ e: "fx", i: f.id, x: cm(x), y: cm(y), z: cm(z) });
     for (const p of this.players()) { if (!this.targetable(p)) continue; const q = p.body, d = Math.hypot(x - q.x, y - (q.y + 0.9), z - q.z);
       if (d < r && this.damagePlayer(p, dmg * (1 - (d / r) * 0.6), x, z, false)) { const k = (1 - d / r) * 7, dl = Math.hypot(q.x - x, q.z - z) || 1; q.vx += ((q.x - x) / dl) * k; q.vz += ((q.z - z) / dl) * k; q.vy += k * 0.5; q.ground = false; } }
-    for (const e of this.en.slice()) { const de = Math.hypot(e.x - x, e.z - z); if (de < r * 0.8) this.damageEnemy(e, 60, (e.x - x) / (de || 1), (e.z - z) / (de || 1), 2, false, null); }
+    for (const e of this.en.slice()) { const de = Math.hypot(e.x - x, e.z - z); if (de < r * 0.8) this.damageEnemy(e, 60, (e.x - x) / (de || 1), (e.z - z) / (de || 1), 2, false, null, true); }
   }
   updateProjectiles(dt) {
     const L = this.L, sc = this.scale();
@@ -784,7 +798,7 @@ class Run {
     const share = Math.round(pts / Math.max(1, ps.length)); for (const p of ps) { p.stats.score += share; this.coin(p, BALANCE.coins.boss, "b"); }
     this.grens.length = 0; this.rockets.length = 0; // victory: the run goes on (next loop) - coins and LEVEL SHOP items stay until the run ends
     this.bc({ e: "bx", pts }); this.bseq = null;
-    for (const e of this.en.slice()) this.killEnemy(e, 0, 0, false, null);
+    for (const e of this.en.slice()) this.killEnemy(e, 0, 0, false, null, true);
     this.results = { until: now() + NETCFG.resultsTime * 1000, votes: new Set() };
     this.bc({ e: "res", loop: this.loop, u: Math.round(this.results.until), st: this.statsTable(), ts: this.teamScore() });
   }
@@ -792,7 +806,7 @@ class Run {
   enemyDelta(full) {
     const out = [];
     for (const e of this.en) {
-      const q = [e.id, cm(e.x), cm(e.y), cm(e.z), Math.round(e.yaw * 100), e.state, e.kind];
+      const q = [e.id, cm(e.x), cm(e.y), cm(e.z), Math.round(e.yaw * 100), e.frozen && e.state >= 1 ? 4 : e.state, e.kind];
       const s = e.sent; if (full || !s || Math.abs(s[1] - q[1]) > 1 || Math.abs(s[3] - q[3]) > 1 || Math.abs(s[2] - q[2]) > 2 || Math.abs(s[4] - q[4]) > 1 || s[5] !== q[5]) { out.push(q); if (!full) e.sent = q; }
     }
     return out;
@@ -815,7 +829,7 @@ class Run {
     return [r4(b.x), r4(b.y), r4(b.z), r4(b.vx), r4(b.vy), r4(b.vz), b.ground ? 1 : 0, r4(b.coyote), r4(b.jbuf), r4(b.slideT), r4(b.slideCd), r4(b.sbuf), r4(b.airT), Math.round(p.hp * 10) / 10, p.inv > 0 ? r4(p.inv) : 0,
       (p.downed ? 1 : 0) | (p.dead ? 2 : 0) | (p.spec ? 4 : 0), r4(p.bleed), p.tp];
   }
-  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0, w.mags[3] | 0, w.own[3] | 0, w.rres3 | 0, w.own[1], w.sres, w.soda | 0, w.sodaZ | 0]; }
+  wArr(p) { const w = p.w; if (!w) return null; return [w.cur, w.next, r4(w.sw), r4(w.cd), w.mags[0], w.mags[1], r4(w.rel), r4(w.relDur), r4(w.heat), w.mags[2], w.own[2], r4(w.chg), w.gren, r4(w.gcd), w.prev, w.gn, w.rres | 0, w.water | 0, Math.ceil(w.armor || 0), w.take | 0, w.mags[3] | 0, w.own[3] | 0, w.rres3 | 0, w.own[1], w.sres, w.soda | 0, w.sodaZ | 0, w.own[4] | 0, w.mags[4] | 0, w.ares | 0]; }
   statsArr(p) { const s = p.stats || (p.stats = newStats()); return [s.kills, s.assists, Math.round(s.bossDmg), s.revives, s.combo, s.score, r4(Math.max(0, s.comboT)), s.maxCombo, s.downs]; }
   sharedSnap() {
     const t = this.snapT || now(); const si = this.shiftInfo();

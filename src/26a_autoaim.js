@@ -1,14 +1,12 @@
 // ===== touch aim assist, auto-fire and adaptive quality =====
-// The player still owns movement and look; the modes only help acquire a target and/or pull the trigger. They write
+// The player still owns movement and look; AUTO only helps acquire a target and pulls the trigger. It writes
 // P.yaw/P.pitch and IN.autoFire, so solo and co-op keep the normal input path and the server stays authoritative.
-// modes: 0 off / 1 aim assist / 2 auto (snap + fire) / 3 auto-fire only (no aim pull)
-const AUTO_SEARCH = [0, 0.42, 1.15, 0.28], AUTO_SNAP = [0, 7, 18, 0], AUTO_ERR = 0.1, AUTO_FIRE = [0, 0, AUTO_ERR, 0.12];
+const AUTO_SEARCH = [0, 0.42, 1.15], AUTO_SNAP = [0, 7, 18], AUTO_ERR = 0.1;
 let _autoTarget = null, _qNext = 0;
-let _autoLast = clamp(SETTINGS.touchAssist | 0, 0, 3) || 2; // the AUTO button returns to the last chosen non-zero mode
 
 function angNorm(a) { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Math.PI; }
 function autoAimPick() {
-  const mode = clamp(SETTINGS.touchAssist | 0, 0, 3); if (!mode) return null;
+  const mode = clamp(SETTINGS.touchAssist | 0, 0, 2); if (!mode) return null;
   const ex = P.x, ez = P.z, ey = P.cy + P.eyeCur, search = AUTO_SEARCH[mode], cand = [];
   const consider = (x, y, z, ent, kind) => {
     const dx = x - ex, dz = z - ez, d = Math.hypot(dx, dz); if (d < 0.8 || d > 30) return;
@@ -33,7 +31,7 @@ function autoAimPick() {
 }
 function autoAimStep(dt) {
   IN.autoFire = false; _autoTarget = null;
-  const mode = clamp(SETTINGS.touchAssist | 0, 0, 3);
+  const mode = clamp(SETTINGS.touchAssist | 0, 0, 2);
   if (!TOUCH.on || !mode || S.mode !== "play" || UI.scr || P.dead) return;
   if (NET.run && (CR.downed || CR.dead || CR.spec || CR.defeat)) return;
   const t = autoAimPick(); if (!t) return;
@@ -45,10 +43,10 @@ function autoAimStep(dt) {
     P.pitch = clamp(P.pitch + (t.pitch - P.pitch) * k, -1.53, 1.53);
   }
   const err = Math.abs(angNorm(t.yaw - P.yaw)) + Math.abs(t.pitch - P.pitch);
-  if (mode >= 2 && err < AUTO_FIRE[mode]) IN.autoFire = true;
+  if (mode >= 2 && err < AUTO_ERR) IN.autoFire = true;
 }
-function autoAimSet(mode) { const m = clamp(mode | 0, 0, 3); SETTINGS.touchAssist = m; if (m) _autoLast = m; saveSettings(); return m; }
-function autoAimToggle() { return autoAimSet(SETTINGS.touchAssist ? 0 : _autoLast); }
+function autoAimSet(mode) { SETTINGS.touchAssist = clamp(mode | 0, 0, 2); saveSettings(); return SETTINGS.touchAssist; }
+function autoAimToggle() { return autoAimSet(SETTINGS.touchAssist ? 0 : 2); }
 function autoAimInfo() {
   return { mode: SETTINGS.touchAssist | 0, autoFire: !!IN.autoFire, target: _autoTarget ? { kind: _autoTarget.kind, d: +_autoTarget.d.toFixed(2), yaw: +_autoTarget.yaw.toFixed(3), pitch: +_autoTarget.pitch.toFixed(3) } : null };
 }

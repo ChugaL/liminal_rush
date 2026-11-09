@@ -100,7 +100,7 @@ function rocketBlastSP(g) {
   const w = WEAPONS[3], L = S.L, dm = upMul(UPG, "dmg") * sodaMul(WP, "dmg"); let hit = false, kill = false;
   for (const e of EN.slice()) { if (e.dead) continue; const y = e.y + KINDS[e.kind].h * 0.5, dmg = rocketDamage(L, g, e.x, y, e.z, 0.35, e) * dm; if (!dmg) continue;
     const d = Math.hypot(e.x - g.x, e.z - g.z) || 1; hit = true;
-    if (hitEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, w.kb, false, e.x, y, e.z)) kill = true; }
+    if (hitEnemy(e, dmg, (e.x - g.x) / d, (e.z - g.z) / d, w.kb, false, e.x, y, e.z, true)) kill = true; }
   const b = S.boss; let best = null, dmg = 0;
   if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { for (const sp of b.sph) { const n = rocketDamage(L, g, sp.x, sp.y, sp.z, sp.r, b); if (n > dmg) { dmg = n; best = sp; } }
     if (best) { hit = true; hitBoss(dmg * dm * w.bossMul, best.x, best.y, best.z, false); } }
@@ -140,7 +140,7 @@ function grenBlastSP(g) {
     if (e.dead) continue; const ex = e.x - g.x, ey = e.y + 1 - g.y, ez = e.z - g.z, d = Math.hypot(ex, ey, ez); if (d > G.radius) continue;
     const dl = d || 1; if (d > 0.4 && rayLevel(L, g.x, g.y, g.z, ex / dl, ey / dl, ez / dl, d) < d - 0.3) continue;
     e.slowT = G.slow; tg.push([e.hx, e.hy - 0.4, e.hz]);
-    hitEnemy(e, G.dmg * dm * (1 - (d / G.radius) * 0.5), ex / dl, ez / dl, 0.4, false, e.x, e.y + 1, e.z);
+    hitEnemy(e, G.dmg * dm * (1 - (d / G.radius) * 0.5), ex / dl, ez / dl, 0.4, false, e.x, e.y + 1, e.z, true);
   }
   const b = S.boss;
   if (b && !b.gone && b.state !== "descend" && b.state !== "dying") { let md = 1e9, mp = null; for (const sp of b.sph) { const d = Math.hypot(sp.x - g.x, sp.y - g.y, sp.z - g.z) - sp.r; if (d < md) { md = d; mp = sp; } }
