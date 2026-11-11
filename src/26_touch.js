@@ -161,9 +161,11 @@ function touchZones(W, H) {
   const swap = { id: "swap", x: reload.x, y: Math.round(fire.y - smallR * 2 - 8), r: smallR, label: "ОРУЖ", kind: "swap" };
   const gren = { id: "gren", x: reload.x, y: Math.round(fire.y - smallR * 4 - 16), r: smallR, label: "ГРАН", code: "KeyG", kind: "tap" };
   const rush = { id: "rush", x: slide.x, y: gren.y, r: smallR, label: "RUSH", code: "KeyV", kind: "tap" };
-  const auto = { id: "auto", x: Math.round(gren.x - smallR * 2 - 8), y: gren.y, r: smallR, label: "АВТО", kind: "assist" };
   const pauseX = clamp(Math.round(W / 2 - 44), Math.round(stick.x + stickR + 24), Math.round(reload.x - smallR - 24));
   const pause = { id: "pause", x: pauseX, y: Math.round(baseY - 6), w: 34, h: 12, label: "II", kind: "pause", rect: true };
+  // АВТО is a mode switch like II, not a combat key: stack it over the pause pill. The old spot (left of ГРАН) walked
+  // into the middle of the screen as soon as the context buttons appeared, covering the crosshair.
+  const auto = { id: "auto", x: pause.x, y: Math.round(pause.y - pause.h / 2 - 12 - smallR), r: smallR, label: "АВТО", kind: "assist" };
   const all = [fire, jump, slide, use, reload, swap, gren, rush, auto, pause], av = touchAvail();
   const buttons = all.filter((b) => b.id === "use" ? av.use : b.id === "reload" ? av.reload : b.id === "swap" ? av.swap : b.id === "gren" ? av.gren : b.id === "rush" ? av.rush : true);
   return { W, H, stick, fire, jump, slide, use, reload, swap, gren, rush, auto, pause, buttons, avail: av };

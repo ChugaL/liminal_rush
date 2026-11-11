@@ -1,7 +1,8 @@
 // ===== in-game HUD (solo + co-op) on the UI canvas =====
-// Layout (virtual px, U_M safe margin): TL record/score/combo · TR timecode/net/kills/tape signal · top-centre boss bar ·
-// left teammate cards · centre message slot (one message, highest priority wins) · prompt slot under the crosshair ·
-// BL HP (+RUSH) · BC SHIFT · BR ammo · feed above the ammo. Every block reserves its rect; world labels avoid them.
+// Layout (virtual px, U_M safe margin): TL record/score/combo · TR timecode/net/kills/tape signal · top-centre boss bar
+// (+ HP under it) · left teammate cards · centre message slot (one message, highest priority wins) · prompt slot under
+// the crosshair · BL RUSH/tokens/upgrades · BC SHIFT · BR ammo · feed above the ammo. Every block reserves its rect;
+// world labels avoid them.
 const FEED = [];
 const tInset = () => (typeof touchInset === "function" ? touchInset() : 0);
 function hudFeed(txt, col) {
@@ -49,7 +50,7 @@ function hudDraw(c) {
   if (fin) { hudResults(c, fin); return; }
   if (tab) { if (mp) hudTable(c); else hudSoloTable(c); return; }
   hudCross(c);
-  hudTL(c); hudTR(c); hudBoss(c); drawCassPauseHud(c); hudBL(c); hudBR(c); hudShift(c); hudShopTimer(c); if (mp) hudCards(c);
+  hudTL(c); hudTR(c); hudBoss(c); drawCassPauseHud(c); hudHP(c); hudBL(c); hudBR(c); hudShift(c); hudShopTimer(c); if (mp) hudCards(c);
   hudDebug(c);
   const vic = hudVictory(c);
   if (!vic) hudCenter(c);
@@ -117,13 +118,27 @@ function hudUpgrades(c, x, y) {
     txt(c, LOC.upg[k].s, cx, cy, col, { maxW: 30 });
     for (let j = 0; j < UPGRADE_MAX; j++) { c.fillStyle = j < n ? col : "#3a4346"; c.fillRect(cx + 32 + j * 3, cy + 2, 2, 3); } });
 }
-function hudBL(c) {
-  const m = U_M, H = UI.H, y = H - m - 8 - tInset(), hp = clamp(P.hp, 0, 100), low = hp < 30, bl = S.real % 0.5 < 0.25;
+// HP: top-centre, out of both thumbs' way and off the left stack of tokens/upgrades. Drops under whatever else owns
+// the top-centre row right now (boss bar / shop timer / perf text) so those blocks never collide.
+function hudTopY() {
+  let y = U_M + (TOUCH.on ? 12 : 0); // touch browsers draw their floating address pill over the first ~10 px
+  if (S.boss && !S.boss.gone) y += 19;
+  if (typeof shopActive === "function" && shopActive()) y += 25;
+  if (SETTINGS.netDebug || SETTINGS.touchPerf || (typeof DEBUG_MENU !== "undefined" && DEBUG_MENU.hud)) y += 18;
+  return y;
+}
+function hudHP(c) {
+  const W = UI.W, hp = clamp(P.hp, 0, 100), low = hp < 30, bl = S.real % 0.5 < 0.25;
   const col = low ? (bl ? PAL.red : "#ff8a6a") : S.healT > 0 ? PAL.grnL : PAL.yel;
-  txt(c, "HP", m, y, low ? col : PAL.gryL); segBar(c, m + 14, y, 10, 6, 7, hp / 100, col, "#2a2b1e"); txt(c, String(Math.ceil(hp)), m + 86, y, col);
-  let top = y;
+  const bw = 69, w = 14 + bw + 3 + 17, x = Math.round(W / 2 - w / 2), y = hudTopY(); // 10 pips + 3-digit number
+  txt(c, "HP", x, y, low ? col : PAL.gryL); segBar(c, x + 14, y, 10, 6, 7, hp / 100, col, "#2a2b1e"); txt(c, String(Math.ceil(hp)), x + 14 + bw + 3, y, col);
+  reserve(x - 2, y - 2, w + 4, 11);
+}
+function hudBL(c) {
+  const m = U_M, H = UI.H;
+  let top = H - m - 8 - tInset() - (TOUCH.on ? 10 : 0); // clear the stick ring, whose top edge is at H - m - 2r
   if (NET.run) {
-    const ry = y - 12, now = sNow(), on = rushOn(), full = CR.ru[0] >= BALANCE.rush.max, k = on ? (CR.ru[1] - now) / (BALANCE.rush.duration * 1000) : CR.ru[0] / BALANCE.rush.max;
+    const ry = top, now = sNow(), on = rushOn(), full = CR.ru[0] >= BALANCE.rush.max, k = on ? (CR.ru[1] - now) / (BALANCE.rush.duration * 1000) : CR.ru[0] / BALANCE.rush.max;
     const rc = on ? (blinkOn() ? PAL.yel : PAL.amb) : full ? (blinkOn() ? PAL.yel : PAL.wht) : PAL.gry;
     txt(c, "RUSH", m, ry, rc); segBar(c, m + 28, ry + 1, 12, 4, 5, k, on || full ? PAL.amb : PAL.ambD, "#2a2b1e");
     txt(c, on ? Math.max(0, (CR.ru[1] - now) / 1000).toFixed(1) : full ? "[V]" : "", m + 90, ry, rc);
@@ -133,7 +148,7 @@ function hudBL(c) {
   const ur = hudUpRows(), hasUp = ur > 0; if (hasUp) { const uy = top - ur * 9 - 2; hudUpgrades(c, m, uy); top = uy - 1; }
   reserve(m - 1, top - 1, hasUp ? 148 : 112, H - m - top + 1);
 }
-// LEVEL SHOP items carried this run: vest points, almond water bottles, second take (bottom-left, above HP / RUSH)
+// LEVEL SHOP items carried this run: vest points, almond water bottles, second take (bottom-left, above RUSH)
 function waterIcon(c, x, y, col) { c.fillStyle = col; c.fillRect(x + 1, y, 3, 1); c.fillRect(x, y + 2, 5, 5); c.fillRect(x + 1, y + 1, 3, 1); c.fillStyle = PAL.ink; c.fillRect(x + 1, y + 4, 3, 1); }
 function sodaIcon(c, x, y, col) { c.fillStyle = "#cfd8dc"; c.fillRect(x, y, 5, 1); c.fillRect(x, y + 1, 1, 6); c.fillRect(x + 4, y + 1, 1, 6); c.fillRect(x + 1, y + 6, 3, 1); c.fillStyle = col; c.fillRect(x + 1, y + 3, 3, 3); c.fillStyle = PAL.wht; c.fillRect(x + 2, y + 2, 1, 1); }
 function takeIcon(c, x, y, col) { c.fillStyle = col; c.fillRect(x, y + 2, 9, 5); c.fillRect(x, y, 9, 1); for (let i = 0; i < 4; i++) c.fillRect(x + 1 + i * 2, y + 1, 1, 1); c.fillStyle = PAL.ink; c.fillRect(x + 3, y + 3, 3, 1); c.fillRect(x + 5, y + 4, 1, 1); c.fillRect(x + 3, y + 5, 3, 1); }
