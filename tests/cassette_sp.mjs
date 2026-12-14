@@ -11,7 +11,7 @@ const browser = await pw.chromium.launch({ executablePath: CHROME, headless: tru
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const logs = []; page.on("console", (m) => { if (m.type() === "error" && !/version\?t=|ERR_FAILED|CORS/.test(m.text())) logs.push(m.text().slice(0, 300)); }); page.on("pageerror", (e) => logs.push("PAGEERROR: " + e.message));
 let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) { fails++; process.exitCode = 1; } };
-await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href + (full ? "?test&full" : "?test")); await page.waitForTimeout(1500);
+await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href + (full ? "?test&full&lang=ru" : "?test&lang=ru")); await page.waitForTimeout(1500);
 const ev = (c) => page.evaluate(c);
 const tag = full ? "full_" : "";
 // face the boss from ~11 m in front of it (free floor)

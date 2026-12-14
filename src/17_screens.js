@@ -3,7 +3,7 @@
 // "content area" between the VHS OSD lines, so OSD corners, hints and panels never overlap.
 const tc = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60; return h + ":" + (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s; };
 const pct = (v) => Math.round(v * 100) + "%";
-const QLBL = ["НЕТ СВЯЗИ", "ПЛОХАЯ", "СРЕДНЯЯ", "ХОРОШАЯ"], QCOL = () => [PAL.red, PAL.red, PAL.amb, PAL.grn];
+const qLbl = () => LOC.quality, QCOL = () => [PAL.red, PAL.red, PAL.amb, PAL.grn];
 // connection quality 0..3 (no exact numbers in the normal UI)
 function netQuality() {
   if (!NET.on) return 0; if (NET.recon || !NET.ws) return 0;
@@ -21,7 +21,7 @@ function inviteLink(code) {
 }
 function copyInvite() {
   const r = NET.room; if (!r) return; const link = inviteLink(r.code); UI.lastLink = link;
-  const ok = () => toast("ССЫЛКА СКОПИРОВАНА", PAL.grnL), bad = () => toast("КОД КОМНАТЫ: " + r.code, PAL.yel);
+  const ok = () => toast(LOC.lobby.copied, PAL.grnL), bad = () => toast(LOC.lobby.codeCopy(r.code), PAL.yel);
   try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(ok, bad); else bad(); } catch (e) { bad(); }
 }
 // ---------- VHS OSD frame (corners + key hints) ----------
@@ -39,7 +39,7 @@ function osd(c, mode, hint) {
     if (w > 30) txt(c, h.join(" · "), (x0 + x1) / 2, by, PAL.gryD, { al: 0.5, maxW: w }); }
   return { top: m + 12, bot: H - m - 11 };
 }
-const HINT_NAV = "↑↓ ВЫБОР · ENTER ОК · ESC НАЗАД";
+const HINT_NAV = () => LOC.hint.nav;
 // centred vertical stack of buttons in a panel; rows: [{id,label,act,o}]
 // panel metrics for n buttons inside maxH: buttons shrink 15 -> 11 px, then the gap 3 -> 2 (shared by layout code that centres a screen)
 function buttonPanelM(n, title, maxH) {
@@ -56,15 +56,15 @@ const SCREENS = {};
 // ---------- main menu ----------
 SCREENS.main = {
   draw(c) {
-    const W = UI.W, A = osd(c, "play", "↑↓ / МЫШЬ ВЫБОР · ENTER ОК"), title = "LIMINAL//RUSH";
+    const W = UI.W, A = osd(c, "play", LOC.hint.main), title = "LIMINAL//RUSH";
     const ts = Math.max(2, Math.min(fitScale(title, W - 2 * U_M - 12, 6), UI.H >= 330 ? 6 : UI.H >= 250 ? 4 : 3));
     const s = sessionInfo(), rows = [
-      { id: "mSolo", label: "ОДИНОЧНАЯ ИГРА", act: () => { setStatus(""); AUDIO.init(); startGame(); lockPointer(); } },
-      { id: "mCreate", label: "СОЗДАТЬ КОМНАТУ", act: () => { setStatus(""); uiGo("create"); } },
-      { id: "mJoin", label: "ПОДКЛЮЧИТЬСЯ", act: () => { setStatus(""); uiGo("join"); } },
+      { id: "mSolo", label: LOC.menu.solo, act: () => { setStatus(""); AUDIO.init(); startGame(); lockPointer(); } },
+      { id: "mCreate", label: LOC.menu.create, act: () => { setStatus(""); uiGo("create"); } },
+      { id: "mJoin", label: LOC.menu.join, act: () => { setStatus(""); uiGo("join"); } },
     ];
-    if (s) rows.push({ id: "mResume", label: "ВЕРНУТЬСЯ: " + s.code, act: () => netResume(), o: { hot: true, dis: NET.state === "connecting" } });
-    rows.push({ id: "mBrief", label: LOC.brief.btn, act: () => { setStatus(""); uiGo("brief", { ret: "main" }); } }, { id: "mLook", label: "ПЕРСОНАЖ", act: () => { setStatus(""); uiGo("look", { ret: "main" }); } }, { id: "mSet", label: "НАСТРОЙКИ", act: () => uiGo("settings", { ret: "main" }) }, { id: "mCtl", label: "УПРАВЛЕНИЕ", act: () => uiGo("controls", { ret: "main" }) });
+    if (s) rows.push({ id: "mResume", label: LOC.menu.resume(s.code), act: () => netResume(), o: { hot: true, dis: NET.state === "connecting" } });
+    rows.push({ id: "mBrief", label: LOC.brief.btn, act: () => { setStatus(""); uiGo("brief", { ret: "main" }); } }, { id: "mLook", label: LOC.menu.look, act: () => { setStatus(""); uiGo("look", { ret: "main" }); } }, { id: "mSet", label: LOC.menu.settings, act: () => uiGo("settings", { ret: "main" }) }, { id: "mCtl", label: LOC.menu.controls, act: () => uiGo("controls", { ret: "main" }) });
     const st = UI.status.txt ? wrapStr(UI.status.txt, Math.min(W - 24, 300)).slice(0, 2) : [], foot = st.length * 9;
     // centre the whole stack (title, subtitle, buttons, status / record) in the content area — with the small UI size
     // (more virtual pixels) it used to hang at the top with a big empty band below
@@ -77,22 +77,22 @@ SCREENS.main = {
   back() {},
 };
 // ---------- create / join ----------
-function serverPh() { return location.protocol.startsWith("http") ? location.host + " (ЭТОТ)" : "localhost:" + NETCFG.port; }
+function serverPh() { return location.protocol.startsWith("http") ? location.host + " " + LOC.conn.thisServer : "localhost:" + NETCFG.port; }
 function connScreen(c, join) {
-  const W = UI.W, A = osd(c, "play", "TAB ПОЛЕ · ENTER " + (join ? "ВОЙТИ" : "СОЗДАТЬ") + " · ESC НАЗАД"), busy = NET.state === "connecting" || (NET.on && !!NET.room);
+  const W = UI.W, A = osd(c, "play", LOC.conn.osd(join)), busy = NET.state === "connecting" || (NET.on && !!NET.room);
   const pw = Math.round(Math.min(W - 2 * U_M - 6, 300)), go = join ? () => netJoin(UI.f.code) : () => netCreate();
   const st = UI.status.txt ? wrapStr(UI.status.txt, pw - 16).slice(0, 3) : [];
   const ph = 22 + (join ? 3 : 2) * 25 + 11 + Math.max(1, st.length) * 9 + 4 + 15 + 6, y = Math.round(clamp(A.top + (A.bot - A.top - ph) / 2, A.top, A.bot - ph));
-  const r = panel(c, (W - pw) / 2, y, pw, ph, join ? "ПОДКЛЮЧИТЬСЯ" : "СОЗДАТЬ КОМНАТУ"); let yy = r.y;
-  yy += field(c, "fName", r.x, yy, r.w, "ПОЗЫВНОЙ", "name", { max: NETCFG.nameMax, ph: "PLAYER", enter: go }) + 3;
-  if (join) yy += field(c, "fCode", r.x, yy, r.w, "КОД КОМНАТЫ", "code", { max: 5, ph: "ABCDE", enter: go, col: PAL.yel }) + 3;
-  yy += field(c, "fServer", r.x, yy, r.w, "СЕРВЕР", "server", { max: 64, ph: serverPh(), enter: go }) + 3;
-  txt(c, join ? "КОД — 5 СИМВОЛОВ ИЗ ЛОББИ ХОСТА" : "ДО 5 ИГРОКОВ · КОД ПОЯВИТСЯ В ЛОББИ", r.x, yy, PAL.gryD, { maxW: r.w }); yy += 11;
+  const r = panel(c, (W - pw) / 2, y, pw, ph, join ? LOC.conn.joinTitle : LOC.conn.createTitle); let yy = r.y;
+  yy += field(c, "fName", r.x, yy, r.w, LOC.conn.name, "name", { max: NETCFG.nameMax, ph: "PLAYER", enter: go }) + 3;
+  if (join) yy += field(c, "fCode", r.x, yy, r.w, LOC.conn.code, "code", { max: 5, ph: "ABCDE", enter: go, col: PAL.yel }) + 3;
+  yy += field(c, "fServer", r.x, yy, r.w, LOC.conn.server, "server", { max: 64, ph: serverPh(), enter: go }) + 3;
+  txt(c, join ? LOC.conn.codeHint : LOC.conn.createHint, r.x, yy, PAL.gryD, { maxW: r.w }); yy += 11;
   if (st.length) st.forEach((l, i) => txt(c, l, r.x, yy + i * 9, UI.status.bad ? PAL.red : PAL.grnL, { maxW: r.w }));
   yy += Math.max(1, st.length) * 9 + 4;
   const bw = (r.w - 6) >> 1;
-  btn(c, join ? "bJoin" : "bCreate", r.x, yy, bw, busy ? "СВЯЗЬ…" : join ? "ВОЙТИ" : "СОЗДАТЬ", go, { dis: busy });
-  btn(c, "bBack", r.x + bw + 6, yy, bw, "НАЗАД", () => SCREENS[UI.scr].back());
+  btn(c, join ? "bJoin" : "bCreate", r.x, yy, bw, busy ? LOC.conn.busy : join ? LOC.conn.join : LOC.conn.create, go, { dis: busy });
+  btn(c, "bBack", r.x + bw + 6, yy, bw, LOC.conn.back, () => SCREENS[UI.scr].back());
 }
 function connBack() { if (NET.state === "connecting" && !NET.room) netLeave(true); setStatus(""); uiGo("main"); }
 SCREENS.create = { draw: (c) => connScreen(c, false), back: connBack };
@@ -100,74 +100,82 @@ SCREENS.join = { draw: (c) => connScreen(c, true), back: connBack };
 // ---------- lobby ----------
 SCREENS.lobby = {
   draw(c) {
-    const W = UI.W, r = NET.room, A = osd(c, "rec", NET.debug ? "ЧИТЫ ВКЛЮЧЕНЫ · F2 В ЗАБЕГЕ" : "ENTER ВЫБОР · ССЫЛКА - ПРИГЛАСИТЬ");
-    if (!r) { txt(c, "НЕТ ДАННЫХ КОМНАТЫ…", W / 2, (A.top + A.bot) / 2, PAL.gry, { al: 0.5 }); return; }
+    const W = UI.W, r = NET.room, A = osd(c, "rec", NET.debug ? LOC.hint.lobbyCheats : LOC.hint.lobby);
+    if (!r) { txt(c, LOC.lobby.noRoom, W / 2, (A.top + A.bot) / 2, PAL.gry, { al: 0.5 }); return; }
     const me = r.pl.find((p) => p.id === NET.id), host = NET.host, q = netQuality(), pw = Math.round(Math.min(W - 2 * U_M - 6, 340));
     const avail = A.bot - A.top, rowH = avail >= 230 ? 15 : avail >= 200 ? 13 : 12, bh = avail >= 200 ? 14 : 12;
     const ph = Math.min(avail, 22 + 22 + 5 * rowH + 6 + 2 * (bh + 3) + 20 + 6), y = Math.round(A.top + (avail - ph) / 2);
-    const p = panel(c, (W - pw) / 2, y, pw, ph, "ЛОББИ · ЗАПИСЬ ГОТОВИТСЯ"); let yy = p.y;
+    const p = panel(c, (W - pw) / 2, y, pw, ph, LOC.lobby.title); let yy = p.y;
     // header: code + players + quality
-    txt(c, "КОД", p.x, yy + 3, PAL.gry); txt(c, r.code, p.x + 22, yy, PAL.yel, { s: 2 });
+    const codeLbl = txt(c, LOC.lobby.code, p.x, yy + 3, PAL.gry); txt(c, r.code, p.x + codeLbl + 6, yy, PAL.yel, { s: 2 });
     const cnt = r.pl.length + "/" + r.max; txt(c, cnt, p.r - 18, yy, PAL.wht, { al: 1 }); qbars(c, p.r - 11, yy, q);
-    txt(c, "СВЯЗЬ: " + QLBL[q] + (r.st === "run" ? " · ИДЁТ ЗАБЕГ" : ""), p.r, yy + 9, q >= 2 ? PAL.grnL : PAL.red, { al: 1, maxW: p.w - 90 });
+    txt(c, LOC.lobby.link(qLbl()[q], r.st === "run"), p.r, yy + 9, q >= 2 ? PAL.grnL : PAL.red, { al: 1, maxW: p.w - 90 });
     yy += 20;
     hline(c, p.x, yy, p.w, PAL.edge); yy += 3;
     for (let i = 0; i < r.max; i++) {
       const q2 = r.pl[i], ry = yy + i * rowH;
-      if (!q2) { txt(c, "· СВОБОДНЫЙ СЛОТ ·", p.x + 10, ry + 2, "#45463a", { maxW: p.w - 20 }); continue; }
+      if (!q2) { txt(c, LOC.lobby.freeSlot, p.x + 10, ry + 2, "#45463a", { maxW: p.w - 20 }); continue; }
       const col = css(PCOLORS[q2.c] || PCOLORS[0]), mine = q2.id === NET.id;
       if (mine) { c.fillStyle = "rgba(242,212,58,0.08)"; c.fillRect(p.x - 2, ry, p.w + 4, rowH - 1); }
       lookIcon(c, p.x - 1, ry + Math.max(0, (rowH - 11) >> 1), q2.b | 0, q2.c | 0, q2.v | 0, !q2.cn);
-      const st = !q2.cn ? ["НЕТ СВЯЗИ", PAL.red] : q2.sp ? ["НАБЛЮДАЕТ", PAL.gry] : q2.r ? ["✓ ГОТОВ", PAL.grn] : ["НЕ ГОТОВ", PAL.gry];
-      const sw = tw(st[0]), tagW = (q2.h ? 10 : 0) + (mine ? 18 : 0), nameW = p.w - 12 - sw - 16 - tagW - 6;
+      const st = !q2.cn ? [LOC.lobby.noLink, PAL.red] : q2.sp ? [LOC.lobby.spec, PAL.gry] : q2.r ? [LOC.lobby.readyTag, PAL.grn] : [LOC.lobby.notReady, PAL.gry];
+      const youLbl = LOC.lobby.you, youW = tw(youLbl) + 4, sw = tw(st[0]), tagW = (q2.h ? 10 : 0) + (mine ? youW + 3 : 0), nameW = p.w - 12 - sw - 16 - tagW - 6;
       let x = p.x + 11; x += txt(c, q2.n, x, ry + 2, q2.cn ? col : PAL.gryD, { maxW: nameW }) + 4;
       if (q2.h) { txt(c, "★", x, ry + 2, PAL.yel); x += 10; }
-      if (mine) { c.fillStyle = PAL.yelD; c.fillRect(x - 1, ry + 1, 15, 9); txt(c, "ВЫ", x + 1, ry + 2, PAL.ink, { sh: false }); }
+      if (mine) { c.fillStyle = PAL.yelD; c.fillRect(x - 1, ry + 1, youW, 9); txt(c, youLbl, x + 1, ry + 2, PAL.ink, { sh: false }); }
       txt(c, st[0], p.r - 15, ry + 2, st[1], { al: 1 }); qbars(c, p.r - 11, ry + 1, pingQuality(q2));
     }
     yy += r.max * rowH + 3;
     // buttons
     const act = r.pl.filter((x) => x.cn), all = act.every((x) => x.r), ready = !!(me && me.r), nb = host ? 2 : 1, b2 = Math.floor((p.w - 6 * (nb - 1)) / nb);
-    btn(c, "bReady", p.x, yy, b2, ready ? (host ? "✓ ОТМЕНИТЬ" : "✓ ГОТОВ · ОТМЕНИТЬ") : "ГОТОВ", () => netSend({ t: "ready", on: !ready }), { h: bh, hot: !ready });
-    if (host) btn(c, "bStart", p.r - b2, yy, b2, all ? "СТАРТ" : "СТАРТ " + act.filter((x) => x.r).length + "/" + act.length, () => netSend({ t: "start" }), { h: bh, hot: all });
+    btn(c, "bReady", p.x, yy, b2, ready ? (host ? LOC.lobby.unready : LOC.lobby.readyMine) : LOC.lobby.ready, () => netSend({ t: "ready", on: !ready }), { h: bh, hot: !ready });
+    if (host) btn(c, "bStart", p.r - b2, yy, b2, all ? LOC.lobby.start : LOC.lobby.startCount(act.filter((x) => x.r).length, act.length), () => netSend({ t: "start" }), { h: bh, hot: all });
     yy += bh + 3;
-    const lb = [["bLink", "ССЫЛКА", copyInvite], ["bLook", "ПЕРСОНАЖ", () => uiGo("look", { ret: "lobby" })], ["bLSet", "НАСТРОЙКИ", () => uiGo("settings", { ret: "lobby" })], ["bLeave", "ВЫЙТИ", () => { netLeave(false); toMenu(); }]];
+    const lb = [["bLink", LOC.lobby.linkBtn, copyInvite], ["bLook", LOC.lobby.lookBtn, () => uiGo("look", { ret: "lobby" })], ["bLSet", LOC.lobby.setBtn, () => uiGo("settings", { ret: "lobby" })], ["bLeave", LOC.lobby.leave, () => { netLeave(false); toMenu(); }]];
     const need = lb.reduce((s2, b) => s2 + tw(b[1]) + 24, 0), extra = Math.max(0, p.w - 18 - need) / lb.length; let bx = p.x;
     lb.forEach((b, i) => { const w2 = i === lb.length - 1 ? p.r - bx : Math.round(tw(b[1]) + 24 + extra); btn(c, b[0], bx, yy, w2, b[1], b[2], { h: bh, danger: b[0] === "bLeave" }); bx += w2 + 6; });
     yy += bh + 4;
-    const hint = host ? (all ? "ВСЕ ГОТОВЫ — ЖМИ СТАРТ" : "СТАРТ МОЖНО НАЖАТЬ И ДО ГОТОВНОСТИ ВСЕХ") : ready ? "ЖДЁМ ОСТАЛЬНЫХ И ХОСТА…" : "НАЖМИ ГОТОВ, КОГДА БУДЕШЬ ГОТОВ";
+    const hint = host ? (all ? LOC.lobby.hintAll : LOC.lobby.hintStart) : ready ? LOC.lobby.hintWaiting : LOC.lobby.hintReady;
     txt(c, hint, p.x, yy, PAL.gryL, { maxW: p.w });
-    if (yy + 9 + 7 <= p.b + 2) txt(c, "ПРИГЛАШЕНИЕ: КОД " + r.code + " · " + inviteLink(r.code).replace(/^https?:\/\//, "").replace(/\?.*$/, ""), p.x, yy + 9, PAL.gryD, { maxW: p.w });
+    if (yy + 9 + 7 <= p.b + 2) txt(c, LOC.lobby.invite(r.code, inviteLink(r.code).replace(/^https?:\/\//, "").replace(/\?.*$/, "")), p.x, yy + 9, PAL.gryD, { maxW: p.w });
   },
   back() { UI.focus = "bLeave"; },
 };
 // ---------- settings (scrolling row list) ----------
-const SET_ROWS = [
-  { id: "sFov", l: "ПОЛЕ ЗРЕНИЯ", k: "slider", key: "fov", min: 90, max: 100, step: 1, fmt: (v) => v + "°" },
-  { id: "sSens", l: "ЧУВСТВИТЕЛЬНОСТЬ", k: "slider", key: "sens", min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) },
-  { id: "sMus", l: "МУЗЫКА", k: "slider", key: "music", min: 0, max: 1, step: 0.05, fmt: pct },
-  { id: "sSfx", l: "ЗВУКИ", k: "slider", key: "sfx", min: 0, max: 1, step: 0.05, fmt: pct },
-  { id: "sAlm", l: "ТРЕВОГА НИЗКОГО HP", k: "slider", key: "alarm", min: 0, max: 1, step: 0.05, fmt: pct },
-  { id: "sSting", l: "АТМОСФЕРНЫЕ СТИНГЕРЫ", k: "slider", key: "sting", min: 0, max: 1, step: 0.05, fmt: pct },
-  { id: "sRes", l: "РАЗРЕШЕНИЕ 3D", k: "choice", key: "res", vals: [60, 120, 180, 240, 360], labels: ["60P ЖЕСТЬ", "120P НИЗКО", "180P ГРУБО", "240P PS1", "360P ЧЁТКО"] },
-  { id: "sUi", l: "РАЗМЕР ИНТЕРФЕЙСА", k: "choice", key: "uiSize", vals: [0, 1, 2], labels: ["АВТО", "КРУПНЫЙ", "МЕЛКИЙ"] },
-  { id: "sScan", l: "СКАНЛАЙНЫ CRT", k: "tog", key: "scan" },
-  { id: "sCA", l: "ЦВЕТОВОЙ СДВИГ", k: "tog", key: "ca" },
-  { id: "sVhs", l: "VHS-ПОМЕХИ", k: "tog", key: "vhs" },
-  { id: "sShake", l: "ТРЯСКА КАМЕРЫ", k: "tog", key: "shake" },
-  { id: "sInv", l: "ИНВЕРСИЯ МЫШИ Y", k: "tog", key: "invert" },
-  { id: "sDbg", l: "ОТЛАДКА СЕТИ", k: "tog", key: "netDebug" },
-];
-const TOUCH_ROWS = [
-  { id: "sAssist", l: "АВТОПРИЦЕЛ", k: "choice", key: "touchAssist", vals: [0, 1, 2], labels: ["ВЫКЛ", "ДОВОДКА", "АВТО"] },
-  { id: "sTSens", l: "ЧУВСТВ. СЕНСОРА", k: "slider", key: "touchSens", min: 0.4, max: 2.5, step: 0.05, fmt: (v) => v.toFixed(2) },
-  { id: "sTSize", l: "РАЗМЕР КНОПОК", k: "choice", key: "touchScale", vals: [0.85, 1, 1.15], labels: ["МЕЛКИЕ", "ОБЫЧНЫЕ", "КРУПНЫЕ"] },
-  { id: "sBloom", l: "BLoom", k: "tog", key: "mobileBloom" },
-  { id: "sAutoQ", l: "АВТОКАЧЕСТВО", k: "tog", key: "autoQ" },
-  { id: "sLite", l: "ЛЁГКАЯ ГРАФИКА", k: "tog", key: "touchLite" },
-  { id: "sPerf", l: "ПОКАЗ FPS/GPU", k: "tog", key: "touchPerf" },
-  { id: "sTFull", l: "ПОЛНЫЙ ЭКРАН", k: "tog", key: "touchFull" },
-].filter((r) => r.id !== "sTFull" || touchCanFullscreen());
+// rows are built every frame: labels, choice lists and the language row itself follow the language
+function setRows() {
+  const S2 = LOC.set;
+  return [
+    { id: "sLang", l: S2.lang, k: "choice", key: "lang", vals: LANG_KEYS, labels: LANG_KEYS.map((k) => LANG_LABELS[k]) },
+    { id: "sFov", l: S2.fov, k: "slider", key: "fov", min: 90, max: 100, step: 1, fmt: (v) => v + "°" },
+    { id: "sSens", l: S2.sens, k: "slider", key: "sens", min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) },
+    { id: "sMus", l: S2.music, k: "slider", key: "music", min: 0, max: 1, step: 0.05, fmt: pct },
+    { id: "sSfx", l: S2.sfx, k: "slider", key: "sfx", min: 0, max: 1, step: 0.05, fmt: pct },
+    { id: "sAlm", l: S2.alarm, k: "slider", key: "alarm", min: 0, max: 1, step: 0.05, fmt: pct },
+    { id: "sSting", l: S2.sting, k: "slider", key: "sting", min: 0, max: 1, step: 0.05, fmt: pct },
+    { id: "sRes", l: S2.res, k: "choice", key: "res", vals: [60, 120, 180, 240, 360], labels: S2.resLabels },
+    { id: "sUi", l: S2.uiSize, k: "choice", key: "uiSize", vals: [0, 1, 2], labels: S2.uiSizeLabels },
+    { id: "sScan", l: S2.scan, k: "tog", key: "scan" },
+    { id: "sCA", l: S2.ca, k: "tog", key: "ca" },
+    { id: "sVhs", l: S2.vhs, k: "tog", key: "vhs" },
+    { id: "sShake", l: S2.shake, k: "tog", key: "shake" },
+    { id: "sInv", l: S2.invert, k: "tog", key: "invert" },
+    { id: "sDbg", l: S2.netDebug, k: "tog", key: "netDebug" },
+  ];
+}
+function touchRows() {
+  const S2 = LOC.set;
+  return [
+    { id: "sAssist", l: S2.touchAssist, k: "choice", key: "touchAssist", vals: [0, 1, 2], labels: S2.touchAssistLabels },
+    { id: "sTSens", l: S2.touchSens, k: "slider", key: "touchSens", min: 0.4, max: 2.5, step: 0.05, fmt: (v) => v.toFixed(2) },
+    { id: "sTSize", l: S2.touchScale, k: "choice", key: "touchScale", vals: [0.85, 1, 1.15], labels: S2.touchScaleLabels },
+    { id: "sBloom", l: S2.bloom, k: "tog", key: "mobileBloom" },
+    { id: "sAutoQ", l: S2.autoQ, k: "tog", key: "autoQ" },
+    { id: "sLite", l: S2.lite, k: "tog", key: "touchLite" },
+    { id: "sPerf", l: S2.perf, k: "tog", key: "touchPerf" },
+    { id: "sTFull", l: S2.full, k: "tog", key: "touchFull" },
+  ].filter((r) => r.id !== "sTFull" || touchCanFullscreen());
+}
 function setVal(key, v) { SETTINGS[key] = v; applySettings(key); }
 function setRowItem(row, x, y, w, hid) {
   const v = SETTINGS[row.key], set = (nv) => setVal(row.key, nv);
@@ -188,10 +196,10 @@ const c0 = () => UI.ctx;
 SCREENS.settings = {
   scroll: 0,
   draw(c) {
-    const W = UI.W, A = osd(c, S.mode === "pause" ? "pause" : "play", "←→ ИЗМЕНИТЬ · ESC НАЗАД"), rows = TOUCH.on ? TOUCH_ROWS.concat(SET_ROWS) : SET_ROWS;
+    const W = UI.W, A = osd(c, S.mode === "pause" ? "pause" : "play", LOC.hint.settings), rows = TOUCH.on ? touchRows().concat(setRows()) : setRows();
     const two = W >= 600 && A.bot - A.top < 22 + rows.length * 14 + 40, cols = two ? 2 : 1, pw = Math.round(Math.min(W - 2 * U_M - 6, two ? 600 : 330));
     const perCol = Math.ceil(rows.length / cols), rh = A.bot - A.top >= 260 ? 15 : 13, need = 22 + perCol * rh + 8 + 15 + 6;
-    const ph = Math.min(A.bot - A.top, need), y = Math.round(A.top + (A.bot - A.top - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "НАСТРОЙКИ");
+    const ph = Math.min(A.bot - A.top, need), y = Math.round(A.top + (A.bot - A.top - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, LOC.set.title);
     const vis = Math.max(3, Math.floor((p.h - 15 - 8) / rh)), cw = cols === 2 ? (p.w - 16) >> 1 : p.w, maxScroll = Math.max(0, rows.length - vis);
     // keep the focused row visible
     const fi = rows.findIndex((r) => r.id === UI.focus);
@@ -200,31 +208,25 @@ SCREENS.settings = {
       const col = cols === 2 ? Math.floor(i / perCol) : 0, li = cols === 2 ? i % perCol : i - this.scroll, shown = li >= 0 && li < vis;
       setRowItem(row, p.x + col * (cw + 16), p.y + li * rh, cw, !shown);
     });
-    btn(c, "sBack", p.x, p.b - 14, Math.min(120, p.w), "НАЗАД", () => this.back(), { h: 14 });
+    btn(c, "sBack", p.x, p.b - 14, Math.min(120, p.w), LOC.conn.back, () => this.back(), { h: 14 });
     const up = cols === 1 && this.scroll > 0, dn = cols === 1 && this.scroll + vis < rows.length, paged = TOUCH.on && cols === 1 && maxScroll > 0, pageR = paged ? p.r - 76 : p.r;
     if (paged) {
       btn(c, "sTUp", p.r - 66, p.b - 14, 30, "▲", () => { this.scroll = clamp(this.scroll - Math.max(1, vis - 1), 0, maxScroll); uiSfx("move"); }, { h: 14 });
       btn(c, "sTDn", p.r - 30, p.b - 14, 30, "▼", () => { this.scroll = clamp(this.scroll + Math.max(1, vis - 1), 0, maxScroll); uiSfx("move"); }, { h: 14 });
     }
-    if (up || dn) txt(c, (up ? "▲" : "") + (dn ? "▼" : "") + " ЕЩЁ " + (this.scroll + 1) + "–" + Math.min(rows.length, this.scroll + vis) + "/" + rows.length, pageR, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 });
-    else txt(c, "СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ", pageR, p.b - 11, PAL.gryD, { al: 1, maxW: p.w - 130 });
+    if (up || dn) txt(c, LOC.set.more(up, dn, this.scroll + 1, Math.min(rows.length, this.scroll + vis), rows.length), pageR, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 });
+    else txt(c, LOC.set.saved, pageR, p.b - 11, PAL.gryD, { al: 1, maxW: p.w - 130 });
   },
   back() { saveSettings(); uiGo(UI.back.settings || "main"); },
 };
-// ---------- controls ----------
-const CONTROLS = [["WASD", "ДВИЖЕНИЕ"], ["МЫШЬ", "ОБЗОР"], ["ЛКМ", "ОГОНЬ (ЗАЖАТЬ)"], ["ПРОБЕЛ", "ПРЫЖОК / ВСПЛЫТЬ"], ["SHIFT / C", "ПОДКАТ"], ["R", "ПЕРЕЗАРЯДКА"],
-  ["1–5 / Q", "ОРУЖИЕ / ПРОШЛОЕ"], ["КОЛЕСО", "СЛЕД. / ПРЕД. ОРУЖИЕ"], ["G", LOC.ctl.gren], ["E", LOC.ctl.use], ["E (ДЕРЖАТЬ)", "ПОДНЯТЬ НАПАРНИКА"], ["V", "RUSH (ПОЛНАЯ ШКАЛА)"], ["СКМ", "МЕТКА"], ["TAB", "ТАБЛИЦА СЧЁТА"], ["ESC / P", "МЕНЮ / ПАУЗА"], ["F2", "DEBUG / ЧИТЫ"], ["ENTER", "ГОТОВ (ИТОГИ)"]];
-const TAPE_HINT = "КАССЕТА: НАВЕДИ ВЗГЛЯД И НАЖМИ [E] — ВСЕ ВРАГИ ЗАМРУТ НА 3 С. ИЩИ ПО СИГНАЛУ (ПИСК И ШКАЛА СПРАВА ВВЕРХУ). МАГАЗИН — ОТДЕЛЬНАЯ ЗОНА ЗАБЕГА: КОИНЫ ТОЛЬКО НА ЭТОТ ЗАБЕГ.";
-const TOUCH_CONTROLS = [["ЛЕВЫЙ СТИК", "ДВИЖЕНИЕ"], ["ПРАВЫЙ ОБЗОР", "КАМЕРА"], ["ОГОНЬ", "ЗАЖАТЬ; ДОВОДКА ОБЗОРА"], ["АВТО", "АВТОПРИЦЕЛ / АВТООГОНЬ"], ["ПРЫЖ", "ПРЫЖОК / ВСПЛЫТЬ"], ["СКАТ", "ПОДКАТ"],
-  ["E", "ТОЛЬКО У ЦЕЛИ / ДЛЯ ПОДЪЁМА"], ["E (ДЕРЖАТЬ)", "ПОДНЯТЬ НАПАРНИКА"], ["R", "ЕСЛИ МАГАЗИН НЕ ПОЛОН"], ["ОРУЖ", "ЕСЛИ ЕСТЬ ВТОРОЕ ОРУЖИЕ"], ["ГРАН", "ЕСЛИ ЕСТЬ ГРАНАТЫ"], ["RUSH", "КООП, ПОЛНАЯ ШКАЛА"], ["II", "ПАУЗА / МЕНЮ"]];
-const TOUCH_HINT = "ТЕЛЕФОН: ЛАНДШАФТ. ЛЕВЫЙ СТИК — ДВИЖЕНИЕ, ПРАВЫЙ ОБЗОР — КАМЕРА. ОГОНЬ ДЕРЖАТЬ; ВЕДИ ПАЛЬЦЕМ, ЧТОБЫ ЦЕЛИТЬСЯ. АВТО — АВТОПРИЦЕЛ И АВТООГОНЬ. КНОПКИ ПОЯВЛЯЮТСЯ ПО МЕРЕ НУЖДЫ; [E] ДЕРЖАТЬ — ПОДЪЁМ НАПАРНИКА.";
+// ---------- controls (rows and copy live in LOC.ctl) ----------
 SCREENS.controls = {
   scroll: 0, maxScroll: 0,
   draw(c) {
-    const W = UI.W, rows = TOUCH.on ? TOUCH_CONTROLS : CONTROLS, hintText = TOUCH.on ? TOUCH_HINT : TAPE_HINT;
-    const A = osd(c, S.mode === "pause" ? "pause" : "play", this.maxScroll ? "↑↓ ПРОКРУТКА · ESC НАЗАД" : "ESC НАЗАД"), avail = A.bot - A.top, two = W >= 520, cols = two ? 2 : 1, per = Math.ceil(rows.length / cols);
+    const W = UI.W, rows = TOUCH.on ? LOC.ctl.touchRows : LOC.ctl.rows, hintText = TOUCH.on ? LOC.ctl.touchHint : LOC.ctl.tapeHint;
+    const A = osd(c, S.mode === "pause" ? "pause" : "play", this.maxScroll ? LOC.hint.controlsScroll : LOC.hint.controls), avail = A.bot - A.top, two = W >= 520, cols = two ? 2 : 1, per = Math.ceil(rows.length / cols);
     const pw = Math.round(Math.min(W - 2 * U_M - 6, two ? 500 : 320)), rh = avail >= 240 ? 12 : 10, hint = wrapStr(hintText, pw - 16), need = 22 + per * rh + 4 + hint.length * 9 + 6 + 15 + 6;
-    const ph = Math.min(avail, need), y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "УПРАВЛЕНИЕ");
+    const ph = Math.min(avail, need), y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, LOC.ctl.title);
     const cw = cols === 2 ? (p.w - 14) >> 1 : p.w, kw = Math.min(76, Math.round(cw * 0.44)), hl = wrapStr(hintText, p.w), vis = Math.max(1, Math.floor((p.h - 15 - 6) / rh));
     if (need <= avail) { // everything fits: key table + hint
       this.scroll = 0; this.maxScroll = 0;
@@ -239,7 +241,7 @@ SCREENS.controls = {
       const up = this.scroll > 0, dn = this.scroll < this.maxScroll;
       txt(c, (up ? "▲" : "") + (dn ? "▼" : "") + " " + (this.scroll + 1) + "–" + Math.min(list.length, this.scroll + vis) + "/" + list.length, TOUCH.on && this.maxScroll > 0 ? p.r - 76 : p.r, p.b - 11, PAL.yel, { al: 1, maxW: p.w - 130 });
     }
-    btn(c, "cBack", p.x, p.b - 14, Math.min(120, p.w), "НАЗАД", () => this.back(), { h: 14 });
+    btn(c, "cBack", p.x, p.b - 14, Math.min(120, p.w), LOC.conn.back, () => this.back(), { h: 14 });
     if (TOUCH.on && this.maxScroll > 0) {
       btn(c, "cUp", p.r - 66, p.b - 14, 30, "▲", () => { this.scroll = clamp(this.scroll - Math.max(1, vis - 1), 0, this.maxScroll); uiSfx("move"); }, { h: 14 });
       btn(c, "cDn", p.r - 30, p.b - 14, 30, "▼", () => { this.scroll = clamp(this.scroll + Math.max(1, vis - 1), 0, this.maxScroll); uiSfx("move"); }, { h: 14 });
@@ -315,38 +317,38 @@ SCREENS.brief = {
 // ---------- pause (SP: real pause; co-op: overlay menu, the run continues) ----------
 SCREENS.pause = {
   draw(c) {
-    const W = UI.W, mp = NET.run, A = osd(c, mp ? "rec" : "pause", HINT_NAV), pw = Math.round(clamp(W * 0.5, 200, 260));
-    const rows = [{ id: "pResume", label: "ПРОДОЛЖИТЬ", act: () => resumeGame() }, { id: "pSet", label: "НАСТРОЙКИ", act: () => uiGo("settings", { ret: "pause" }) }, { id: "pCtl", label: "УПРАВЛЕНИЕ", act: () => uiGo("controls", { ret: "pause" }) }];
-    if (mp) rows.push({ id: "pNet", label: "СВЕДЕНИЯ О СВЯЗИ", act: () => uiGo("net") });
-    if (mp && NET.host) rows.push({ id: "bLobby", label: "ВСЕХ В ЛОББИ", act: () => netSend({ t: "lobby" }) });
-    rows.push({ id: "bQuit", label: mp ? "ПОКИНУТЬ КОМНАТУ" : "В ГЛАВНОЕ МЕНЮ", act: () => { if (NET.on) netLeave(false); toMenu(); }, o: { danger: true } });
+    const W = UI.W, mp = NET.run, P2 = LOC.pause, A = osd(c, mp ? "rec" : "pause", HINT_NAV()), pw = Math.round(clamp(W * 0.5, 200, 260));
+    const rows = [{ id: "pResume", label: P2.resume, act: () => resumeGame() }, { id: "pSet", label: P2.settings, act: () => uiGo("settings", { ret: "pause" }) }, { id: "pCtl", label: P2.controls, act: () => uiGo("controls", { ret: "pause" }) }];
+    if (mp) rows.push({ id: "pNet", label: P2.net, act: () => uiGo("net") });
+    if (mp && NET.host) rows.push({ id: "bLobby", label: P2.allLobby, act: () => netSend({ t: "lobby" }) });
+    rows.push({ id: "bQuit", label: mp ? P2.leaveRoom : P2.toMenu, act: () => { if (NET.on) netLeave(false); toMenu(); }, o: { danger: true } });
     // status line
     let st, col = PAL.gryL;
-    if (mp) { if (CR.downed) { st = "DOWNED · " + Math.max(0, Math.ceil(CR.bleed)) + " С · ЗОВИ НАПАРНИКОВ"; col = blinkOn() ? PAL.red : PAL.wht; } else if (CR.dead) st = "ВНЕ ИГРЫ ДО СЛЕДУЮЩЕГО SHIFT"; else if (CR.spec) st = "НАБЛЮДЕНИЕ"; else { st = "HP " + Math.ceil(P.hp) + " · ВРАГОВ " + (CR.ne | 0); col = P.hp < 30 ? PAL.red : PAL.grnL; } }
-    else st = (S.L ? S.L.th.name + " · " : "") + "ЦИКЛ " + (S.loop + 1) + " · " + fmtTime(S.time);
+    if (mp) { if (CR.downed) { st = P2.downed(Math.max(0, Math.ceil(CR.bleed))); col = blinkOn() ? PAL.red : PAL.wht; } else if (CR.dead) st = P2.out; else if (CR.spec) st = P2.spec; else { st = P2.status(Math.ceil(P.hp), CR.ne | 0); col = P.hp < 30 ? PAL.red : PAL.grnL; } }
+    else st = (S.L ? themeName(S.L.th) + " · " : "") + LOC.hud.cycle(S.loop + 1) + " · " + fmtTime(S.time);
     if (!TOUCH.on && performance.now() - UI.capture.failT < 4000) { st = LOC.lockFail; col = PAL.red; }
     const head = 9 + 9 + 6, avail = A.bot - A.top, ph0 = Math.min(avail - head, 16 + 12 + rows.length * 18), y0 = Math.round(A.top + (avail - head - ph0) / 2);
-    txt(c, mp ? "ЗАБЕГ ПРОДОЛЖАЕТСЯ" : "ЗАПИСЬ НА ПАУЗЕ", W / 2, y0, mp ? PAL.amb : PAL.yel, { al: 0.5, maxW: W - 24 });
+    txt(c, mp ? P2.titleRun : P2.titlePaused, W / 2, y0, mp ? PAL.amb : PAL.yel, { al: 0.5, maxW: W - 24 });
     txt(c, st, W / 2, y0 + 10, col, { al: 0.5, maxW: W - 24 });
-    buttonPanel(c, (W - pw) / 2, y0 + head, pw, rows, mp ? "МЕНЮ" : "ПАУЗА", A.bot - y0 - head);
+    buttonPanel(c, (W - pw) / 2, y0 + head, pw, rows, mp ? P2.menuTitle : P2.panelTitle, A.bot - y0 - head);
   },
   back() { if (performance.now() - UI.lockLost > 1100) resumeGame(); },
 };
 // ---------- network details (inside the pause menu only) ----------
 SCREENS.net = {
   draw(c) {
-    const W = UI.W, A = osd(c, "rec", "ESC НАЗАД"), r = NET.room, q = netQuality(), pw = Math.round(Math.min(W - 2 * U_M - 6, 300));
-    const rows = [["КОМНАТА", r ? (UI.showCode ? r.code : "• • • • •") : "—"], ["ИГРОКОВ", r ? r.pl.length + " / " + r.max : "—"], ["КАЧЕСТВО", QLBL[q]], ["ЗАДЕРЖКА", Math.round(NET.rtt) + " МС"],
-      ["ВОЗРАСТ СНИМКА", Math.round(CR.age) + " МС"], ["ВХОДЯЩИЙ ПОТОК", NET.kbIn.toFixed(1) + " КБ/С"], ["ОШИБКА ПРОГНОЗА", CR.err.toFixed(2) + " М"], ["КАДРОВ В СЕКУНДУ", String(S.fps)],
-      ["СЕРВЕР", String(NET.url || "—").replace(/^wss?:\/\//, "").replace(/\/ws$/, "")]];
-    const avail = A.bot - A.top, rh = avail >= 220 ? 11 : 10, ph = Math.min(avail, 22 + rows.length * rh + 6 + 2 * 17 + 4), y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "СВЕДЕНИЯ О СВЯЗИ");
+    const W = UI.W, N = LOC.net, A = osd(c, "rec", N.hint), r = NET.room, q = netQuality(), pw = Math.round(Math.min(W - 2 * U_M - 6, 300));
+    const rows = [[N.room, r ? (UI.showCode ? r.code : "• • • • •") : "—"], [N.players, r ? r.pl.length + " / " + r.max : "—"], [N.quality, qLbl()[q]], [N.ping, N.ms(Math.round(NET.rtt))],
+      [N.age, N.ms(Math.round(CR.age))], [N.influx, N.kbs(NET.kbIn.toFixed(1))], [N.predErr, N.m(CR.err.toFixed(2))], [N.fps, String(S.fps)],
+      [N.server, String(NET.url || "—").replace(/^wss?:\/\//, "").replace(/\/ws$/, "")]];
+    const avail = A.bot - A.top, rh = avail >= 220 ? 11 : 10, ph = Math.min(avail, 22 + rows.length * rh + 6 + 2 * 17 + 4), y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, N.title);
     const vis = Math.floor((p.h - 2 * 17 - 4) / rh);
-    rows.slice(0, vis).forEach(([k, v], i) => { const yy = p.y + i * rh; txt(c, k, p.x, yy, PAL.gry, { maxW: p.w * 0.5 }); const vw = txt(c, v, p.r, yy, k === "КАЧЕСТВО" ? QCOL()[q] : PAL.wht, { al: 1, maxW: p.w * 0.48 - 14 });
-      if (k === "КАЧЕСТВО") qbars(c, p.r - vw - 15, yy, q); });
+    rows.slice(0, vis).forEach(([k, v], i) => { const yy = p.y + i * rh; txt(c, k, p.x, yy, PAL.gry, { maxW: p.w * 0.5 }); const vw = txt(c, v, p.r, yy, k === N.quality ? QCOL()[q] : PAL.wht, { al: 1, maxW: p.w * 0.48 - 14 });
+      if (k === N.quality) qbars(c, p.r - vw - 15, yy, q); });
     const b2 = (p.w - 6) >> 1, by = p.b - 31;
-    btn(c, "nShow", p.x, by, b2, UI.showCode ? "СКРЫТЬ КОД" : "ПОКАЗАТЬ КОД", () => { UI.showCode = !UI.showCode; });
-    btn(c, "nLink", p.x + b2 + 6, by, b2, "ССЫЛКА", copyInvite);
-    btn(c, "nBack", p.x, by + 17, p.w, "НАЗАД", () => this.back());
+    btn(c, "nShow", p.x, by, b2, UI.showCode ? N.hide : N.show, () => { UI.showCode = !UI.showCode; });
+    btn(c, "nLink", p.x + b2 + 6, by, b2, N.link, copyInvite);
+    btn(c, "nBack", p.x, by + 17, p.w, N.back, () => this.back());
   },
   back() { UI.showCode = false; uiGo("pause"); },
 };
@@ -401,17 +403,17 @@ SCREENS.upgrade = {
 // ---------- solo death screen ----------
 SCREENS.over = {
   draw(c) {
-    const W = UI.W, A = osd(c, "stop", HINT_NAV), o = S.over || { score: 0, kills: 0, time: 0, maxCombo: 0, bossKills: 0, best: 0, nb: false, loop: 0 };
+    const W = UI.W, A = osd(c, "stop", HINT_NAV()), o = S.over || { score: 0, kills: 0, time: 0, maxCombo: 0, bossKills: 0, best: 0, nb: false, loop: 0 };
     const pw = Math.round(Math.min(W - 2 * U_M - 6, 320)), avail = A.bot - A.top, cellH = avail >= 139 ? 30 : 27, ph = Math.min(avail, 22 + 12 + 2 * cellH + 6 + 15 + 6 + 18);
-    const y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "ЗАПИСЬ ОБОРВАЛАСЬ", { accent: PAL.red });
-    txt(c, "ТЕБЯ ПОГЛОТИЛА ТЬМА · ЦИКЛ " + (o.loop + 1), W / 2, p.y, PAL.gryL, { al: 0.5, maxW: p.w });
-    const cells = [[String(o.score), "ОЧКИ"], [String(o.kills), "УБИЙСТВ"], [fmtTime(o.time), "ВРЕМЯ"], ["X" + o.maxCombo, "МАКС. КОМБО"], [String(o.bossKills), "БОССОВ"], [o.nb ? "НОВЫЙ!" : String(o.best), "РЕКОРД"]];
+    const y = Math.round(A.top + (avail - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, LOC.over.title, { accent: PAL.red });
+    txt(c, LOC.over.sub(o.loop + 1), W / 2, p.y, PAL.gryL, { al: 0.5, maxW: p.w });
+    const L = LOC.over.cells, cells = [[String(o.score), L[0]], [String(o.kills), L[1]], [fmtTime(o.time), L[2]], ["X" + o.maxCombo, L[3]], [String(o.bossKills), L[4]], [o.nb ? LOC.over.newMark : String(o.best), L[5]]];
     const cw = Math.floor(p.w / 3);
     cells.forEach(([v, l], i) => { const cx = p.x + (i % 3) * cw + cw / 2, cy = p.y + 12 + Math.floor(i / 3) * cellH, hi = i === 5 && o.nb;
       const s = fitScale(v, cw - 6, 2); txt(c, v, cx, cy, hi ? (blinkOn() ? PAL.yel : PAL.amb) : PAL.wht, { al: 0.5, s, maxW: cw - 4 }); txt(c, l, cx, cy + 7 * s + 2, PAL.gry, { al: 0.5, maxW: cw - 4 }); });
     const b2 = Math.floor((p.w - 6) / 2);
-    btn(c, "bAgain", p.x, p.b - 14, b2, "ЕЩЁ РАЗ", () => { AUDIO.init(); startGame(); lockPointer(); }, { hot: true });
-    btn(c, "bMenu", p.r - b2, p.b - 14, b2, "В МЕНЮ", () => toMenu());
+    btn(c, "bAgain", p.x, p.b - 14, b2, LOC.over.again, () => { AUDIO.init(); startGame(); lockPointer(); }, { hot: true });
+    btn(c, "bMenu", p.r - b2, p.b - 14, b2, LOC.over.menu, () => toMenu());
     btn(c, "bUp", p.x, p.b - 32, p.w, LOC.upg.open + " · ◆ " + PROG.tok, () => upOpen(true), { col: UPGRADE_KEYS.some(upCan) ? PAL.amb : undefined }); // spend / look up the requirements
   },
   back() { toMenu(); },

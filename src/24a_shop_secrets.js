@@ -1,11 +1,12 @@
 // Cosmetic shop curiosities. State belongs to this visit and this client, including in co-op.
+// copy comes from LOC.secrets (getters: switching the language updates the hint mid-visit)
 const SHOP_SECRETS = {
-  bell: { name: "ЗВОНОК КАССИРА", short: "ЗВОНОК", action: "ПОЗВОНИТЬ", desc: "КАССИР ОТОШЁЛ. НЕ УКАЗАНО КУДА.",
+  bell: { get name() { return LOC.secrets.bell.name; }, get short() { return LOC.secrets.bell.short; }, get action() { return LOC.secrets.bell.action; }, get desc() { return LOC.secrets.bell.desc; },
     x: 28.425, y: 1.06, z: SHOP_ROOM.z0 + 1.625, hx: 0.16, hy: 0.15, hz: 0.16, cooldown: 0.65,
-    lines: ["КАССИР УЖЕ ИДЁТ. С 1998 ГОДА.", "ПОЖАЛУЙСТА, НЕ БУДИТЕ ОЧЕРЕДЬ.", "ВАШ ЗВОНОК ОЧЕНЬ ВАЖЕН ДЛЯ НАС."], col: [1, 0.8, 0.25] },
-  crt: { name: "СЛУЖЕБНЫЙ ТЕЛЕВИЗОР", short: "ТЕЛЕВИЗОР", action: "КАНАЛ +", desc: "ТОЛЬКО ДЛЯ СОТРУДНИКОВ, КОТОРЫХ НЕТ.",
+    get lines() { return LOC.secrets.bell.lines; }, col: [1, 0.8, 0.25] },
+  crt: { get name() { return LOC.secrets.crt.name; }, get short() { return LOC.secrets.crt.short; }, get action() { return LOC.secrets.crt.action; }, get desc() { return LOC.secrets.crt.desc; },
     x: 29.6, y: 1.3, z: SHOP_ROOM.z0 + 1.45, hx: 0.38, hy: 0.3, hz: 0.3, cooldown: 0.8,
-    lines: ["VHS 01: ВЫ УЖЕ ПОКУПАЛИ ЭТО ЗАВТРА.", "VHS 02: НЕ СМОТРИТЕ НА КАССИРА ПОСЛЕ ЗАКРЫТИЯ.", "VHS 00: НА ЭТОЙ ЗАПИСИ ВЫ СТОИТЕ ЗА ПРИЛАВКОМ."], col: [0.35, 0.8, 1] },
+    get lines() { return LOC.secrets.crt.lines; }, col: [0.35, 0.8, 1] },
 };
 const SHOP_SECRET_STATE = { visit: null, uses: {}, last: {}, bellRun: 0 };
 function shopSecretsReset() {
@@ -36,7 +37,7 @@ function shopSecretUse(aim) {
   state.uses[aim.key] = count + 1;
   if (aim.key === "bell") state.bellRun = last !== undefined && S.real - last <= 2.5 ? state.bellRun + 1 : 1;
   state.last[aim.key] = S.real;
-  const message = aim.key === "bell" && state.bellRun >= 3 ? "МЫ СЛЫШИМ. НЕ ЗВОНИТЕ В ЧЕТВЁРТЫЙ РАЗ." : secret.lines[count % secret.lines.length];
+  const message = aim.key === "bell" && state.bellRun >= 3 ? LOC.secrets.bell.fourth : secret.lines[count % secret.lines.length];
   hudFeed(message, aim.key === "bell" ? PAL.yel : PAL.amb);
   if (aim.key === "bell") AUDIO.register(0.55, secret.x, secret.z); else AUDIO.ui("select");
   const col = aim.key === "crt" && count % 2 ? [0.9, 0.25, 0.6] : secret.col;

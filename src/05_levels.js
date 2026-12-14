@@ -28,7 +28,7 @@ const THEMES = [
     pal: ["#ff2020", "#ffae00"], eyes: [1, 0.95, 0.7], contrast: 1.5, pivot: 0.38, sat: 0.8, tint: "#ffe0c8", bloom: 1.0,
     floor: { layer: "carpet", su: 2 }, wall: { layer: "wallpaper", su: 1.5 }, ceilO: null, mix: { kick: "drive", hats: 16, pad: 1, cow: 1, arp: 1, lead: 1, boss: 1 }, amb: "storm" },
   // 8: LEVEL SHOP (v1.4) - a fixed small store between zones: dim warm light, flickering panels, neon sign, no enemies
-  { id: "shop", name: "МАГАЗИН", sub: "30 СЕКУНД НА ПОКУПКИ", ceil: 3.2, fogCol: "#241e14", fog: [3.5, 26], ambSky: "#5c4c36", ambGnd: "#382c1e",
+  { id: "shop", name: "SHOP", sub: "30 SECONDS TO SHOP", ceil: 3.2, fogCol: "#241e14", fog: [3.5, 26], ambSky: "#5c4c36", ambGnd: "#382c1e",
     pal: ["#ffd23d", "#ff4a3a"], eyes: [1, 1, 1], contrast: 1.3, pivot: 0.3, sat: 0.92, tint: "#ffe6c4", bloom: 0.85,
     floor: { layer: "shopfloor", su: 2, gloss: 0.3 }, wall: { layer: "shopwall", su: 2 }, ceilO: { layer: "ceiltile", su: 1, col: [0.62, 0.56, 0.46] }, mix: { kick: "calm", hats: 0, pad: 1, cow: 0, arp: 0, lead: 0 }, amb: "shop" },
 ];

@@ -72,7 +72,7 @@ function applyLevel(L, o = {}) {
   S.palT = L.th.palRGB;
   TAPE.on = false; if (!NET.run && !o.tape && !o.fresh && (S.mode === "play" || S.mode === "pause")) tapeZoneSP(L);
   if (!NET.run && !o.tape && !o.fresh && S.mode === "play" && old && old !== L && old.ti !== SHOP_TI && L.ti !== 7) { coinAdd(BALANCE.coins.zone, "z"); if (sodaZone(WP)) itemFx("sx"); } // solo: every survived zone pays (leaving the shop does not; the storm swap is the same boss fight) - same kinds as the server; a glass of soda lasts N of them
-  if (!o.quiet) { S.banner = { t: 0, a: L.th.name, b: L.th.sub }; S.flash = Math.max(S.flash, 0.55); S.flashCol = L.th.palRGB[0].slice(); S.gPulse = 1; addTrauma(0.22); }
+  if (!o.quiet) { S.banner = { t: 0, a: themeName(L.th), b: themeSub(L.th) }; S.flash = Math.max(S.flash, 0.55); S.flashCol = L.th.palRGB[0].slice(); S.gPulse = 1; addTrauma(0.22); }
   if (ti === 6) initFauna(); if (ti === 7) initRain();
 }
 function startGame() {
@@ -88,7 +88,7 @@ function startGame() {
   if (AUDIO.ok()) AUDIO.startMusic();
   for (let i = 0; i < 6; i++) spawnRandomEnemy();
   S.mode = "play"; uiGo(null); tapeZoneSP(S.L);
-  if (typeof TOUCH !== "undefined" && TOUCH.on && typeof R !== "undefined" && typeof hudFeed === "function" && /swiftshader|llvmpipe|softpipe|software/i.test(R.gpu || "")) hudFeed("WEBGL: " + (typeof gpuShort === "function" ? gpuShort() : "SOFT") + " · СОФТВЕРНЫЙ РЕНДЕР", PAL.red);
+  if (typeof TOUCH !== "undefined" && TOUCH.on && typeof R !== "undefined" && typeof hudFeed === "function" && /swiftshader|llvmpipe|softpipe|software/i.test(R.gpu || "")) hudFeed("WEBGL: " + (typeof gpuShort === "function" ? gpuShort() : "SOFT") + " · " + LOC.game.softRender, PAL.red);
 }
 // what the next regular zone change will be (solo): "boss" / "flood" / "shop" / "shift"
 function soloNextKind() { const c = S.cyc; if (!c) return "shift"; const n = c.count + 1; return n >= c.bossAt ? "boss" : n >= c.waveAt ? "flood" : c.shopIn <= 1 ? "shop" : "shift"; }
@@ -127,7 +127,7 @@ function updateCycle(dt) {
 }
 function startWave() {
   const st = bar() * 16; S.wave = { phase: 0, start: st, yaw: P.yaw, floodT: -1, end: 0, p: 0 };
-  S.warn = { txt: "!! ПРИЛИВНАЯ ВОЛНА !!", t: 3.6 }; AUDIO.rumble(3.5, 0.9); AUDIO.sting("danger"); S.flash = 0.3; S.flashCol = [0.6, 0.9, 1];
+  S.warn = { txt: LOC.game.tideWarn, t: 3.6 }; AUDIO.rumble(3.5, 0.9); AUDIO.sting("danger"); S.flash = 0.3; S.flashCol = [0.6, 0.9, 1];
 }
 function updateWave(dt) {
   const w = S.wave;
@@ -149,11 +149,11 @@ function startBossSeq() {
 function updateBossSeq(dt) {
   const q = S.bossSeq;
   if (q.phase === 0) {
-    if (S.steps >= q.warnAt && !q.warned) { q.warned = true; S.warn = { txt: "!! ПРОЛОМ ПОТОЛКА !!", t: 3.2 }; AUDIO.rumble(1.8, 1); AUDIO.sting("danger"); AUDIO.roar(P.x + 10, P.z, 1.6); }
+    if (S.steps >= q.warnAt && !q.warned) { q.warned = true; S.warn = { txt: LOC.game.breachWarn, t: 3.2 }; AUDIO.rumble(1.8, 1); AUDIO.sting("danger"); AUDIO.roar(P.x + 10, P.z, 1.6); }
     if (q.warned) { S.lightsOut = 1; addTrauma(dt * 0.7); if (Math.random() < dt * 22) spawnDebris(1, 9, 2.4, 2.9); }
     if (S.steps >= q.at) {
       S.lightsOut = 0; changeLevel(7, { quiet: true, at: q.at }); spawnDebris(130, 12, 3, 10); S.flash = 1; S.flashCol = [1, 0.9, 0.75]; addTrauma(1); AUDIO.crash(1.3); AUDIO.thunder();
-      S.banner = { t: 0, a: "LEVEL 0", b: "ПРОЛОМ ПОТОЛКА", pri: 45 }; S.gPulse = 1; spawnBoss(); q.phase = 1; S.ltCd = 1.2;
+      S.banner = { t: 0, a: LOC.game.levelZero, b: LOC.game.breachSub, pri: 45 }; S.gPulse = 1; spawnBoss(); q.phase = 1; S.ltCd = 1.2;
     }
   } else if (q.phase === 2 && S.steps >= q.endAt) {
     S.bossSeq = null; S.boss = null; S.loop++; const c = S.cyc; c.count = 0; c.waveAt = randi(2, 3); c.bossAt = 8; c.next = bar() + 1; c.whoosh = false;

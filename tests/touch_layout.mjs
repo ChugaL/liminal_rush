@@ -20,7 +20,7 @@ const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, sc
 const page = await ctx.newPage();
 const errs = [];
 page.on("pageerror", (e) => errs.push(e.message));
-await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href + "?touch&test");
+await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href + "?touch&test&lang=ru");
 await page.waitForFunction(() => window.G && G.ui && G.ui.scr === "main", null, { timeout: 20000 });
 
 const frames = (n = 3) => page.evaluate((n) => new Promise((res) => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
@@ -107,7 +107,7 @@ const dctx = await browser.newContext({ viewport: { width: 800, height: 450 } })
 const dp = await dctx.newPage();
 const derrs = [];
 dp.on("pageerror", (e) => derrs.push(e.message));
-await dp.goto(pathToFileURL(path.join(ROOT, "index.html")).href + "?notouch&test");
+await dp.goto(pathToFileURL(path.join(ROOT, "index.html")).href + "?notouch&test&lang=ru");
 await dp.waitForFunction(() => window.G && G.ui && G.ui.scr === "main", null, { timeout: 20000 });
 await framesOf(dp, 3);
 ok(!(await dp.evaluate(() => G.touch.info())).on, "?notouch keeps the desktop input off");

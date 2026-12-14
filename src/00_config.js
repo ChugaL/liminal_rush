@@ -99,12 +99,11 @@ function upMul(u, k) { const v = u && u[k]; return 1 + UPGRADE_STEP * (Number.is
 // Glow/eye colours: a limited PS1/VHS palette. Picked so every pair is far apart (OKLab dE >= 0.14) and none of them
 // collides with enemy eye colours, the DOWNED red or the medkit green (see lookDist / tests/look.mjs).
 const PCOLORS = [[0.95, 0.83, 0.23], [0.40, 0.86, 0.22], [0.98, 0.52, 0.10], [0.26, 0.52, 1.0], [0.68, 0.36, 1.0], [0.10, 0.78, 0.72], [1.0, 0.48, 0.62]];
-const PCOLOR_NAMES = ["YELLOW", "PHOSPHOR", "AMBER", "COBALT", "VIOLET", "TEAL", "ROSE"];
-const PCOLOR_RU = ["ЖЁЛТЫЙ", "ФОСФОР", "ЯНТАРЬ", "КОБАЛЬТ", "ФИАЛКА", "БИРЮЗА", "РОЗА"];
+const PCOLOR_NAMES = ["YELLOW", "PHOSPHOR", "AMBER", "COBALT", "VIOLET", "TEAL", "ROSE"]; // counts + EN display names (LOC.look holds both languages)
 // suit (body) colours: muted, never as dark as the shadow enemies
 const BODY_COLORS = [[0.72, 0.62, 0.22], [0.40, 0.44, 0.24], [0.60, 0.30, 0.17], [0.20, 0.27, 0.50], [0.74, 0.70, 0.58], [0.36, 0.42, 0.48], [0.46, 0.17, 0.22], [0.15, 0.40, 0.40]];
-const BODY_NAMES = ["ХИМЗАЩИТА", "ОЛИВА", "РЖАВЧИНА", "НОЧЬ", "КОСТЬ", "ГРАФИТ", "БОРДО", "МОРЕ"];
-const HEAD_NAMES = ["ШЛЕМ", "КАПЮШОН", "ПРОТИВОГАЗ"];
+const BODY_NAMES = ["HAZMAT", "OLIVE", "RUST", "NIGHT", "BONE", "GRAPHITE", "BORDEAUX", "SEA"];
+const HEAD_NAMES = ["HELMET", "HOOD", "GAS MASK"];
 // colours the player glow must never be confused with (enemy eyes per zone, DOWNED beacon, medkit)
 const DANGER_COLORS = [[1, 0.95, 0.7], [1, 1, 1], [0.85, 1, 0.8], [1, 0.3, 0.9], [0.5, 1, 1], [1, 0.15, 0.1], [0.4, 1, 0.55]];
 function oklab(c) {

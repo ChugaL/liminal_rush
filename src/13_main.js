@@ -186,7 +186,7 @@ function toMenu() {
   if (AUDIO.ctx) { AUDIO.pauseFx(false); AUDIO.stopMusic(); AUDIO.rush = false; AUDIO.setUnderwater(false); AUDIO.setAmbience("none"); }
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); uiGo("main");
 }
-function applySettings(key) { if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "touchFull") touchFullscreen(!!SETTINGS.touchFull); if (key === "mobileBloom" && SETTINGS.mobileBloom) { SETTINGS.touchLite = false; if (typeof touchLiteMode === "function") touchLiteMode(); resize(true); } if (key === "touchLite") { if (SETTINGS.touchLite) SETTINGS.mobileBloom = false; if (typeof touchLiteMode === "function") touchLiteMode(); resize(true); } if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
+function applySettings(key) { if (key === "lang") langSet(SETTINGS.lang); if (key === "res") resize(true); if (key === "uiSize") uiResize(); if (key === "touchFull") touchFullscreen(!!SETTINGS.touchFull); if (key === "mobileBloom" && SETTINGS.mobileBloom) { SETTINGS.touchLite = false; if (typeof touchLiteMode === "function") touchLiteMode(); resize(true); } if (key === "touchLite") { if (SETTINGS.touchLite) SETTINGS.mobileBloom = false; if (typeof touchLiteMode === "function") touchLiteMode(); resize(true); } if (key === "music" || key === "sfx" || key === "alarm" || key === "sting") { applyVolumes(); if (key === "alarm" && AUDIO.ctx) AUDIO.lowHpPreview(); if (key === "sting" && AUDIO.ctx) AUDIO.stingPreview(); } saveSettings(); }
 // debug mutes are session-only: SETTINGS (and the saved volumes) stay untouched
 function applyVolumes() { const m = DEBUG_MENU.mute; AUDIO.setVolumes(m.music ? 0 : SETTINGS.music, m.sfx ? 0 : SETTINGS.sfx, SETTINGS.alarm, SETTINGS.sting); }
 // ===== boot =====
@@ -226,7 +226,7 @@ function boot() {
   // ?test is intentionally a fast software-rendering profile.  Add &full to
   // request the expensive production bloom/resolution path for visual checks.
   window.__TEST_FAST = window.__TEST && !/[?&]full(?:[=&]|$)/.test(location.search);
-  loadSettings(); lookLoad(); initGL(); touchInit(); buildTextures(); initRenderer();
+  loadSettings(); lookLoad(); try { document.documentElement.lang = LANG; } catch (e) {} initGL(); touchInit(); buildTextures(); initRenderer();
   f11Bind(); bindInput(); uiBind(); addEventListener("resize", () => resize(false));
   try { UI.f.name = localStorage.getItem("lr_name") || ""; UI.f.server = localStorage.getItem("lr_server") || ""; } catch (e) {}
   resetPlayer(28, 28, 0); changeLevel(0, { keep: { x: 28, z: 28 }, quiet: true }); S.pal = S.palT.map((c) => c.slice()); S.menuShift = 0;
@@ -240,6 +240,7 @@ function boot() {
       shape: () => { const b = S.boss; if (!cassIs(b)) return null; const n0 = R.cube.n; poseBoss(1); const r = batchShape(R.cube, n0); r.n = R.cube.n - n0; R.cube.n = n0; return r; },
       post: () => Object.assign({}, cassPost()), env: () => ({ amb: Array.from(ENV.ambSky), fog: Array.from(ENV.fogCol), f1: ENV.fog1 }) },
     build: BUILD, checkBuild: () => checkBuild(true), debug: () => debugToggle(), cheats: netCheats,
+    lang: { get: langGet, set: langSet, keys: LANG_KEYS.slice(), labels: Object.assign({}, LANG_LABELS) }, font: () => Object.keys(FONT),
     step: (sec, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) tick(dt); render(); return G.info(); },
     ticks: (sec, fn, dt = 1 / 30) => { S.manual = true; const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { tick(dt); if (fn) fn(i); } }, // no render: long simulations
     renderNow: () => { render(); }, auto: () => { S.manual = false; },
@@ -292,5 +293,5 @@ function boot() {
       aim: () => { const t = G.shop.lookAt(TAPE.x, TAPE.y + 0.42, TAPE.z); return t && t.kind; } },
     info: () => ({ mode: S.mode, ti: S.ti, enemies: EN.length, voxels: VX.n, parts: PT.n, steps: Math.round(S.steps), hp: Math.round(P.hp), score: S.score, boss: S.boss ? { st: S.boss.state, hp: Math.round(S.boss.hp) } : null, wave: S.wave ? S.wave.phase : -1, fps: S.fps, cpu: [+(S.tickMs || 0).toFixed(1), +(S.renderMs || 0).toFixed(1)], gpuMs: +(S.gpuMs || 0).toFixed(1), gpu: R.gpu || "", res: R.H, out: [R.outW, R.outH], lite: !!SETTINGS.touchLite, build: Math.round(S.L.buildMs), verts: S.L.vcount, pos: [P.x.toFixed(1), P.y.toFixed(1), P.z.toFixed(1)] }) };
 }
-window.addEventListener("load", () => { try { boot(); } catch (e) { const el = document.getElementById("err"); if (el) { el.style.display = "block"; el.textContent = "Ошибка запуска: " + e.message; } console.error(e); } });
-window.addEventListener("error", (e) => { const el = document.getElementById("err"); if (el && S.mode !== "play") { el.style.display = "block"; el.textContent = "Ошибка: " + e.message; } });
+window.addEventListener("load", () => { try { boot(); } catch (e) { const el = document.getElementById("err"); if (el) { el.style.display = "block"; el.textContent = LOC.boot.start + e.message; } console.error(e); } });
+window.addEventListener("error", (e) => { const el = document.getElementById("err"); if (el && S.mode !== "play") { el.style.display = "block"; el.textContent = LOC.boot.error + e.message; } });

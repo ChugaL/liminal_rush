@@ -120,13 +120,13 @@ function tog(c, id, x, y, w, on, set) {
   const foc = item({ id, x, y, w, h: 11, kind: "tog", act: () => set(!on) });
   c.fillStyle = foc ? PAL.yelD : PAL.edge; c.fillRect(x + w - 44, y, 44, 11); c.fillStyle = PAL.ink; c.fillRect(x + w - 43, y + 1, 42, 9);
   c.fillStyle = on ? PAL.grn : PAL.redD; c.fillRect(x + w - 40, y + 3, 5, 5);
-  txt(c, on ? "ВКЛ" : "ВЫКЛ", x + w - 4, y + 2, foc ? PAL.yel : on ? PAL.grnL : PAL.gry, { al: 1 });
+  txt(c, on ? LOC.ui.on : LOC.ui.off, x + w - 4, y + 2, foc ? PAL.yel : on ? PAL.grnL : PAL.gry, { al: 1 });
   return 11;
 }
 function choice(c, id, x, y, w, idx, labels, set) {
   const n = labels.length, foc = item({ id, x, y, w, h: 11, kind: "choice", adj: (d) => set((idx + d + n) % n), act: () => set((idx + 1) % n) });
-  const col = foc ? PAL.yel : PAL.gryL; txt(c, "◀", x + w - 104, y + 2, foc ? PAL.yel : PAL.gryD); txt(c, "▶", x + w - 5, y + 2, foc ? PAL.yel : PAL.gryD);
-  txt(c, labels[idx] || "?", x + w - 53, y + 2, col, { al: 0.5, maxW: 88 });
+  const col = foc ? PAL.yel : PAL.gryL; txt(c, "◀", x + 2, y + 2, foc ? PAL.yel : PAL.gryD); txt(c, "▶", x + w - 7, y + 2, foc ? PAL.yel : PAL.gryD); // arrows on the edges: a narrow widget never spills over its label
+  txt(c, labels[idx] || "?", x + w / 2 + 1, y + 2, col, { al: 0.5, maxW: w - 18 });
   return 11;
 }
 // a line of status text inside a panel (wrapped, max n lines)

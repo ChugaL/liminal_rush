@@ -7,7 +7,8 @@ const { test } = require("node:test");
 function game() {
   const context = vm.createContext({});
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "src", file), "utf8");
-  vm.runInContext(read("00_config.js") + `
+  vm.runInContext(read("00_config.js") + read("00_lang.js") + `
+    langSet("ru");
     const S = { real: 10, mode: "play", boss: null }, P = { vx: 0, vz: 0, dead: false };
     const NET = { run: false }, CR = {}, UI = { W: 320, H: 180 }, U_M = 6;
     const PAL = { red: "red", grnL: "green", yel: "yellow", gryD: "gray" };

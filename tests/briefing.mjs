@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import { sleep } from "./botlib.mjs";
 import { launch, mkPage, check, press, waitScr, texts, hasItem } from "./uilib.mjs";
 
+process.env.LR_LANG = process.env.LR_LANG || "ru"; // RU chapter names: this suite reads the original Russian copy
 const PORT = process.env.PORT || 8099, N = 8;
 const SHOTS = fileURLToPath(new URL("../shots/brief/", import.meta.url));
 fs.mkdirSync(SHOTS, { recursive: true });

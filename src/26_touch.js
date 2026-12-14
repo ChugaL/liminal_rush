@@ -153,19 +153,19 @@ function touchZones(W, H) {
   const stickR = Math.round(clamp(mn * 0.16, 24, 34) * sc), fireR = Math.round(clamp(mn * 0.115, 18, 24) * sc);
   const jumpR = Math.round(clamp(mn * 0.085, 14, 18) * sc), smallR = Math.round(clamp(mn * 0.07, 12, 15) * sc);
   const stick = { x: Math.round(s.l + m + stickR), y: Math.round(baseY - stickR), r: stickR };
-  const fire = { id: "fire", x: Math.round(baseX - fireR), y: Math.round(baseY - fireR), r: fireR, label: "ОГОНЬ", kind: "fire" };
-  const jump = { id: "jump", x: Math.round(fire.x - fireR - jumpR - 10), y: fire.y, r: jumpR, label: "ПРЫЖ", code: "Space", kind: "hold" };
-  const slide = { id: "slide", x: Math.round(jump.x - jumpR - smallR - 8), y: Math.round(fire.y - smallR * 2 - 8), r: smallR, label: "СКАТ", code: "ShiftLeft", kind: "hold" };
+  const fire = { id: "fire", x: Math.round(baseX - fireR), y: Math.round(baseY - fireR), r: fireR, label: LOC.touch.fire, kind: "fire" };
+  const jump = { id: "jump", x: Math.round(fire.x - fireR - jumpR - 10), y: fire.y, r: jumpR, label: LOC.touch.jump, code: "Space", kind: "hold" };
+  const slide = { id: "slide", x: Math.round(jump.x - jumpR - smallR - 8), y: Math.round(fire.y - smallR * 2 - 8), r: smallR, label: LOC.touch.slide, code: "ShiftLeft", kind: "hold" };
   const use = { id: "use", x: Math.round(jump.x - jumpR - jumpR - 8), y: fire.y, r: jumpR, label: "E", code: "KeyE", kind: "hold" };
   const reload = { id: "reload", x: Math.round(use.x - jumpR - smallR - 8), y: fire.y, r: smallR, label: "R", code: "KeyR", kind: "tap" };
-  const swap = { id: "swap", x: reload.x, y: Math.round(fire.y - smallR * 2 - 8), r: smallR, label: "ОРУЖ", kind: "swap" };
-  const gren = { id: "gren", x: reload.x, y: Math.round(fire.y - smallR * 4 - 16), r: smallR, label: "ГРАН", code: "KeyG", kind: "tap" };
+  const swap = { id: "swap", x: reload.x, y: Math.round(fire.y - smallR * 2 - 8), r: smallR, label: LOC.touch.swap, kind: "swap" };
+  const gren = { id: "gren", x: reload.x, y: Math.round(fire.y - smallR * 4 - 16), r: smallR, label: LOC.touch.gren, code: "KeyG", kind: "tap" };
   const rush = { id: "rush", x: slide.x, y: gren.y, r: smallR, label: "RUSH", code: "KeyV", kind: "tap" };
   const pauseX = clamp(Math.round(W / 2 - 44), Math.round(stick.x + stickR + 24), Math.round(reload.x - smallR - 24));
   const pause = { id: "pause", x: pauseX, y: Math.round(baseY - 6), w: 34, h: 12, label: "II", kind: "pause", rect: true };
   // АВТО is a mode switch like II, not a combat key: stack it over the pause pill. The old spot (left of ГРАН) walked
   // into the middle of the screen as soon as the context buttons appeared, covering the crosshair.
-  const auto = { id: "auto", x: pause.x, y: Math.round(pause.y - pause.h / 2 - 12 - smallR), r: smallR, label: "АВТО", kind: "assist" };
+  const auto = { id: "auto", x: pause.x, y: Math.round(pause.y - pause.h / 2 - 12 - smallR), r: smallR, label: LOC.touch.auto, kind: "assist" };
   const all = [fire, jump, slide, use, reload, swap, gren, rush, auto, pause], av = touchAvail();
   const buttons = all.filter((b) => b.id === "use" ? av.use : b.id === "reload" ? av.reload : b.id === "swap" ? av.swap : b.id === "gren" ? av.gren : b.id === "rush" ? av.rush : true);
   return { W, H, stick, fire, jump, slide, use, reload, swap, gren, rush, auto, pause, buttons, avail: av };
@@ -260,7 +260,7 @@ function touchDraw(c) {
       txt(c, b.label, b.x, b.y - 3, PAL.wht, { al: 0.5, sh: false });
     } else {
       touchRing(c, b.x, b.y, b.r, down ? on : off, down ? PAL.wht : edge);
-      txt(c, b.label, b.x, b.y - 3, down ? ink : PAL.wht, { al: 0.5, maxW: b.r * 1.8, sh: false });
+      txt(c, b.label, b.x, b.y - 3, down ? ink : PAL.wht, { al: 0.5, maxW: b.r * 2 + 4, sh: false });
     }
   }
   c.restore();
@@ -326,7 +326,7 @@ function touchRotateDraw(c) {
   c.fillStyle = PAL.ink; c.fillRect(cx - 8, cy - 17, 16, 34);
   c.fillStyle = PAL.yel; c.beginPath(); c.moveTo(cx + 34, cy); c.lineTo(cx + 20, cy - 7); c.lineTo(cx + 20, cy + 7); c.closePath(); c.fill();
   c.restore();
-  const t1 = "ПОВЕРНИТЕ ТЕЛЕФОН", t2 = "ИГРА ИДЁТ В ЛАНДШАФТЕ";
+  const t1 = LOC.touch.rotate, t2 = LOC.touch.rotateSub;
   const was = TXT.on; TXT.on = false;
   txt(c, t1, cx, Math.round(H * 0.55), PAL.yel, { al: 0.5, s, maxW: W - 16 });
   txt(c, t2, cx, Math.round(H * 0.55) + 7 * s + 8, PAL.gryL, { al: 0.5, maxW: W - 16 });

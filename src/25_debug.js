@@ -76,7 +76,7 @@ function debugToggleCmd(o) {
   return Object.assign({ args: () => ({ on: !o.on() }), solo: () => o.set(!o.on()) !== false }, o);
 }
 const DEBUG_COMMANDS = [
-  { group: "diag", id: "info", label: "ИНФО", solo: () => toast((NET.run ? "КООП" : "СОЛО") + " · ЗОНА " + S.ti + " · ВРАГИ " + EN.length + " · " + S.fps + " FPS", PAL.grnL) },
+  { group: "diag", id: "info", label: "ИНФО", solo: () => { const D = LOC.debug; toast(D.infoLine(NET.run ? D.coop : D.solo, S.ti, EN.length, S.fps), PAL.grnL); } },
   debugToggleCmd({ group: "diag", id: "hud", label: "ОВЕРЛЕЙ", free: true, on: () => DEBUG_MENU.hud, set: (v) => { DEBUG_MENU.hud = v; } }),
 
   { group: "level", id: "skip", label: "СЛЕД. ЗОНА", cmd: "skip", solo: debugSkipSP, ready: debugCanSkip },
@@ -110,13 +110,13 @@ const DEBUG_COMMANDS = [
   { group: "boss", id: "results", label: "ПРОПУСК ИТОГОВ", cmd: "results", coop: true },
 
   debugToggleCmd({ group: "render", id: "viewmodel", label: "ОРУЖИЕ В КАДРЕ", on: () => !S.hideVM, set: (v) => { S.hideVM = !v; } }),
-  { group: "render", id: "frame", label: "КАДР", solo: () => toast("Т " + (+S.tickMs || 0).toFixed(1) + " · Р " + (+S.renderMs || 0).toFixed(1) + " · Г " + (+S.gpuMs || 0).toFixed(1) + " МС · " + R.H + "P", PAL.grnL) },
+  { group: "render", id: "frame", label: "КАДР", solo: () => toast(LOC.debug.frameLine((+S.tickMs || 0).toFixed(1), (+S.renderMs || 0).toFixed(1), (+S.gpuMs || 0).toFixed(1), R.H), PAL.grnL) },
 
   debugToggleCmd({ group: "sound", id: "music", label: "МУЗЫКА", free: true, on: () => !DEBUG_MENU.mute.music, set: (v) => { DEBUG_MENU.mute.music = !v; applyVolumes(); } }),
   debugToggleCmd({ group: "sound", id: "sfx", label: "ЭФФЕКТЫ", free: true, on: () => !DEBUG_MENU.mute.sfx, set: (v) => { DEBUG_MENU.mute.sfx = !v; applyVolumes(); } }),
   { group: "sound", id: "sting", label: "ТЕСТ СТИНГА", free: true, solo: () => { AUDIO.stingPreview(); } },
 
-  { group: "net", id: "netinfo", label: "ИНФО СЕТИ", coop: true, solo: () => toast("RTT " + Math.round(NET.rtt) + " · ERR " + CR.err.toFixed(2) + " · " + NET.kbIn.toFixed(1) + " КБ/С", PAL.grnL) },
+  { group: "net", id: "netinfo", label: "ИНФО СЕТИ", coop: true, solo: () => toast(LOC.debug.netLine(Math.round(NET.rtt), CR.err.toFixed(2), NET.kbIn.toFixed(1)), PAL.grnL) },
   { group: "net", id: "drop", label: "ОБРЫВ СВЯЗИ", coop: true, solo: () => { if (!NET.ws) return false; NET.ws.close(4000, "debug"); }, ready: () => !!NET.ws && !NET.recon },
 ];
 
@@ -180,35 +180,35 @@ SCREENS.debug = {
   },
   draw(c) {
     c.fillStyle = "rgba(0,0,0,0.8)"; c.fillRect(0, 0, UI.W, UI.H);
-    const A = osd(c, "pause", "F2 / ESC ЗАКРЫТЬ · 1-8 ВКЛАДКИ · PGUP/PGDN");
+    const A = osd(c, "pause", LOC.hint.debug);
     const rowStep = 20, buttonH = 16, statusH = 13, tabStep = 17, tabsH = 2 * tabStep + 3, footerH = 20, gap = 4;
     const largest = Math.max(...DEBUG_GROUPS.map((g) => DEBUG_COMMANDS.filter((d) => d.group === g.id).length));
     const w = Math.min(UI.W - 2 * U_M - 6, 390);
     const panelPaddingH = 28; // panel() reserves 22 px for its title and 6 px at the bottom.
     // The panel is sized for the largest group so switching tabs never moves the layout.
     const h = Math.min(A.bot - A.top, panelPaddingH + statusH + tabsH + Math.ceil(largest / 2) * rowStep + footerH);
-    const p = panel(c, Math.round((UI.W - w) / 2), Math.round(A.top + (A.bot - A.top - h) / 2), w, h, "DEBUG / ЧИТЫ");
+    const p = panel(c, Math.round((UI.W - w) / 2), Math.round(A.top + (A.bot - A.top - h) / 2), w, h, LOC.debug.panel);
     const tabW = Math.floor((p.w - 3 * gap) / 4), tabsY = p.y + statusH;
     DEBUG_GROUPS.forEach((g, i) => {
       const on = i === DEBUG_MENU.tab;
-      btn(c, "dbgt_" + g.id, p.x + i % 4 * (tabW + gap), tabsY + Math.floor(i / 4) * tabStep, tabW, g.label, () => this.setTab(i), { h: 14, hot: on, col: on ? PAL.yel : PAL.gry, quiet: on });
+      btn(c, "dbgt_" + g.id, p.x + i % 4 * (tabW + gap), tabsY + Math.floor(i / 4) * tabStep, tabW, LOC.debug.groups[g.id] || g.label, () => this.setTab(i), { h: 14, hot: on, col: on ? PAL.yel : PAL.gry, quiet: on });
     });
     const gridY = tabsY + tabsH, footerY = p.b - footerH;
     const list = DEBUG_COMMANDS.filter((d) => d.group === DEBUG_GROUPS[DEBUG_MENU.tab].id);
     const rows = Math.max(1, Math.floor((footerY - gridY) / rowStep)), capacity = rows * 2;
     this.pageCount = Math.max(1, Math.ceil(list.length / capacity));
     this.page = clamp(this.page, 0, this.pageCount - 1);
-    let status = "СОЛО · ИГРА НА ПАУЗЕ";
-    if (NET.on || NET.run) status = NET.debug ? "КООП · МИР ПРОДОЛЖАЕТСЯ" : "ЧИТЫ ВЫКЛЮЧЕНЫ В КОМНАТЕ";
-    if (debugAvailable() && !debugCanAct()) status = "СНАЧАЛА НАЧНИТЕ ЗАБЕГ";
+    let status = LOC.debug.statusSolo;
+    if (NET.on || NET.run) status = NET.debug ? LOC.debug.statusCoop : LOC.debug.statusOff;
+    if (debugAvailable() && !debugCanAct()) status = LOC.debug.statusIdle;
     const pageText = this.pageCount > 1 ? (this.page + 1) + "/" + this.pageCount : "";
     txt(c, status, p.x, p.y, PAL.amb, { maxW: p.w - (pageText ? 36 : 0) });
     if (pageText) txt(c, pageText, p.r, p.y, PAL.gryL, { al: 1, maxW: 32 });
     const bw = Math.floor((p.w - gap) / 2);
     list.slice(this.page * capacity, (this.page + 1) * capacity).forEach((d, i) => {
-      const on = d.on ? d.on() : null, label = d.label + (on === null ? "" : on ? ": ВКЛ" : ": ВЫКЛ");
+      const on = d.on ? d.on() : null, base = LOC.debug.a[d.id] || d.label, label = base + (on === null ? "" : on ? LOC.debug.on : LOC.debug.off);
       btn(c, "dbg_" + d.id, p.x + i % 2 * (bw + gap), gridY + Math.floor(i / 2) * rowStep, bw, label, () => {
-        if (debugRun(d.id)) toast("КОМАНДА: " + d.label, PAL.grnL); else toast("НЕДОСТУПНО: " + d.label, PAL.amb);
+        if (debugRun(d.id)) toast(LOC.debug.cmd(base), PAL.grnL); else toast(LOC.debug.no(base), PAL.amb);
       }, { h: buttonH, dis: !debugReady(d), hot: on === true, col: on === true ? PAL.grnL : undefined });
     });
     hline(c, p.x, footerY, p.w, PAL.edge);
@@ -217,7 +217,7 @@ SCREENS.debug = {
       btn(c, "dbg_prev", p.x, p.b - 14, navW, "◀", () => this.setPage(this.page - 1), { h: 14, dis: this.page === 0 });
       btn(c, "dbg_next", p.r - navW, p.b - 14, navW, "▶", () => this.setPage(this.page + 1), { h: 14, dis: this.page === this.pageCount - 1 });
     }
-    btn(c, "dbg_close", closeX, p.b - 14, closeW, "ВЕРНУТЬСЯ · F2 / ESC", () => debugClose(), { h: 14 });
+    btn(c, "dbg_close", closeX, p.b - 14, closeW, LOC.debug.close, () => debugClose(), { h: 14 });
   },
   back() { debugClose(); },
 };

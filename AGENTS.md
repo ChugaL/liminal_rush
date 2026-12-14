@@ -18,6 +18,8 @@ For integration tests, start a debug server in another PowerShell terminal: `$en
 
 ## Coding Style & Naming Conventions
 
+All interface copy lives in `src/00_lang.js` (`LOC_EN` / `LOC_RU` tables, read through the live `LOC` proxy). Add new UI strings there in both languages instead of inlining them in screens; English is the default and `?lang=ru` / the settings row switch at runtime.
+
 Follow existing JavaScript: two-space indentation, semicolons, camelCase functions/variables, and uppercase constants. Preserve numbered client filenames such as `08_player.js`. No formatter or linter is configured. Reuse existing helpers, keep logic extensible, avoid deeply nested conditionals, and surface failures instead of returning generic fallback values. Split files exceeding 400 lines when working within the requested scope; report unrelated refactoring opportunities separately.
 
 ## Testing Guidelines

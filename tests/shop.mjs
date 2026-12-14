@@ -11,7 +11,7 @@ import { launch, mkPage, uiCreate, uiJoin, pressWhen, texts, check, waitScr } fr
 import { createBot, sleep } from "./botlib.mjs";
 import { createRequire } from "module";
 const G = createRequire(import.meta.url)("../server/shared.js");
-const PORT = process.env.PORT || 8099, WS = `ws://localhost:${PORT}/ws`, URL = `http://localhost:${PORT}/?test`, ONLY = process.env.ONLY || "ABC";
+const PORT = process.env.PORT || 8099, WS = `ws://localhost:${PORT}/ws`, URL = `http://localhost:${PORT}/?test&lang=ru`, ONLY = process.env.ONLY || "ABC"; // RU copy: these suites read the original strings
 const B = G.BALANCE, IT = B.items, SL = B.shopSlots, SHOP_TI = G.SHOP_TI, SLOTS = G.SHOP_SLOTS;
 const res = []; const ok = (c, m) => { res.push([!!c, m]); console.log((c ? "PASS " : "FAIL ") + m); };
 const T0 = Date.now(); const ts = () => ((Date.now() - T0) / 1000).toFixed(0) + "s";
@@ -252,11 +252,16 @@ if (ONLY.includes("C")) {
   const noShopUI = async (tag) => { const t = (await texts(page)).join(" | "), ids = await ev("JSON.stringify((G.ui.items() || []).map((i) => i.id))");
     ok(!/МАГАЗИН|SHOP/i.test(t) && !ids.some((i) => /shop/i.test(i)), tag + ": no shop button / text (" + ids.join(",") + ")"); return ids; };
   await waitScr(page, "main", 15000); await noShopUI("main menu");
-  // LOC: every shop / item string is Russian (allowed Latin: the E key, HP, the boss name)
-  { const fs = await import("fs"); const L = new Function(fs.readFileSync(new globalThis.URL("../src/00_lang.js", import.meta.url), "utf8") + "; return LOC;")(); const bad = [];
-    const walk = (o, p) => { if (typeof o === "string") { if (/[A-Za-z]/.test(o.replace(/\bHP\b|\b[A-Z]\b|BONE ARCHON/g, ""))) bad.push(p + "=" + o); } else if (Array.isArray(o)) o.forEach((v, i) => walk(v, p + "." + i)); else if (o && typeof o === "object") for (const k in o) walk(o[k], p + "." + k); };
-    for (const k of ["shop", "items", "buy", "used", "coins", "ctl", "wpn"]) walk(L[k], k);
-    ok(bad.length === 0 && L.items && SL.every((k) => L.items[k] && L.items[k].name), "LOC: shop / item / purchase strings localised (" + (bad.slice(0, 4).join("; ") || "all Russian") + ")"); }
+  // LOC: both tables are complete; shop / item / purchase / coin copy is Russian in RU and Latin-free in EN
+  // (control keys like WASD / RUSH are allowed in RU)
+  { const fs = await import("fs"); const T = new Function(fs.readFileSync(new globalThis.URL("../src/00_lang.js", import.meta.url), "utf8") + "; return LOC_TABLE;")();
+    const groups = ["shop", "items", "buy", "used", "coins", "wpn"];
+    const walkRu = (o, p, bad) => { if (typeof o === "string") { if (/[A-Za-z]/.test(o.replace(/\bHP\b|\b[A-Z]\b|BONE ARCHON/g, ""))) bad.push(p + "=" + o); } else if (Array.isArray(o)) o.forEach((v, i) => walkRu(v, p + "." + i, bad)); else if (o && typeof o === "object") for (const k in o) walkRu(o[k], p + "." + k, bad); };
+    const walkEn = (o, p, bad) => { if (typeof o === "string") { if (/[\u0400-\u04FF]/.test(o)) bad.push(p + "=" + o); } else if (Array.isArray(o)) o.forEach((v, i) => walkEn(v, p + "." + i, bad)); else if (o && typeof o === "object") for (const k in o) walkEn(o[k], p + "." + k, bad); };
+    const badRu = [], badEn = [];
+    for (const k of groups) { walkRu(T.ru[k], k, badRu); walkEn(T.en[k], k, badEn); }
+    const L = T.ru;
+    ok(badRu.length === 0 && badEn.length === 0 && L.items && SL.every((k) => L.items[k] && L.items[k].name), "LOC: shop / item / purchase strings localised in RU and EN (" + (badRu.concat(badEn).slice(0, 4).join("; ") || "RU Russian / EN Latin") + ")"); }
   await ev("G.AUDIO.log = []; G.start(); G.god(true); G.noSpawn(true); G.clear(); G.step(0.2)");
   ok((await coins()) === 0 && (await ev("JSON.stringify(G.coins.ls())")).length === 0, "new run: 0 coins, nothing in localStorage");
   let si = await info(); ok(si.shopIn === B.shop.first && !si.active, "solo: shop after " + si.shopIn + " zone changes");

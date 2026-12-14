@@ -26,7 +26,7 @@ await context.addInitScript(() => {
 const page = await context.newPage();
 const errs = [];
 page.on("pageerror", (e) => errs.push(e.message));
-await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href + "?touch&test");
+await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href + "?touch&test&lang=ru");
 await page.waitForFunction(() => window.G && G.ui && G.ui.scr === "main", null, { timeout: 20000 });
 const frames = (n = 3) => page.evaluate((n) => new Promise((res) => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
 const info = () => page.evaluate(() => G.touch.info());

@@ -4,7 +4,9 @@
 const CMD_DT = 1 / NETCFG.cmdHz, STEP_MS = STEP_DUR * 1000, CAM = { ox: 0, oy: 0, oz: 0, ix: 0, iy: 0, iz: 0 };
 const SNAP_MS = 1000 / NETCFG.snapHz, SNAP_TICKS = Math.max(1, Math.round(NETCFG.tickHz / NETCFG.snapHz));
 const _ages = new Float32Array(32), _seen = new Set();
-const ZLBL = ["", "SHIFT", "FLOOD", "SURFACE", "BREACH", "IMPACT", LOC.shop.next, ""], BST = ["descend", "idle", "laser", "volley", "summon", "slam", "dying", "fight"];
+// zone-kind labels for the SHIFT pips (shop = LOC.shop.next, so the icon check keeps working)
+const zLbl = () => ["", LOC.hud.kind.shift, LOC.hud.kind.flood, LOC.hud.kind.surface, LOC.hud.kind.breach, LOC.hud.kind.impact, LOC.shop.next, ""];
+const BST = ["descend", "idle", "laser", "volley", "summon", "slam", "dying", "fight"];
 const DIRS_C = new Float32Array(64), _cq = [0, 0, 0, 0], IP = { a: null, b: null, f: 0 };
 const CR = { seq: 0 };
 function crReset() {
@@ -76,10 +78,10 @@ function coopSwap() {
   for (const r of CR.rp.values()) { const l = r.buf[r.buf.length - 1]; if (l) l.snap = true; r.pc = -1; }
   CR.fb.clear(); CR.rings.length = 0; S.fbs.length = 0; S.rings.length = 0;
   S.picks = S.picks.filter((p) => cellH(S.L, Math.floor(p.x), Math.floor(p.z)) < 0.5);
-  if (k === "flood") { S.floodY = 0; if (S.wave) S.wave.phase = 1; S.flash = 0.6; S.flashCol = [0.7, 1, 1]; S.banner = { t: 0, a: S.L.th.name, b: "ПРИЛИВ", pri: 45 }; }
+  if (k === "flood") { S.floodY = 0; if (S.wave) S.wave.phase = 1; S.flash = 0.6; S.flashCol = [0.7, 1, 1]; S.banner = { t: 0, a: themeName(S.L.th), b: LOC.game.tideSub, pri: 45 }; }
   else if (k === "surface") { S.wave = null; S.flood = 0; S.flashCol = [0.85, 1, 1]; AUDIO.whoosh(); }
   if (k === "shift" || k === "surface" || k === "shopx") AUDIO.sting("shift");
-  else if (k === "storm") { spawnDebris(130, 12, 3, 10); S.flash = 1; S.flashCol = [1, 0.9, 0.75]; addTrauma(1); AUDIO.crash(1.3); AUDIO.thunder(); S.banner = { t: 0, a: "LEVEL 0", b: "ПРОЛОМ ПОТОЛКА", pri: 45 }; S.gPulse = 1; }
+  else if (k === "storm") { spawnDebris(130, 12, 3, 10); S.flash = 1; S.flashCol = [1, 0.9, 0.75]; addTrauma(1); AUDIO.crash(1.3); AUDIO.thunder(); S.banner = { t: 0, a: LOC.game.levelZero, b: LOC.game.breachSub, pri: 45 }; S.gPulse = 1; }
 }
 // ---------- keyframe (run start / restart / join / resume) ----------
 function coopKeyframe(m) {
@@ -119,7 +121,7 @@ function coopKeyframe(m) {
   if (!IN.locked && S.mode === "play") lockPointer();
   AUDIO.init(); applyVolumes(); AUDIO.stopMusic(); AUDIO.rush = false;
   const n = NET.room ? NET.room.pl.filter((p) => !p.sp).length : 1;
-  if (!resume && !CR.sp) S.banner = { t: 0, a: m.why === "restart" ? "ПОВТОР" : CR.spec ? "НАБЛЮДЕНИЕ" : "ЦИКЛ " + (m.loop + 1), b: CR.spec ? "ВХОД НА СЛЕДУЮЩЕМ SHIFT" : "КООП · ИГРОКОВ " + n, pri: 45 };
+  if (!resume && !CR.sp) S.banner = { t: 0, a: m.why === "restart" ? LOC.game.replay : CR.spec ? LOC.game.spectate : LOC.hud.cycle(m.loop + 1), b: CR.spec ? LOC.game.enterNext : LOC.game.coopPlayers(n), pri: 45 };
   if (m.defeat && !CR.upPicked) { CR.upPicked = true; upOpen(); } // reconnect / join during the defeat screen: offer the progression pick
 }
 function coopEndRun() {
@@ -432,7 +434,7 @@ function coopEvent(e, st) {
     case "et": { const en = CR.em.get(e.i); if (en) { en.buf.length = 0; en.buf.push({ t: st, x: e.x / 100, y: 0, z: e.z / 100, yaw: en.yaw, st: en.state, snap: true }); } break; }
     case "sh": coopRemoteShot(e); break;
     case "hc": S.hitT = 0.12; if (e.k) { S.killT = 0.18; AUDIO.hit(true); } else AUDIO.hit(false); if (e.b) S.bossHitT = 0.1; break;
-    case "as": { const k = CR.kills.get(e.i); AUDIO.blip(1760, 0.04); S.pops.push({ x: k ? k[0] : P.x - Math.sin(P.yaw) * 3, y: (k ? k[1] : P.y + 1.6) + 0.6, z: k ? k[2] : P.z - Math.cos(P.yaw) * 3, txt: "ПОМОЩЬ +25", t: 0.9 }); break; }
+    case "as": { const k = CR.kills.get(e.i); AUDIO.blip(1760, 0.04); S.pops.push({ x: k ? k[0] : P.x - Math.sin(P.yaw) * 3, y: (k ? k[1] : P.y + 1.6) + 0.6, z: k ? k[2] : P.z - Math.cos(P.yaw) * 3, txt: LOC.coop.assist, t: 0.9 }); break; }
     case "dm": { if (e.k === "pause_frame") cassPauseHit(); const a = e.a, cont = e.c; S.hurt = Math.min(1, S.hurt + a / 28); const fresh = !cont || S.real - (S.lastHurtFx || -9) > 0.22;
       if (fresh) { S.lastHurtFx = S.real; addTrauma(cont ? 0.1 : Math.min(0.45, 0.12 + a / 60)); AUDIO.hurt(); S.hurtDirs.push({ x: e.x / 100, z: e.z / 100, t: 0.9 }); } break; }
     case "dn": { const q = me ? P : CR.rp.get(e.p);
@@ -440,16 +442,16 @@ function coopEvent(e, st) {
       else hudFeed("☠ " + pname(e.p) + " DOWNED", PAL.red);
       if (q) AUDIO.downed(q.x, q.z); break; }
     case "rv": { const q = me ? P : CR.rp.get(e.p); if (q) coopReviveFx(q.x, q.y, q.z, pcol(e.by)); AUDIO.revive();
-      if (me) { CR.downed = false; S.healT = 0.6; S.flash = 0.45; S.flashCol = [0.4, 1, 0.6]; hudFeed("✚ НА НОГАХ! · " + pname(e.by), PAL.grn); }
+      if (me) { CR.downed = false; S.healT = 0.6; S.flash = 0.45; S.flashCol = [0.4, 1, 0.6]; hudFeed(LOC.coop.backUp(pname(e.by)), PAL.grn); }
       else hudFeed(pname(e.by) + " ✚ " + pname(e.p), PAL.grn); break; }
     case "bo": { S.rockets = S.rockets.filter((g) => g.p !== e.p); const q = me ? P : CR.rp.get(e.p); if (me) { coinsReset(); wClearItems(WP); hudFeed(LOC.coins.lost, PAL.red); } // death: this player's coins + items are gone
       if (q) for (let i = 0; i < 30; i++) addVoxel(q.x + rand(-0.3, 0.3), q.y + rand(0, 0.5), q.z + rand(-0.3, 0.3), rand(-2, 2), rand(1, 4), rand(-2, 2), rand(0.05, 0.12), 0.2, 0.2, 0.22, 0, rand(2, 4));
-      if (!me) hudFeed("☠ " + pname(e.p) + ": ВНЕ ИГРЫ ДО SHIFT", PAL.red); AUDIO.crash(0.35); break; }
-    case "rsp": if (me) { S.flash = 0.4; S.flashCol = [0.6, 1, 0.8]; hudFeed("СНОВА В ИГРЕ", PAL.grn); } else hudFeed("↑ " + pname(e.p) + " СНОВА В ИГРЕ", PAL.grn); break;
+      if (!me) hudFeed(LOC.coop.deadFeed(pname(e.p)), PAL.red); AUDIO.crash(0.35); break; }
+    case "rsp": if (me) { S.flash = 0.4; S.flashCol = [0.6, 1, 0.8]; hudFeed(LOC.coop.backIn, PAL.grn); } else hudFeed(LOC.coop.backInOther(pname(e.p)), PAL.grn); break;
     case "zc": if (CR.nextL) { freeLevel(CR.nextL); CR.nextL = null; } CR.pend = { ti: e.ti, at: e.at, k: e.k }; CR.beepN = 0; break;
     case "zn": if (CR.nextL) freeLevel(CR.nextL); CR.pend = { ti: e.ti, at: e.at, k: e.k }; CR.nextL = coopBuildLevel(e); break;
     case "zs": if (e.sp) { CR.sy = Number.isInteger(e.sy) ? e.sy : -1; CR.ds = Number.isInteger(e.ds) ? e.ds : -1; } if (CR.pend && CR.nextL && CR.pend.at === e.at) coopSwap(); if (e.sp) { if ((e.n | 0) !== (CR.shopN | 0)) WP.tokV = 0; CR.sp = e.sp; CR.shopN = e.n | 0; } break;
-    case "wv": S.wave = { phase: 0, start: e.st, yaw: waveYawFor(e.st), floodT: -1, end: 0, p: 0 }; S.warn = { txt: "!! ПРИЛИВНАЯ ВОЛНА !!", t: 3.6 }; AUDIO.rumble(3.5, 0.9); AUDIO.sting("danger"); S.flash = 0.3; S.flashCol = [0.6, 0.9, 1]; break;
+    case "wv": S.wave = { phase: 0, start: e.st, yaw: waveYawFor(e.st), floodT: -1, end: 0, p: 0 }; S.warn = { txt: LOC.game.tideWarn, t: 3.6 }; AUDIO.rumble(3.5, 0.9); AUDIO.sting("danger"); S.flash = 0.3; S.flashCol = [0.6, 0.9, 1]; break;
     case "bq": CR.bseq = { warnAt: e.warnAt, at: e.at, warned: false }; break;
     case "bs": coopBossSpawn(e.hp, false, e.kd === 1 ? "cassette" : "archon"); break;
     case "cp": { const ph = CASS_PH[e.ph]; if (ph) cassPhaseFx(ph); CR.rwWin = e.rw || CR.rwWin; break; } // КАССЕТНИК phase (sounds / warnings once, from the server)
@@ -458,8 +460,8 @@ function coopEvent(e, st) {
     case "bl": if (cassIs(S.boss)) { cassLandFx(S.boss); break; } { const b = S.boss; addTrauma(0.9); AUDIO.crash(1); S.flash = 0.7; S.flashCol = [1, 0.4, 0.2]; if (b) for (let i = 0; i < 60; i++) { const a = Math.random() * TAU; addVoxel(b.x + Math.cos(a) * 3, 0.3, b.z + Math.sin(a) * 3, Math.cos(a) * rand(4, 10), rand(2, 7), Math.sin(a) * rand(4, 10), rand(0.15, 0.35), 0.35, 0.3, 0.2, 0, rand(2, 4), T.carpet); } break; }
     case "ba": { const b = S.boss || { x: 28, z: 28 };
       if (e.a === "laser") AUDIO.charge(); else if (e.a === "summon") { AUDIO.roar(b.x, b.z, 2.2); S.flash = 0.25; S.flashCol = [1, 0.2, 0.1]; } else if (e.a === "volley") AUDIO.growl(b.x, b.z);
-      if (e.tg === NET.id && (e.a === "laser" || e.a === "volley")) S.warn = { txt: e.a === "laser" ? "!! ЛАЗЕР НАВЕДЁН — ДВИГАЙСЯ !!" : "!! ЗАЛП !!", t: 1.3 }; break; }
-    case "be": { const b = S.boss; if (cassIs(b)) { S.banner = { t: 0, a: LOC.cass.name, b: LOC.cass.enr, pri: 55, col: PAL.red }; AUDIO.rageAlarm(); break; } S.banner = { t: 0, a: LOC.boss.archon, b: "В ЯРОСТИ", pri: 55, col: PAL.red }; if (b) AUDIO.roar(b.x, b.z, 2.4); S.flash = 0.45; S.flashCol = [1, 0.1, 0.05]; addTrauma(0.5); break; }
+      if (e.tg === NET.id && (e.a === "laser" || e.a === "volley")) S.warn = { txt: e.a === "laser" ? LOC.game.laserWarn : LOC.game.volleyWarn, t: 1.3 }; break; }
+    case "be": { const b = S.boss; if (cassIs(b)) { S.banner = { t: 0, a: LOC.cass.name, b: LOC.cass.enr, pri: 55, col: PAL.red }; AUDIO.rageAlarm(); break; } S.banner = { t: 0, a: LOC.boss.archon, b: LOC.game.enraged, pri: 55, col: PAL.red }; if (b) AUDIO.roar(b.x, b.z, 2.4); S.flash = 0.45; S.flashCol = [1, 0.1, 0.05]; addTrauma(0.5); break; }
     case "bd": { const b = S.boss; if (b) { coopLaserOff(b); b.dead = true; AUDIO.roar(b.x, b.z, 2.6); b.state = "dying"; b.dyingT = 0; } S.flash = 0.5; S.flashCol = [1, 1, 1]; CR.fb.clear(); break; }
     case "bx": coopShatter(e.pts); break;
     case "bh": if (S.boss) S.boss.flash = 0.05; break;
@@ -470,10 +472,10 @@ function coopEvent(e, st) {
     case "pk": if (!S.picks.some((p) => p.id === e.i)) S.picks.push({ id: e.i, x: e.x / 100, y: e.y / 100, z: e.z / 100, t: 0, vy: 3 }); break;
     case "pkt": { const i = S.picks.findIndex((p) => p.id === e.i); if (i >= 0) { const p = S.picks[i]; for (let k = 0; k < 10; k++) spawnSpark(p.x, p.y, p.z, rand(-3, 3), rand(0, 4), rand(-3, 3), [0.4, 1, 0.6], 0.4); S.picks.splice(i, 1); } AUDIO.pickup(); S.healT = 0.4; break; }
     case "pkx": { const i = S.picks.findIndex((p) => p.id === e.i); if (i >= 0) S.picks.splice(i, 1); break; }
-    case "ru": CR.ru = [0, e.u]; AUDIO.rushOn(); S.banner = { t: 0, a: "RUSH!", b: "ЗАПУСК: " + pname(e.by), pri: 50, col: PAL.amb }; S.flash = 0.6; S.flashCol = pcol(e.by).slice(); S.gPulse = 1; addTrauma(0.3); break;
+    case "ru": CR.ru = [0, e.u]; AUDIO.rushOn(); S.banner = { t: 0, a: "RUSH!", b: LOC.game.rushStart(pname(e.by)), pri: 50, col: PAL.amb }; S.flash = 0.6; S.flashCol = pcol(e.by).slice(); S.gPulse = 1; addTrauma(0.3); break;
     case "pi": CR.pings = CR.pings.filter((q) => q.p !== e.p); CR.pings.push({ p: e.p, x: e.x / 100, y: e.y / 100, z: e.z / 100, k: e.k, t: performance.now() }); AUDIO.ping(e.x / 100, e.z / 100, me); break;
     case "res": S.rockets.length = 0; CR.results = { loop: e.loop, u: e.u, st: e.st, ts: e.ts }; CR.votes.clear(); AUDIO.setZone("victory", coopNextBar()); S.banner = null; break;
-    case "nx": CR.results = null; CR.votes.clear(); CR.upPicked = false; if (UI.scr === "upgrade") { S.upOffer = null; uiGo(null); } CR.loop = e.loop; S.loop = e.loop; if (S.boss) coopBossGone(); AUDIO.setZone(ZONE_KEYS[S.L.ti], coopNextBar()); S.banner = { t: 0, a: "ЦИКЛ " + (e.loop + 1), b: "СЛОЖНЕЕ. БЫСТРЕЕ. ВМЕСТЕ.", pri: 45 }; tapeReset(); S.gPulse = 1; break;
+    case "nx": CR.results = null; CR.votes.clear(); CR.upPicked = false; if (UI.scr === "upgrade") { S.upOffer = null; uiGo(null); } CR.loop = e.loop; S.loop = e.loop; if (S.boss) coopBossGone(); AUDIO.setZone(ZONE_KEYS[S.L.ti], coopNextBar()); S.banner = { t: 0, a: LOC.hud.cycle(e.loop + 1), b: LOC.game.loopSub, pri: 45 }; tapeReset(); S.gPulse = 1; break;
     case "def": S.rockets.length = 0; CR.defeat = { loop: e.loop, u: e.u, st: e.st, ts: e.ts }; CR.votes.clear(); coopLaserOff(S.boss); S.flash = 0.6; S.flashCol = [0.6, 0, 0]; AUDIO.crash(0.6); S.banner = null;
       if (!CR.upPicked) { CR.upPicked = true; upOpen(); } break;
     case "vt": CR.votes.add(e.p); break;
@@ -603,7 +605,7 @@ function coopZone(dt) {
   }
   const q = CR.bseq;
   if (q) {
-    if (st >= q.warnAt && !q.warned) { q.warned = true; S.warn = { txt: "!! ПРОЛОМ ПОТОЛКА !!", t: 3.2 }; AUDIO.rumble(1.8, 1); AUDIO.sting("danger"); AUDIO.roar(P.x + 10, P.z, 1.6); }
+    if (st >= q.warnAt && !q.warned) { q.warned = true; S.warn = { txt: LOC.game.breachWarn, t: 3.2 }; AUDIO.rumble(1.8, 1); AUDIO.sting("danger"); AUDIO.roar(P.x + 10, P.z, 1.6); }
     if (q.warned && st < q.at + 2) { S.lightsOut = 1; addTrauma(dt * 0.7); if (Math.random() < dt * 22) spawnDebris(1, 9, 2.4, 2.9); }
   }
 }

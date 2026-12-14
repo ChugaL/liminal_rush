@@ -9,10 +9,11 @@ const browser = await launch(); const errs = [];
 const page = await mkPage(browser, `http://localhost:${PORT}/?test`, { width: 800, height: 450 }, "fit", errs);
 const ev = async (c) => { const r = await page.evaluate(c); return typeof r === "string" && /^[\[{]/.test(r) ? JSON.parse(r) : r; };
 // every string the v1.4 feed can show (long player names included)
-const FEEDS = await ev(`const { LOC, BALANCE } = G; JSON.stringify([LOC.shop.entered, LOC.shop.closed, LOC.shop.closing + " · 10 С", ...Object.values(LOC.buy).filter((v) => typeof v === "string"),
+// every feed line the shop / items / co-op can show, built from the active LOC (EN unless LR_LANG/URL overrides)
+const FEEDS = await ev(`const { LOC, BALANCE } = G; JSON.stringify([LOC.shop.entered, LOC.shop.closed, LOC.shop.closingLeft(10), ...Object.values(LOC.buy).filter((v) => typeof v === "string"),
   ...Object.keys(BALANCE.items).map((k) => LOC.buy.ok + ": " + LOC.items[k].name), ...Object.keys(BALANCE.items).map((k) => "BOB_THE_LONG " + LOC.buy.other + ": " + LOC.items[k].short),
   ...Object.values(LOC.used).filter((v) => typeof v === "string"), LOC.coins.lost, "+15 " + LOC.coin + " " + LOC.coins.tape, "+40 " + LOC.coin + " " + LOC.coins.boss, "+8 " + LOC.coin + " " + LOC.coins.zone,
-  "BOB_THE_LONG: " + LOC.items.take.name, "☠ BOB_THE_LONG: ВНЕ ИГРЫ ДО SHIFT", "↑ BOB_THE_LONG СНОВА В ИГРЕ", "✚ НА НОГАХ! · BOB_THE_LONG", "BOB_THE_LONG ✚ ОПЕРАТОР_12"])`);
+  "BOB_THE_LONG: " + LOC.items.take.name, "BOB_THE_LONG: " + LOC.hud.outLong, "↑ BOB_THE_LONG " + LOC.coop.backIn, LOC.coop.backUp("BOB_THE_LONG"), "BOB_THE_LONG ✚ PLAYER_12"])`);
 const plateOk = () => ev(`(() => { const B = G.ui.UI.last.boxes, R = G.ui.UI.last.res, a = G.SHOP.aim, uiCY = G.cy; if (!a) return "no aim"; // hint lines lie inside one reserved plate
   const W = G.ui.UI.W, hint = B.filter((b) => b.y >= uiCY() + 14 && b.y <= uiCY() + 60 && b.x >= 96 && b.x + b.w <= W - 96); if (!hint.length) return "no hint text";
   const x0 = Math.min(...hint.map((b) => b.x)), x1 = Math.max(...hint.map((b) => b.x + b.w)), y1 = Math.max(...hint.map((b) => b.y + b.h));

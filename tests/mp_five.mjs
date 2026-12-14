@@ -1,6 +1,7 @@
 // 5 real browser clients in one room + a 6th that must be rejected (small viewports to keep software GL usable)
 import { sleep } from "./botlib.mjs";
 import { launch, mkPage, uiCreate, uiJoin, lobby, status, scr, pressWhen, check, texts } from "./uilib.mjs";
+process.env.LR_LANG = process.env.LR_LANG || "ru";
 const PORT = process.env.PORT || 8099; const ok = (c, m) => console.log((c ? "PASS " : "FAIL ") + m);
 const browser = await launch();
 const errs = []; const pages = [];

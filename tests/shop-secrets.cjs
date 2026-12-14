@@ -17,7 +17,7 @@ function harness(coop = false) {
     hudFeed: (message) => feeds.push(message), addLight: (...args) => lights.push(args), spawnSpark: (...args) => sparks.push(args),
     AUDIO: new Proxy({}, { get: () => noop }),
   });
-  vm.runInContext(source + "\nthis.api = { buildGrid, SHOP_TI, SHOP, SHOP_SECRETS, SHOP_SECRET_STATE, shopSecretsReset, shopSecretScan, shopSecretUse, useScan, usePress, hudUseHint };", context);
+  vm.runInContext(source + "\nthis.api = { buildGrid, SHOP_TI, SHOP, SHOP_SECRETS, SHOP_SECRET_STATE, shopSecretsReset, shopSecretScan, shopSecretUse, useScan, usePress, hudUseHint, LOC, langSet };", context);
   const api = context.api;
   state.L = api.buildGrid(api.SHOP_TI, { seed: 13 });
   let eye;
@@ -53,9 +53,9 @@ for (const coop of [false, true]) {
     assert(h.api.usePress()); assert.equal(h.api.usePress(), false);
     h.state.real = 0.7; assert(h.api.usePress());
     h.state.real = 1.4; assert(h.api.usePress());
-    assert.match(h.feeds.at(-1), /ЧЕТВЁРТЫЙ/);
+    assert.equal(h.feeds.at(-1), h.api.LOC.secrets.bell.fourth);
     h.state.real = 5; assert(h.api.usePress());
-    assert.doesNotMatch(h.feeds.at(-1), /ЧЕТВЁРТЫЙ/);
+    assert.notEqual(h.feeds.at(-1), h.api.LOC.secrets.bell.fourth);
     assert.equal(h.feeds.length, 4);
   });
   test(`${mode}: CRT cycles channels and resets each visit`, () => {

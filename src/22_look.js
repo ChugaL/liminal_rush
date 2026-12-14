@@ -2,9 +2,7 @@
 // The glow colour is the player's network colour `c` (unique per room, resolved by the server with lookAssign);
 // suit `b` and head `v` are free. Saved in localStorage ("lr_look"), sent in create/join and with {t:"look"} in the lobby.
 const LOOK = { b: 0, g: 0, v: 0, set: false, pose: 0, bg: 0, wpn: 0, rot: Math.PI, spin: true, pv: null, lastX: 0, dragT: 0, sentT: 0, note: null };
-const POSE_NAMES = ["СТОЙКА", "БЕГ", "ОГОНЬ", "ПОДКАТ", "ПЛАВАНИЕ", "DOWNED"];
-const BG_NAMES = ["БЭКРУМС", "ПАРКОВКА", "ОФИС", "АРКАДА", "БАССЕЙНЫ", "МАРКЕТ", "ГЛУБИНА", "ШТОРМ"];
-const WPN_NAMES = ["ДРОБОВИК", "ПИСТОЛЕТ"];
+// pose / background / weapon names live in LOC.look (they change with the language)
 function lookLoad() {
   let o = null; try { o = JSON.parse(localStorage.getItem("lr_look") || "null"); } catch (e) {}
   const l = lookClean(o); LOOK.set = !!o && l.g >= 0; LOOK.b = Math.max(0, l.b); LOOK.g = Math.max(0, l.g); LOOK.v = Math.max(0, l.v);
@@ -31,7 +29,7 @@ function myLook() {
 function lookOnRoom(m, first) { if (first) LOOK.note = null; }
 // server: the wanted glow was taken -> nearest free one
 function lookTakenMsg(m) {
-  const t = "ПОДСВЕТКА " + (PCOLOR_RU[m.w] || "?") + " ЗАНЯТА → " + (PCOLOR_RU[m.g] || "?"); LOOK.note = { txt: t, t: performance.now() };
+  const t = LOC.look.note(LOC.look.glowNames[m.w] || "?", LOC.look.glowNames[m.g] || "?"); LOOK.note = { txt: t, t: performance.now() };
   if (UI.scr) toast(t, PAL.amb); hudFeed(t, PAL.amb);
 }
 // ---------- low-poly player model ----------
@@ -284,28 +282,29 @@ function lookRandom() {
 }
 SCREENS.look = {
   draw(c) {
-    const W = UI.W, lob = !!lookMe(), A = osd(c, lob ? "rec" : "play", "←→ ИЗМЕНИТЬ · МЫШЬ ВРАЩАТЬ · ESC НАЗАД"), avail = A.bot - A.top;
+    const W = UI.W, lob = !!lookMe(), A = osd(c, lob ? "rec" : "play", LOC.look.osd), avail = A.bot - A.top;
     const cur = lookCur(), tk = lob ? lookTaken() : null, pw = Math.round(Math.min(W - 2 * U_M - 6, 440)), big = avail >= 230, rh = big ? 15 : 13, sh = big ? 24 : 21;
     const need = 22 + 2 * sh + 4 * rh + 3 + 9 + 4 + 14 + 6, ph = Math.min(avail, Math.max(need, Math.min(avail, 230))), y = Math.round(A.top + (avail - ph) / 2);
-    const p = panel(c, (W - pw) / 2, y, pw, ph, lob ? "ПЕРСОНАЖ · ЛОББИ" : "ПЕРСОНАЖ");
+    const p = panel(c, (W - pw) / 2, y, pw, ph, lob ? LOC.look.lobbyTitle : LOC.look.title);
     const lw = clamp(Math.round(p.w * 0.4), 100, 180), rx = p.x + lw + 10, rw = p.r - rx; let yy = p.y;
     // right column: options
-    yy += swatchRow(c, "lkBody", rx, yy, rw, "КОСТЮМ", cur.b, BODY_COLORS, BODY_NAMES, (i) => lookSetPart("b", i)) + sh - 19;
-    yy += swatchRow(c, "lkGlow", rx, yy, rw, "ПОДСВЕТКА", cur.g, PCOLORS, PCOLOR_RU, (i) => lookSetPart("g", i), tk) + sh - 19;
-    const crow = (id, label, idx, names, set) => { const cw2 = Math.min(124, rw - 44), foc = UI.focus === id; txt(c, label, rx, yy + 2, foc ? PAL.yel : PAL.gryL, { maxW: rw - cw2 - 4 }); choice(c, id, rx + rw - cw2, yy, cw2, idx, names, set); yy += rh; };
-    crow("lkHead", "ГОЛОВА", cur.v, HEAD_NAMES, (i) => lookSetPart("v", i));
-    crow("lkPose", "ПОЗА", LOOK.pose, POSE_NAMES, (i) => { LOOK.pose = i; });
-    crow("lkWpn", "ОРУЖИЕ", LOOK.wpn, WPN_NAMES, (i) => { LOOK.wpn = i; });
-    crow("lkBg", "ФОН", LOOK.bg, BG_NAMES, (i) => { LOOK.bg = i; });
+    yy += swatchRow(c, "lkBody", rx, yy, rw, LOC.look.suit, cur.b, BODY_COLORS, LOC.look.bodyNames, (i) => lookSetPart("b", i)) + sh - 19;
+    yy += swatchRow(c, "lkGlow", rx, yy, rw, LOC.look.glow, cur.g, PCOLORS, LOC.look.glowNames, (i) => lookSetPart("g", i), tk) + sh - 19;
+    // the choice shrinks for long labels ("BACKGROUND") instead of cutting them with "…" on a 320-wide screen
+    const crow = (id, label, idx, names, set) => { const cw2 = Math.max(64, Math.min(124, rw - 8 - tw(label))), foc = UI.focus === id; txt(c, label, rx, yy + 2, foc ? PAL.yel : PAL.gryL, { maxW: rw - cw2 - 4 }); choice(c, id, rx + rw - cw2, yy, cw2, idx, names, set); yy += rh; };
+    crow("lkHead", LOC.look.head, cur.v, LOC.look.headNames, (i) => lookSetPart("v", i));
+    crow("lkPose", LOC.look.pose, LOOK.pose, LOC.look.poses, (i) => { LOOK.pose = i; });
+    crow("lkWpn", LOC.look.weapon, LOOK.wpn, LOC.look.wpns, (i) => { LOOK.wpn = i; });
+    crow("lkBg", LOC.look.bg, LOOK.bg, LOC.look.bgs, (i) => { LOOK.bg = i; });
     const nt = LOOK.note && performance.now() - LOOK.note.t < 5000 ? LOOK.note : null;
-    txt(c, nt ? nt.txt : lob ? "ЗАНЯТЫЕ ЦВЕТА ПРОПУСКАЮТСЯ" : "СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ", rx, p.b - 14 - 12, nt ? PAL.amb : PAL.gryD, { maxW: rw });
-    const bw = (rw - 6) >> 1; btn(c, "lkRand", rx, p.b - 14, bw, "СЛУЧАЙНО", lookRandom, { h: 14 }); btn(c, "lkDone", rx + bw + 6, p.b - 14, rw - bw - 6, "ГОТОВО", () => this.back(), { h: 14, hot: true });
+    txt(c, nt ? nt.txt : lob ? LOC.look.taken : LOC.look.saved, rx, p.b - 14 - 12, nt ? PAL.amb : PAL.gryD, { maxW: rw });
+    const bw = (rw - 6) >> 1; btn(c, "lkRand", rx, p.b - 14, bw, LOC.look.random, lookRandom, { h: 14 }); btn(c, "lkDone", rx + bw + 6, p.b - 14, rw - bw - 6, LOC.look.done, () => this.back(), { h: 14, hot: true });
     // left column: 3D preview window (punched through the UI layer) + the HUD player card
     const cardH = 19, vx = p.x, vy = p.y, vh = p.h - cardH - 4;
     c.clearRect(vx, vy, lw, vh); LOOK.pv = { x: vx, y: vy, w: lw, h: vh };
     const fv = UI.focus === "lkView"; brackets(c, vx, vy, lw, vh, fv ? PAL.yel : PAL.yelD, 6); hline(c, vx, vy + vh, lw, PAL.edge);
-    if (fv) txt(c, "◀ ▶ ПОВОРОТ", vx + lw / 2, vy + vh - 10, PAL.yel, { al: 0.5, maxW: lw - 8 });
-    UI.items.push({ id: "lkView", x: vx, y: vy, w: lw, h: vh, kind: "slider", label: "ВИД",
+    if (fv) txt(c, LOC.look.rotate, vx + lw / 2, vy + vh - 10, PAL.yel, { al: 0.5, maxW: lw - 8 });
+    UI.items.push({ id: "lkView", x: vx, y: vy, w: lw, h: vh, kind: "slider", label: LOC.look.view,
       adj: (d) => { LOOK.rot += d * 0.4; LOOK.spin = false; }, setX: (px) => { const n = performance.now(); if (n - LOOK.dragT > 160) LOOK.lastX = px; LOOK.rot += (px - LOOK.lastX) * 0.045; LOOK.lastX = px; LOOK.dragT = n; LOOK.spin = false; } });
     const cy = p.b - cardH + 1, me = NET.room && NET.on ? NET.room.pl.find((q) => q.id === NET.id) : null, nm = me ? me.n : netNamePreview(), col = css(PCOLORS[cur.g] || PCOLORS[0]);
     c.fillStyle = "rgba(10,10,5,0.72)"; chamfer(c, vx, cy, lw, cardH, 2); c.fillStyle = col; c.fillRect(vx, cy + 2, 2, cardH - 4);

@@ -19,6 +19,7 @@ function upCan(k) { const lv = UPG[k] | 0; return lv < UPGRADE_MAX && PROG.tok >
 function touchCanFullscreen() { return false; } // 26_touch.js is not loaded: the settings list is built at load time
 function drawText(c, t, x, y, s, col, al) { TXT.boxes.push({ t, x: Math.round(x - tw(t, s) * al), y, w: tw(t, s), h: 7 * s }); }
 ${source}
+langSync("ru");
 Object.assign(UPG, upClean({}));
 const c = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ width: 0 })), set: (t, k, v) => ((t[k] = v), true) });
 function check(w, h, tag) {

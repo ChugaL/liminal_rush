@@ -18,7 +18,7 @@ ${shop}
 ${held}
 const mb = new MB(); buildShopItem(mb, "bazooka", 10, 0.95, 20);
 assert(mb.boxes.length >= 10, "Missing shop RPG");
-assert(mb.boxes.filter(b => b[6].em > 0).length === 6, "Missing shop glow details");
+assert(mb.boxes.filter(b => b[6].em > 0).length === 8, "Missing shop glow details (side rocket magazine adds two strips)");
 const rpg = buildRPG(), glow = rpg.parts.find(p => p.t === 2).m;
 assert(glow.length === 4 && glow.every(b => b[6].em > 0), "Missing held RPG glow details");
 assert(rpg.muzzle[2] === -0.71, "Muzzle must not change");

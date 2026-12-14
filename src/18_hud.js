@@ -83,14 +83,14 @@ function hudTL(c) {
   else { if (blinkOn()) { c.fillStyle = PAL.red; c.fillRect(m, m + 1, 5, 5); } txt(c, "REC", m + 8, m, PAL.wht); }
   txt(c, String(S.score | 0).padStart(7, "0"), m, m + 10, PAL.yel, { s: 2 });
   if (S.combo > 1) { const mul = 1 + Math.min(S.combo - 1, 40) * 0.1, k = clamp(S.comboT / 2.6, 0, 1);
-    txt(c, "×" + mul.toFixed(1) + " КОМБО " + S.combo, m, m + 27, S.real % 0.2 < 0.1 && S.comboT > 2.3 ? PAL.wht : PAL.amb); c.fillStyle = PAL.ambD; c.fillRect(m, m + 36, 60, 1); c.fillStyle = PAL.amb; c.fillRect(m, m + 36, Math.round(60 * k), 1); }
+    txt(c, LOC.hud.combo(mul.toFixed(1), S.combo), m, m + 27, S.real % 0.2 < 0.1 && S.comboT > 2.3 ? PAL.wht : PAL.amb); c.fillStyle = PAL.ambD; c.fillRect(m, m + 36, 60, 1); c.fillStyle = PAL.amb; c.fillRect(m, m + 36, Math.round(60 * k), 1); }
   reserve(m - 1, m - 1, 98, 40);
 }
 function hudTR(c) {
   const W = UI.W, m = U_M, mp = NET.run, x = W - m;
   const w = txt(c, "▶ " + tc(S.time), x, m, PAL.wht, { al: 1 });
   if (mp) qbars(c, x - w - 15, m, netQuality());
-  txt(c, mp ? "КОМАНДА " + String(CR.ts | 0).padStart(7, "0") : "УБИЙСТВ " + S.kills, x, m + 10, PAL.gryL, { al: 1 });
+  txt(c, mp ? LOC.hud.team(String(CR.ts | 0).padStart(7, "0")) : LOC.hud.kills(S.kills), x, m + 10, PAL.gryL, { al: 1 });
   txt(c, LOC.coin + " " + coinsGet(), x, m + 20, S.coinT > 0 && S.real % 0.12 < 0.06 ? PAL.wht : PAL.yel, { al: 1 }); // run coins (personal, never saved)
   let h = 29;
   if (TAPE.on) { const n = Math.ceil(TAPE.sig * 5 - 1e-6), hot = n >= 4 && blinkOn(); tapeIcon(c, x - 41, m + 30, hot ? PAL.yel : PAL.amb);
@@ -185,7 +185,7 @@ function hudBR(c) {
 function hudShift(c) {
   let tgt = 0, lbl = "";
   if (shopActive()) return; // inside LEVEL SHOP the timer (top centre) replaces the SHIFT pips
-  if (NET.run) { tgt = CR.sf[0]; lbl = ZLBL[CR.sf[1]] || ""; }
+  if (NET.run) { tgt = CR.sf[0]; lbl = zLbl()[CR.sf[1]] || ""; }
   else if (!S.boss && !(S.bossSeq && S.bossSeq.phase > 0) && S.cyc) { tgt = S.wave ? (S.wave.phase === 1 ? S.wave.end : S.wave.start + 32) : S.bossSeq ? S.bossSeq.at : S.cyc.next * 16; lbl = S.wave && S.wave.phase === 0 ? "IMPACT" : S.wave ? "SURFACE" : S.bossSeq ? "BREACH" : soloNextKind() === "shop" ? LOC.shop.next : "SHIFT"; }
   if (!(tgt > 0) || !lbl) return;
   const H = UI.H - tInset(), m = U_M, cx = uiCX(), rem = Math.max(0, tgt - S.steps), bars = Math.ceil(rem / 16), hot = rem < 16, pa = css(S.pal[0]), fl = S.real % 0.25 < 0.125;
@@ -207,10 +207,10 @@ function hudCards(c) {
     if (dn) { c.fillStyle = blinkOn() ? "rgba(218,66,40,0.35)" : "rgba(110,26,16,0.3)"; chamfer(c, m, y, cw, ch, 2); }
     lookIcon(c, m + 4, y + 5, q.b | 0, q.c | 0, q.v | 0, dc); txt(c, q.n, m + 16, y + 2, col, { maxW: cw - 19 }); // 12 chars (NETCFG.nameMax) fit
     if (!dc && !dead && !sp && r) wIcon(c, m + cw - 16, y + 12, r.w, dn ? PAL.gryD : PAL.gryL);
-    if (dc) txt(c, "НЕТ СВЯЗИ", m + 16, y + 11, PAL.gry, { maxW: cw - 19 });
+    if (dc) txt(c, LOC.hud.noLink, m + 16, y + 11, PAL.gry, { maxW: cw - 19 });
     else if (dn) txt(c, "DOWNED ☠" + Math.max(0, r.bleed | 0), m + 16, y + 11, blinkOn() ? PAL.red : PAL.wht, { maxW: cw - 19 });
-    else if (dead) txt(c, "☠ ДО SHIFT", m + 16, y + 11, PAL.red, { maxW: cw - 19 });
-    else if (sp) txt(c, "НАБЛЮДАЕТ", m + 16, y + 11, PAL.gry, { maxW: cw - 19 });
+    else if (dead) txt(c, LOC.hud.outShort, m + 16, y + 11, PAL.red, { maxW: cw - 19 });
+    else if (sp) txt(c, LOC.hud.spectateTag, m + 16, y + 11, PAL.gry, { maxW: cw - 19 });
     else { const hp = r ? r.hp : 100; segBar(c, m + 16, y + 12, 10, 5, 4, hp / 100, hp < 30 ? PAL.red : col, "#2a2b1e"); }
     reserve(m - 1, y - 1, cw + 2, ch + 2); y += ch + 2;
   }
@@ -221,32 +221,32 @@ function hudDebug(c) {
   if (!SETTINGS.netDebug && !SETTINGS.touchPerf && !DEBUG_MENU.hud) return; const W = UI.W, m = U_M, w = W - 2 * (m + 104); if (w < 60) return;
   const y = S.boss && !S.boss.gone ? m + 19 : shopActive() ? m + 26 : m;
   if (NET.run) { // link + frame metrics: RTT, playout delay, last correction, server tick rate, snapshots/s, corrections, gaps/dups
-    const a = "RTT " + Math.round(NET.rtt) + " · ЗАДЕРЖКА " + Math.round(CR.dly) + " · ERR " + CR.err.toFixed(2) + " · " + NET.kbIn.toFixed(1) + "КБ/С · EN " + CR.ne + " · " + S.fps + "FPS · " + R.H + "P";
-    const b = "КАДР " + NST.fAvg.toFixed(1) + "/" + Math.round(NST.fMax) + " · ТИК " + Math.round(NST.hz) + " · СНАП " + Math.round(NST.sps) + "/С · КОРР " + CR.corr + " · ПРОП " + CR.gaps + "/" + CR.dups;
+    const a = "RTT " + Math.round(NET.rtt) + " · " + LOC.hud.debugDelay + Math.round(CR.dly) + " · ERR " + CR.err.toFixed(2) + " · " + NET.kbIn.toFixed(1) + LOC.hud.kbs + " · EN " + CR.ne + " · " + S.fps + "FPS · " + R.H + "P";
+    const b = LOC.hud.debugFrame + NST.fAvg.toFixed(1) + "/" + Math.round(NST.fMax) + " · " + LOC.hud.debugTick + Math.round(NST.hz) + " · " + LOC.hud.debugSnap + Math.round(NST.sps) + LOC.hud.perSec + " · " + LOC.hud.debugCorr + CR.corr + " · " + LOC.hud.debugGaps + CR.gaps + "/" + CR.dups;
     txt(c, a, W / 2, y, PAL.gry, { al: 0.5, maxW: w }); txt(c, b, W / 2, y + 9, PAL.gryD, { al: 0.5, maxW: w }); reserve((W - w) / 2, y - 1, w, 18); return;
   }
-  const s = "FPS " + S.fps + " · " + R.H + "P" + (SETTINGS.touchPerf ? " · " + gpuShort() : "") + " · EN " + EN.length + " · ЗОНА " + S.ti + (S.god ? " · GOD" : "");
+  const s = "FPS " + S.fps + " · " + R.H + "P" + (SETTINGS.touchPerf ? " · " + gpuShort() : "") + " · EN " + EN.length + LOC.hud.debugZone(S.ti) + (S.god ? " · GOD" : "");
   txt(c, s, W / 2, y, PAL.gry, { al: 0.5, maxW: w });
-  const tm = "Т " + (+S.tickMs || 0).toFixed(1) + " · Р " + (+S.renderMs || 0).toFixed(1) + (SETTINGS.touchPerf ? " · Г " + (+S.gpuMs || 0).toFixed(1) : "") + " МС";
+  const tm = LOC.hud.debugT + (+S.tickMs || 0).toFixed(1) + " · " + LOC.hud.debugR + (+S.renderMs || 0).toFixed(1) + (SETTINGS.touchPerf ? " · " + LOC.hud.debugG + (+S.gpuMs || 0).toFixed(1) : "") + LOC.hud.debugMs;
   txt(c, tm, W / 2, y + 9, PAL.gryD, { al: 0.5, maxW: w }); reserve((W - w) / 2, y - 1, w, 18);
 }
 // ---------- centre message slot ----------
-const ZKIND = { shift: "SHIFT", flood: "ЗАТОПЛЕНИЕ", surface: "ВСПЛЫТИЕ", storm: "ПРОЛОМ ПОТОЛКА", boss: "ЧТО-ТО ПРИБЛИЖАЕТСЯ", shop: LOC.shop.next, shopx: LOC.shop.closing };
+const zKind = () => ({ shift: LOC.hud.kind.shift, flood: LOC.hud.kind.flood, surface: LOC.hud.kind.surface, storm: LOC.hud.kind.breach, boss: LOC.hud.kind.boss, shop: LOC.shop.next, shopx: LOC.shop.closing });
 function hudMsgs() {
   const L = [], mp = NET.run, pt = performance.now(), bl = blinkOn();
   if (mp && CR.downed) { const by = CR.myPl ? CR.myPl[10] : 0;
-    L.push({ p: 100, big: "DOWNED", bc: bl ? PAL.red : PAL.wht, lines: [[by ? "ТЕБЯ ПОДНИМАЕТ " + pname(by) : "ПОЛЗИ К НАПАРНИКАМ: ИМ НУЖНО ДЕРЖАТЬ [E]", by ? PAL.grnL : PAL.wht], ["ДО КОНЦА: " + Math.max(0, CR.bleed).toFixed(1) + " С", PAL.red]], bar: [CR.bleed / BALANCE.bleedOut, PAL.red] }); }
-  else if (mp && (CR.dead || CR.spec)) L.push({ p: 95, lines: [[CR.dead ? "ВНЕ ИГРЫ ДО СЛЕДУЮЩЕГО SHIFT" : "ВХОД В ИГРУ НА СЛЕДУЮЩЕМ SHIFT", CR.dead ? PAL.red : PAL.amb]] });
-  if (mp && NET.recon) L.push({ p: 90, big: "НЕТ СИГНАЛА", bc: bl ? PAL.red : PAL.wht, lines: [["ПЕРЕПОДКЛЮЧЕНИЕ… " + Math.max(0, Math.ceil((NET.recon.until - pt) / 1000)) + " С", PAL.gryL]] });
-  else if (mp && pt - NET.lastMsg > NETCFG.lostWarnMs) L.push({ p: 88, lines: [["СЛАБЫЙ СИГНАЛ · ЖДЁМ СЕРВЕР…", bl ? PAL.amb : PAL.wht]] });
+    L.push({ p: 100, big: LOC.hud.downedTitle, bc: bl ? PAL.red : PAL.wht, lines: [[by ? LOC.hud.revivedBy(pname(by)) : LOC.hud.downHelp, by ? PAL.grnL : PAL.wht], [LOC.hud.timeLeft(Math.max(0, CR.bleed).toFixed(1)), PAL.red]], bar: [CR.bleed / BALANCE.bleedOut, PAL.red] }); }
+  else if (mp && (CR.dead || CR.spec)) L.push({ p: 95, lines: [[CR.dead ? LOC.hud.outLong : LOC.hud.inLong, CR.dead ? PAL.red : PAL.amb]] });
+  if (mp && NET.recon) L.push({ p: 90, big: LOC.hud.noSignal, bc: bl ? PAL.red : PAL.wht, lines: [[LOC.hud.reconnect(Math.max(0, Math.ceil((NET.recon.until - pt) / 1000))), PAL.gryL]] });
+  else if (mp && pt - NET.lastMsg > NETCFG.lostWarnMs) L.push({ p: 88, lines: [[LOC.hud.weak, bl ? PAL.amb : PAL.wht]] });
   // countdowns
-  if (mp && S.steps < 0) { const t = -S.steps * STEP_DUR; L.push({ p: 80, lines: [["ПРИГОТОВЬТЕСЬ", PAL.wht]], num: Math.ceil(t), f: Math.ceil(t) - t }); }
-  else if (mp && CR.pend && CR.pend.k !== "tape") { const rem = (CR.pend.at - S.steps) * STEP_DUR; if (rem > 0 && rem <= 3.4) L.push({ p: 80, lines: [[ZKIND[CR.pend.k] || "SHIFT", PAL.wht]], num: Math.ceil(rem), f: Math.ceil(rem) - rem }); }
+  if (mp && S.steps < 0) { const t = -S.steps * STEP_DUR; L.push({ p: 80, lines: [[LOC.hud.getReady, PAL.wht]], num: Math.ceil(t), f: Math.ceil(t) - t }); }
+  else if (mp && CR.pend && CR.pend.k !== "tape") { const rem = (CR.pend.at - S.steps) * STEP_DUR; if (rem > 0 && rem <= 3.4) L.push({ p: 80, lines: [[zKind()[CR.pend.k] || LOC.hud.kind.shift, PAL.wht]], num: Math.ceil(rem), f: Math.ceil(rem) - rem }); }
   else if (!mp && S.cyc && !S.boss && !S.bossSeq && !(S.wave && S.wave.phase === 0)) { const tgt = S.wave ? S.wave.end : S.shop ? S.shop.end : S.cyc.next * 16, rem = (tgt - S.steps) * STEP_DUR;
-    const lb = S.wave ? "ВСПЛЫТИЕ" : S.shop ? LOC.shop.closing : soloNextKind() === "shop" ? LOC.shop.next : "SHIFT";
+    const lb = S.wave ? LOC.hud.kind.surface : S.shop ? LOC.shop.closing : soloNextKind() === "shop" ? LOC.shop.next : LOC.hud.kind.shift;
     if (rem > 0 && rem <= 3.2) L.push({ p: 80, lines: [[lb, PAL.wht]], num: Math.ceil(rem), f: Math.ceil(rem) - rem }); }
   if (S.warn && !(mp && (CR.results || CR.defeat))) L.push({ p: 70, big: S.warn.txt, bc: S.real % 0.4 < 0.28 ? PAL.red : PAL.amb });
-  if (S.tapeMsg && S.real - S.tapeMsg.at < 1.8) { const a = S.real - S.tapeMsg.at; L.push({ p: 60, big: "▮▮ PAUSE", bc: PAL.yel, jit: a < 0.3, lines: [[S.tapeMsg.by ? "КАССЕТА: " + S.tapeMsg.by + " · ВРАГИ ЗАМЕРЛИ" : "КАССЕТА · ВРАГИ ЗАМЕРЛИ", PAL.wht]] }); }
+  if (S.tapeMsg && S.real - S.tapeMsg.at < 1.8) { const a = S.real - S.tapeMsg.at; L.push({ p: 60, big: "▮▮ PAUSE", bc: PAL.yel, jit: a < 0.3, lines: [[LOC.hud.tapeFrozen(S.tapeMsg.by), PAL.wht]] }); }
   const sc = shopIntroMsg(); if (sc) L.push(sc);
   if (S.banner) { const b = S.banner, t = b.t; L.push({ p: b.pri || 40, big: b.a, bc: b.col || css(S.pal[0]), lines: b.b ? [[b.b, PAL.wht]] : [], a: t < 0.15 ? t / 0.15 : t > 2.1 ? Math.max(0, (2.6 - t) / 0.5) : 1, jit: t < 0.4 }); }
   return L;
@@ -270,12 +270,12 @@ function hudPrompt(c) {
   const cx = uiCX(), y = uiCY() + 16, W = UI.W, maxW = W - 2 * (U_M + 90); let t = "", col = PAL.wht, bar = -1;
   if (NET.run && !CR.downed && !CR.dead && !CR.spec) {
     let best = null, bd = BALANCE.reviveRadius; for (const r of CR.rp.values()) if ((r.fl & 4) && !(r.fl & 32)) { const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < bd) { bd = d; best = r; } }
-    if (best) { const act = CR.rv && CR.rv[0] === best.id; if (act) { t = "ПОДНИМАЕШЬ " + pname(best.id); col = PAL.grnL; bar = CR.rv[1]; } else if (best.rvBy) { t = pname(best.rvBy) + " ✚ " + pname(best.id); col = PAL.gryL; } else { t = "[E] ПОДНЯТЬ " + pname(best.id); col = blinkOn() ? PAL.wht : PAL.grnL; } }
+    if (best) { const act = CR.rv && CR.rv[0] === best.id; if (act) { t = LOC.hud.reviving(pname(best.id)); col = PAL.grnL; bar = CR.rv[1]; } else if (best.rvBy) { t = pname(best.rvBy) + " ✚ " + pname(best.id); col = PAL.gryL; } else { t = LOC.hud.revivePrompt(pname(best.id)); col = blinkOn() ? PAL.wht : PAL.grnL; } }
   }
-  if (!t && NET.run && (CR.dead || CR.spec)) { const r = CR.rp.get(CR.specId); t = r ? "НАБЛЮДЕНИЕ: " + pname(r.id) + " · [ЛКМ] ДАЛЕЕ" : "НЕКОГО НАБЛЮДАТЬ"; col = PAL.gryL; }
+  if (!t && NET.run && (CR.dead || CR.spec)) { const r = CR.rp.get(CR.specId); t = r ? LOC.hud.spectating(pname(r.id)) : LOC.hud.spectateNone; col = PAL.gryL; }
   let yo = 0; if (!t && S.mode === "play") { const h = hudUseHint(c, cx, y, maxW); if (h) yo = h + 2; } // [E] goods / cassette hint (revive keeps priority)
-  if (!t && WP.rel > 0 && !S.hideVM) { t = "ПЕРЕЗАРЯДКА"; col = PAL.gryL; bar = 1 - WP.rel / WP.relDur; }
-  if (!t && S.mode === "play" && !IN.locked && !IN.touch && !window.__TEST && blinkOn()) { t = "КЛИКНИ, ЧТОБЫ ИГРАТЬ"; col = PAL.yel; }
+  if (!t && WP.rel > 0 && !S.hideVM) { t = LOC.hud.reloading; col = PAL.gryL; bar = 1 - WP.rel / WP.relDur; }
+  if (!t && S.mode === "play" && !IN.locked && !IN.touch && !window.__TEST && blinkOn()) { t = LOC.hud.clickToPlay; col = PAL.yel; }
   if (!t) return; const y2 = y + yo, ls = wrapSep(t, maxW, 2), yb = y2 + 9 * (ls.length - 1); // long names: second line, not "…"
   const w = Math.min(maxW, Math.max(...ls.map((l) => tw(l)))); ls.forEach((l, i) => txt(c, l, cx, y2 + i * 9, col, { al: 0.5, maxW }));
   if (bar >= 0) { const bw = 50; c.fillStyle = "#000"; c.fillRect(cx - bw / 2 - 1, yb + 9, bw + 2, 4); c.fillStyle = col; c.fillRect(cx - bw / 2, yb + 10, Math.round(bw * clamp(bar, 0, 1)), 2); }
@@ -300,7 +300,7 @@ function hudWorld(c) {
       const col = css(pcol(r.id));
       if (r.fl & 4) { const on = uiEdge(r.x, r.y + 1.0, r.z, 14, _hq), x = _hq[0], y = _hq[1];
         c.fillStyle = bl ? PAL.red : PAL.wht; c.fillRect(x - 3, y - 1, 7, 3); c.fillRect(x - 1, y - 3, 3, 7);
-        placeLbl(c, [{ t: pname(r.id) + " ☠" + (r.bleed | 0), col: PAL.red }, { t: Math.round(r.dist) + "М" + (r.rvBy ? " ✚" : ""), col: r.rvBy ? PAL.grnL : PAL.wht }], x, on ? y - 22 : y + 6, on ? [0, -10, 18] : [0, -24, 10, -34]);
+        placeLbl(c, [{ t: pname(r.id) + " ☠" + (r.bleed | 0), col: PAL.red }, { t: LOC.hud.km(Math.round(r.dist)) + (r.rvBy ? " ✚" : ""), col: r.rvBy ? PAL.grnL : PAL.wht }], x, on ? y - 22 : y + 6, on ? [0, -10, 18] : [0, -24, 10, -34]);
         continue; }
       if (r.dist < 60 && projUI(r.x, r.y + (r.fl & 2 ? 1.6 : 2.35), r.z, _hq)) {
         c.globalAlpha = r.los ? 1 : 0.5; const p = placeLbl(c, [{ t: pname(r.id), col }], _hq[0], _hq[1] - 10, [0, -9]);
@@ -311,7 +311,7 @@ function hudWorld(c) {
       const k = 1 - (pt - p.t) / (BALANCE.pingLife * 1000); if (k <= 0) continue; uiEdge(p.x, p.y + 0.4, p.z, 14, _hq);
       const x = Math.round(_hq[0]), y = Math.round(_hq[1]), col = css(pcol(p.p)), d = Math.round(Math.hypot(p.x - P.x, p.z - P.z));
       c.globalAlpha = Math.min(1, k * 3); c.fillStyle = col; c.fillRect(x - 1, y - 6, 2, 4); c.fillRect(x - 1, y, 2, 2);
-      placeLbl(c, [{ t: (p.k ? "⚠ " : "") + d + "М" + (p.p !== NET.id ? " " + pname(p.p) : ""), col }], x, y + 4, [0, 9, -18]); c.globalAlpha = 1;
+      placeLbl(c, [{ t: (p.k ? "⚠ " : "") + LOC.hud.km(d) + (p.p !== NET.id ? " " + pname(p.p) : ""), col }], x, y + 4, [0, 9, -18]); c.globalAlpha = 1;
     }
   }
   if (TAPE.on && projUI(TAPE.x, TAPE.y + 0.75, TAPE.z, _hq) && Math.hypot(TAPE.x - P.x, TAPE.z - P.z) < 18) { const x = Math.round(_hq[0]), y = Math.round(_hq[1]) + Math.round(Math.sin(S.real * 5) * 1.5);
@@ -324,8 +324,9 @@ function statRows(tb) {
   return room.pl.map((p) => { let r = tb ? tb.find((a) => a[0] === p.id) : null; if (p.id === NET.id) { const m = CR.ms; r = [p.id, m[0], m[1], m[2], m[3], m[8], m[5], m[7]]; } return { p, r: r || [p.id, 0, 0, 0, 0, 0, 0, 0] }; }).sort((a, b) => b.r[6] - a.r[6]);
 }
 function scoreTable(c, x, y, w, tb, rh) {
-  const cols = [["УБ", 1, 18], ["ПОМ", 2, 20], ["БОСС", 3, 30], ["ПОДН", 4, 26], ["DOWN", 5, 26], ["ОЧКИ", 6, 44]], fixed = cols.reduce((s, c2) => s + c2[2], 0) + 14, nameW = w - fixed - 4;
-  txt(c, "ИМЯ", x + 6, y, PAL.gry); let xx = x + w - 14; const xs = [];
+  const C = LOC.hud.cols, widths = C.map((l, i) => Math.max(i === 5 ? 44 : 20, tw(l) + 6)); // EN "REVIVE"/"BOSS" need more than the RU short forms
+  const cols = C.map((l, i) => [l, i + 1, widths[i]]), fixed = widths.reduce((s, x) => s + x, 0) + 14, nameW = w - fixed - 4;
+  txt(c, LOC.hud.colName, x + 6, y, PAL.gry); let xx = x + w - 14; const xs = [];
   for (let i = cols.length - 1; i >= 0; i--) { xs[i] = xx; txt(c, cols[i][0], xx, y, PAL.gry, { al: 1 }); xx -= cols[i][2]; }
   let yy = y + 10;
   for (const { p, r } of statRows(tb)) {
@@ -341,26 +342,27 @@ function scoreTable(c, x, y, w, tb, rh) {
 function hudTable(c) {
   const W = UI.W, H = UI.H, m = U_M, room = NET.room, n = room ? room.pl.length : 1, rh = H >= 240 ? 12 : 11, pw = Math.round(Math.min(W - 2 * m - 6, 380));
   c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(0, 0, W, H);
-  const ph = 22 + 12 + 10 + n * rh + 6, y = Math.round((H - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, "ТАБЛИЦА · ЦИКЛ " + (CR.loop + 1));
-  txt(c, tc(S.time) + " · КОМАНДА " + (CR.ts | 0) + " · ВРАГОВ " + (CR.ne | 0), p.x, p.y, PAL.gryL, { maxW: p.w });
+  const ph = 22 + 12 + 10 + n * rh + 6, y = Math.round((H - ph) / 2), p = panel(c, (W - pw) / 2, y, pw, ph, LOC.hud.tableTitle(CR.loop + 1));
+  txt(c, LOC.hud.summary(tc(S.time), CR.ts | 0, CR.ne | 0), p.x, p.y, PAL.gryL, { maxW: p.w });
   scoreTable(c, p.x, p.y + 12, p.w, CR.tb, rh);
 }
 function hudSoloTable(c) {
-  const W = UI.W, H = UI.H, m = U_M, pw = Math.round(Math.min(W - 2 * m - 6, 260)), rows = [["ОЧКИ", S.score], ["УБИЙСТВ", S.kills], ["КОМБО (МАКС.)", "×" + S.maxCombo], ["ВРЕМЯ", tc(S.time)], ["ЦИКЛ", S.loop + 1], ["ЗОНА", S.L ? S.L.th.name : "—"], ["РЕКОРД", bestScore()]];
+  const W = UI.W, H = UI.H, m = U_M, pw = Math.round(Math.min(W - 2 * m - 6, 260)), R = LOC.hud.soloRows,
+    rows = [[R[0], S.score], [R[1], S.kills], [R[2], "×" + S.maxCombo], [R[3], tc(S.time)], [R[4], S.loop + 1], [R[5], S.L ? themeName(S.L.th) : "—"], [R[6], bestScore()]];
   c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(0, 0, W, H);
-  const ph = 22 + rows.length * 10 + 6, p = panel(c, (W - pw) / 2, Math.round((H - ph) / 2), pw, ph, "ЗАПИСЬ · СВОДКА");
+  const ph = 22 + rows.length * 10 + 6, p = panel(c, (W - pw) / 2, Math.round((H - ph) / 2), pw, ph, LOC.hud.soloTitle);
   rows.forEach(([k, v], i) => { txt(c, k, p.x, p.y + i * 10, PAL.gry); txt(c, String(v), p.r, p.y + i * 10, PAL.wht, { al: 1, maxW: p.w - 90 }); });
 }
 function hudResults(c, fin) {
   const W = UI.W, H = UI.H, m = U_M, vic = !!CR.results, room = NET.room, n = room ? room.pl.length : 1, rh = H >= 240 ? 12 : 11, pw = Math.round(Math.min(W - 2 * m - 6, 380)), now = sNow(), bl = blinkOn();
   c.fillStyle = "rgba(0,0,0,0.7)"; c.fillRect(0, 0, W, H); osdCorners(c, vic ? "play" : "stop");
   const ph = Math.min(H - 2 * m - 24, 22 + 12 + 10 + n * rh + 6 + 22), y = Math.round((H - ph) / 2);
-  const p = panel(c, (W - pw) / 2, y, pw, ph, vic ? "ЦИКЛ " + (fin.loop + 1) + " ПРОЙДЕН" : "КОМАНДА ПАЛА", { accent: vic ? PAL.yel : PAL.red });
-  txt(c, (vic ? bossName() + " УНИЧТОЖЕН" : "ВСЕ DOWNED · ЦИКЛ " + (fin.loop + 1)) + " · КОМАНДА " + (fin.ts | 0), p.x, p.y, vic ? PAL.grnL : PAL.amb, { maxW: p.w });
+  const p = panel(c, (W - pw) / 2, y, pw, ph, vic ? LOC.hud.resultsTitle(fin.loop + 1) : LOC.hud.wipeTitle, { accent: vic ? PAL.yel : PAL.red });
+  txt(c, (vic ? LOC.hud.bossDestroyed(bossName()) : LOC.hud.allDowned(fin.loop + 1)) + " · " + LOC.hud.team(fin.ts | 0), p.x, p.y, vic ? PAL.grnL : PAL.amb, { maxW: p.w });
   scoreTable(c, p.x, p.y + 12, p.w, fin.st || CR.tb, rh);
   const left = Math.max(0, Math.ceil((fin.u - now) / 1000)), act = (room ? room.pl.filter((q) => q.cn && !q.sp) : []).length || 1, voted = CR.votes.has(NET.id);
-  txt(c, (vic ? "СЛЕДУЮЩИЙ ЦИКЛ (СЛОЖНЕЕ) ЧЕРЕЗ " : "ПЕРЕЗАПУСК ЧЕРЕЗ ") + left + " С", p.x, p.b - 17, PAL.wht, { maxW: p.w });
-  txt(c, "ГОТОВЫ " + CR.votes.size + "/" + act + (voted ? " · ЖДЁМ КОМАНДУ" : vic && NET.host ? " · [ENTER] ПРОДОЛЖИТЬ СЕЙЧАС" : " · [ENTER] ГОТОВ"), p.x, p.b - 7, voted ? PAL.grnL : bl ? PAL.yel : PAL.wht, { maxW: p.w });
+  txt(c, vic ? LOC.hud.nextCycle(left) : LOC.hud.restart(left), p.x, p.b - 17, PAL.wht, { maxW: p.w });
+  txt(c, LOC.hud.ready(CR.votes.size, act) + (voted ? LOC.hud.waitTeam : vic && NET.host ? LOC.hud.continueNow : LOC.hud.enterReady), p.x, p.b - 7, voted ? PAL.grnL : bl ? PAL.yel : PAL.wht, { maxW: p.w });
 }
 // OSD corners for HUD overlays (no hint line)
 function osdCorners(c, mode) { const m = U_M; if (mode === "stop") txt(c, "■ STOP", m, m, PAL.red); else txt(c, "▶ PLAY", m, m, PAL.wht); txt(c, "SP " + tc(S.real), UI.W - m, m, PAL.wht, { al: 1 }); reserve(m, m - 1, 60, 9); reserve(UI.W - m - 70, m - 1, 70, 9); }
@@ -368,10 +370,10 @@ function osdCorners(c, mode) { const m = U_M; if (mode === "stop") txt(c, "■ S
 function hudVictory(c) {
   const v = S.victory; if (!v || NET.run) return false; const a = S.real - v.at; if (a > 6.5) { S.victory = null; return false; }
   const W = UI.W, m = U_M, pw = Math.round(Math.min(W - 2 * (m + 4), 280)), ph = 22 + 4 * 9 + 6, y = Math.round(Math.max(m + 44, UI.H * 0.18));
-  const p = panel(c, (W - pw) / 2, y, pw, ph, "ЦИКЛ " + v.loop + " ПРОЙДЕН", { accent: PAL.yel });
-  txt(c, bossName() + " УНИЧТОЖЕН", W / 2, p.y, PAL.grnL, { al: 0.5, maxW: p.w });
-  txt(c, "ОЧКИ " + S.score + " · УБИЙСТВ " + S.kills + " · " + tc(S.time), W / 2, p.y + 9, PAL.wht, { al: 0.5, maxW: p.w });
-  txt(c, "ЦИКЛ " + (v.loop + 1) + " — ВРАГИ СИЛЬНЕЕ", W / 2, p.y + 18, blinkOn() ? PAL.yel : PAL.amb, { al: 0.5, maxW: p.w });
-  txt(c, LOC.coin + " " + coinsGet() + " · +" + BALANCE.coins.boss + " ЗА " + bossName(), W / 2, p.y + 27, PAL.yel, { al: 0.5, maxW: p.w });
+  const p = panel(c, (W - pw) / 2, y, pw, ph, LOC.hud.victoryTitle(v.loop), { accent: PAL.yel });
+  txt(c, LOC.hud.bossDestroyed(bossName()), W / 2, p.y, PAL.grnL, { al: 0.5, maxW: p.w });
+  txt(c, LOC.hud.victoryStats(S.score, S.kills, tc(S.time)), W / 2, p.y + 9, PAL.wht, { al: 0.5, maxW: p.w });
+  txt(c, LOC.hud.victoryNext(v.loop + 1), W / 2, p.y + 18, blinkOn() ? PAL.yel : PAL.amb, { al: 0.5, maxW: p.w });
+  txt(c, LOC.hud.victoryCoins(coinsGet(), BALANCE.coins.boss, bossName()), W / 2, p.y + 27, PAL.yel, { al: 0.5, maxW: p.w });
   return true;
 }

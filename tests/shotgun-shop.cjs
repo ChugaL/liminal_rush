@@ -134,6 +134,6 @@ test("shop layout provides an accessible shotgun counter and renders its model",
   const model = geometry.slice(geometry.indexOf("function buildShotgunHandModel("), geometry.indexOf("GEN.shop ="));
   const boxes = [], context = vm.createContext({ SHOP_RAILC: [], O: name => ({ name }), m4: { create: () => ({}), fromTY: () => ({}), scale() {}, rotX() {} }, mb: { box: (...args) => boxes.push(args), withXf: (m, fn) => fn() } });
   vm.runInContext(model + '\nbuildShopItem(mb, "shotgun", 34, 0.95, 26.5);', context);
-  assert.equal(boxes.length, 13);
+  assert.equal(boxes.length, 26); // v2.3: side-loading magazine, shell rack and pump details
   for (const b of boxes) for (let i = 0; i < 3; i++) assert.ok(b[i] < b[i + 3]);
 });

@@ -2,14 +2,14 @@
 // persistence, the ПЕРСОНАЖ screen (main menu + lobby) layout, the low-poly player model (colours, poses, budget), and
 // remote players in a real co-op run (normal zone, underwater, flood, firing, hit, DOWNED). Needs the server (PORT, LR_DEBUG=1).
 import { createRequire } from "module";
-import { execFileSync } from "child_process";
+import fs from "node:fs";
 import { createBot, sleep } from "./botlib.mjs";
 import { launch, mkPage, check, press, pressWhen, waitScr, uiCreate, hasItem, lobby } from "./uilib.mjs";
 const G = createRequire(import.meta.url)("../server/shared.js");
 const PORT = process.env.PORT || 8099, WS = `ws://localhost:${PORT}/ws`, DIR = "/data/liminal_rush/shots/look";
 const res = []; const ok = (c, m) => { res.push(!!c); console.log((c ? "PASS " : "FAIL ") + m); if (!c) process.exitCode = 1; };
 const J = (v) => JSON.stringify(v);
-execFileSync("mkdir", ["-p", DIR]);
+fs.mkdirSync(DIR, { recursive: true }); // portable (the old "mkdir -p" only worked on POSIX)
 // ================= A) palette + assignment rules (shared code, same as server and client) =================
 const NG = G.PCOLORS.length, NB = G.BODY_COLORS.length, NV = G.HEAD_NAMES.length;
 { let mn = 9, pr = ""; for (let i = 0; i < NG; i++) for (let j = i + 1; j < NG; j++) { const d = G.lookDist(G.PCOLORS[i], G.PCOLORS[j]); if (d < mn) { mn = d; pr = G.PCOLOR_NAMES[i] + "/" + G.PCOLOR_NAMES[j]; } }
@@ -54,7 +54,7 @@ const browser = await launch(); const errs = [];
 const ctx = await browser.newContext({ viewport: { width: 800, height: 450 } });
 const page = await ctx.newPage(); page.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !/WebGL|GPU stall|Automatic fallback|swiftshader|AudioContext|ERR_CONNECTION_REFUSED|WebSocket connection/i.test(m.text())) errs.push(m.type() + ": " + m.text().slice(0, 300)); });
 page.on("pageerror", (e) => errs.push("PAGEERROR: " + e.message));
-const boot = async () => { await page.goto(`http://localhost:${PORT}/?test`); await page.waitForFunction(() => window.G && window.G.ui && window.G.ui.scr === "main", null, { timeout: 15000 }); await sleep(300); };
+const boot = async () => { await page.goto(`http://localhost:${PORT}/?test&lang=ru`); await page.waitForFunction(() => window.G && window.G.ui && window.G.ui.scr === "main", null, { timeout: 15000 }); await sleep(300); };
 await boot(); await page.evaluate("localStorage.removeItem('lr_look'); sessionStorage.setItem('lr_f11', '1')"); await boot();
 const ev = async (c) => { const r = await page.evaluate(c); return typeof r === "string" && /^[\[{]/.test(r) ? JSON.parse(r) : r; };
 const ch = () => ev("JSON.stringify(G.char.get())");
@@ -130,10 +130,11 @@ b2.send({ t: "dbg", cmd: "hurt", a: 5 }); await sleep(90); await page.screenshot
 await dbg("godall", { on: false }); b2.send({ t: "dbg", cmd: "down" }); await sleep(1200); await page.screenshot({ path: `${DIR}/run_downed.png` });
 { const r = await ev("JSON.stringify([...G.net.CR.rp.values()].map((r) => [r.id, r.fl]))"); ok(r.some((x) => x[0] === b2.id && x[1] & 4), "DOWNED remote flagged + drawn lying with beacon"); }
 await dbg("godall", { on: true }); await sleep(4500); // revive by the idle bot? not needed: just wait, then go underwater
-await dbg("zone", { ti: 6 }); { const t0 = Date.now(); while (Date.now() - t0 < 15000 && (await ev("G.S.L.ti")) !== 6) await sleep(300); }
-ok((await ev("G.S.L.ti")) === 6, "zone changed to THE DEEP"); await sleep(800);
+// the server ignores "zone" while a wave / pending change is running: re-send until the zone really lands
+const wantZone = async (ti) => { const t0 = Date.now(); while (Date.now() - t0 < 30000 && (await ev("G.S.L.ti")) !== ti) { await dbg("zone", { ti }); await sleep(500); } return (await ev("G.S.L.ti")) === ti; };
+ok(await wantZone(6), "zone changed to THE DEEP"); await sleep(800);
 await place("underwater");
-await dbg("zone", { ti: 0 }); { const t0 = Date.now(); while (Date.now() - t0 < 15000 && (await ev("G.S.L.ti")) !== 0) await sleep(300); } await sleep(800);
+await wantZone(0); await sleep(800);
 await dbg("wave"); { const t0 = Date.now(); while (Date.now() - t0 < 25000 && (await ev("G.water.info().floodY")) < 0.8 && (await ev("G.S.L.ti")) !== 6) await sleep(400); }
 await place("flood");
 ok(errs.length === 0, "no console errors (" + errs.length + ")"); if (errs.length) console.log(errs.slice(0, 10).join("\n"));

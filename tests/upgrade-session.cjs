@@ -9,7 +9,7 @@ const { test } = require("node:test");
 const read = (name) => fs.readFileSync(path.join(__dirname, "..", "src", name), "utf8");
 const main = read("13_main.js");
 const flow = main.slice(main.indexOf("function pauseGame("), main.indexOf("function applySettings("));
-const sources = [read("00_config.js"), read("12_game.js"), read("14_net.js"), flow].join("\n");
+const sources = [read("00_config.js"), read("00_lang.js"), read("12_game.js"), read("14_net.js"), flow].join("\n");
 
 function session(storage = new Map(), broken = false) {
   const context = vm.createContext({
@@ -25,6 +25,7 @@ function session(storage = new Map(), broken = false) {
     document: { pointerLockElement: null },
   });
   vm.runInContext(sources + `
+    langSync("ru");
     const IN = { keys: new Set(), mouse: false }, EN = [], WP = {}, SHOP = {};
     const P = {}, AUDIO = { init() {}, ok() { return false; }, pauseFx() {} };
     const TAU = Math.PI * 2;

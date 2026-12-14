@@ -4,6 +4,7 @@
 import fs from "fs"; import path from "path"; import { fileURLToPath } from "url";
 import { sleep } from "./botlib.mjs";
 import { launch, mkPage as mkP, uiCreate, uiJoin, pressWhen, check, texts } from "./uilib.mjs";
+process.env.LR_LANG = process.env.LR_LANG || "ru";
 const PORT = process.env.PORT || 8099, HTTP = `http://localhost:${PORT}/?test`;
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "shots", "cass"); fs.mkdirSync(OUT, { recursive: true });
 let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) { fails++; process.exitCode = 1; } };

@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { launch, mkPage, uiCreate, pressWhen } from "./uilib.mjs";
 
+process.env.LR_LANG = process.env.LR_LANG || "ru";
 const port = process.env.PORT || "8198";
 const server = spawn(process.execPath, ["server.js"], {
   cwd: new URL("..", import.meta.url), windowsHide: true,

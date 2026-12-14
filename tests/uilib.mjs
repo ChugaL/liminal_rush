@@ -11,6 +11,9 @@ export async function mkPage(browser, url, vp, tag, errs) {
   const p = await browser.newPage({ viewport: vp || { width: 800, height: 450 } });
   p.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !IGNORE.test(m.text())) errs.push(tag + " " + m.type() + ": " + m.text().slice(0, 300)); });
   p.on("pageerror", (e) => errs.push(tag + " PAGEERROR: " + e.message + " " + (e.stack || "").slice(0, 300)));
+  // LR_LANG=ru boots the page in Russian: the suites written against the original 1.x copy keep working,
+  // while EN (the default) is covered by ui_screens / ui_text_fit / locale
+  if (process.env.LR_LANG) await p.addInitScript((lang) => { try { const s = JSON.parse(localStorage.getItem("lr_settings") || "{}"); s.lang = lang; localStorage.setItem("lr_settings", JSON.stringify(s)); } catch (e) {} }, process.env.LR_LANG);
   await p.goto(url); await p.waitForFunction(() => window.G && window.G.ui && window.G.ui.scr === "main" || (window.G && window.G.ui && window.G.ui.scr === "join"), null, { timeout: 15000 }); await sleep(300); return p;
 }
 const J = (v) => JSON.stringify(v);

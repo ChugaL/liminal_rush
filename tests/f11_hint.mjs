@@ -3,7 +3,7 @@
 // Covers: solo start, no repeat after menu / reload, Esc + click consumption, fullscreen, lobby (create), room join, mid-run join.
 import { sleep } from "./botlib.mjs";
 import { launch, IGNORE, uiCreate, uiJoin, pressWhen, check, waitScr } from "./uilib.mjs";
-const PORT = process.env.PORT || 8099, URL = `http://localhost:${PORT}/?test`;
+const PORT = process.env.PORT || 8099, URL = `http://localhost:${PORT}/?test&lang=ru`; // RU copy is what this suite reads
 const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) process.exitCode = 1; };
 const browser = await launch(); const errs = [], VP = { width: 960, height: 540 }, BIG = { width: 1920, height: 1080 };
 const shot = (p, n) => p.screenshot({ path: `/data/liminal_rush/shots/ui/f11_${n}.png` });
@@ -24,7 +24,8 @@ await A.evaluate("G.auto()"); await pressWhen(A, "mSolo"); await sleep(250);
 const a0 = await f(A); ok(a0.st === "armed" && a0.why === "sp", "solo start arms the hint (" + a0.st + "/" + a0.why + ")");
 const a1 = await waitShown(A); ok(a1.st === "on" && a1.shown === 1 && !a1.fs, "hint visible in solo (" + JSON.stringify({ x: a1.x, y: a1.y, w: a1.w, h: a1.h, compact: a1.compact }) + ")");
 await clean(A, "solo + hint"); await shot(A, "01_solo");
-const txt = JSON.parse(await A.evaluate("JSON.stringify(G.ui.texts())")); ok(txt.some((t) => /F11/.test(t)) && txt.some((t) => /ПОЛНОЭКРАННЫЙ/.test(t)), "texts: PRESS F11 / ВКЛЮЧИТЕ ПОЛНОЭКРАННЫЙ РЕЖИМ");
+const typed = await A.waitForFunction(() => G.ui.texts().some((t) => /F11/.test(t)) && G.ui.texts().some((t) => /ПОЛНОЭКРАННЫЙ/.test(t)), null, { timeout: 4000 }).then(() => true, () => false);
+ok(typed, "texts: PRESS F11 / ВКЛЮЧИТЕ ПОЛНОЭКРАННЫЙ РЕЖИМ");
 await A.bringToFront(); await A.keyboard.press("Enter"); const a2 = await waitGone(A); ok(a2.st === "done" && a2.how === "key", "Enter closes the hint (" + a2.how + ")");
 ok(await A.evaluate("G.S.mode === 'play' && !G.ui.scr"), "Enter was consumed (still playing, no menu)");
 // 2) no repeat: back to the menu + new solo game, then a reload in the same session

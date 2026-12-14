@@ -121,7 +121,7 @@ function shopFrame() {
   const a = shopActive(); if (!a) { if (SHOP.wasIn && !NET.run) SHOP.wasIn = false; return; }
   const left = shopLeft(), sec = Math.ceil(left - 1e-3);
   if (sec !== SHOP.lastSec) { if (SHOP.lastSec >= 0 && sec <= 5 && sec >= 1) AUDIO.shopTick(false); if (SHOP.lastSec > 0 && sec === 0) AUDIO.shopTick(true); SHOP.lastSec = sec; }
-  if (!SHOP.closingSaid && left <= 10 && left > 0) { SHOP.closingSaid = true; hudFeed(LOC.shop.closing + " · 10 С", PAL.amb); }
+  if (!SHOP.closingSaid && left <= 10 && left > 0) { SHOP.closingSaid = true; hudFeed(LOC.shop.closingLeft(10), PAL.amb); }
 }
 // ---------- HUD pieces ----------
 // 11x9 pixel shop icon: a cash register with a coin slot (used on the timer, the intro card and the SHIFT label)
@@ -135,7 +135,7 @@ function hudShopTimer(c) {
   // centred between what the corners actually show: TL score (x2), TR time (+ net bars) / kills or team score / coins
   const tm = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"), col = hot ? (bl ? PAL.red : PAL.wht) : PAL.yel;
   const lx = m + Math.max(tw("▮▮ PAUSE 0.0"), tw(String(S.score | 0).padStart(7, "0"), 2)) + 6;
-  const rw = Math.max(tw("▶ " + tc(S.time)) + (NET.run ? 30 : 0), tw(NET.run ? "КОМАНДА " + String(CR.ts | 0).padStart(7, "0") : "УБИЙСТВ " + S.kills), tw(LOC.coin + " " + coinsGet()));
+  const rw = Math.max(tw("▶ " + tc(S.time)) + (NET.run ? 30 : 0), tw(NET.run ? LOC.hud.team(String(CR.ts | 0).padStart(7, "0")) : LOC.hud.kills(S.kills)), tw(LOC.coin + " " + coinsGet()));
   const half = Math.min(W / 2 - lx, W - m - rw - 6 - W / 2), opts = [[LOC.shop.timer + " · " + tm, 2], [tm, 2], [LOC.shop.timer + " · " + tm, 1], [tm, 1]];
   let t = opts[3][0], s = 1; for (const o of opts) if ((tw(o[0], o[1]) + (o[1] === 2 ? 20 : 17)) / 2 <= half) { t = o[0]; s = o[1]; break; }
   const w = tw(t, s), bw = w + (s === 2 ? 20 : 17), x = Math.round(W / 2 - bw / 2), bh = s === 2 ? 19 : 12;

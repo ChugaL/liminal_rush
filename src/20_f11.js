@@ -5,7 +5,7 @@
 // widget, text box and the crosshair, and its text boxes are registered, so uiCheck() validates it too.
 // Dismiss: F11 / Enter / Escape / click (the key or click is consumed), auto-hides after ~9 s.
 const F11 = { st: "off", t: 0, armT: 0, waitT: 0, why: "", x: 0, y: 0, w: 0, h: 0, compact: false, shown: 0, how: "", closedAt: 0, moves: 0 };
-const F11_KEY = "lr_f11", F11_L1 = "PRESS F11", F11_L2 = "ВКЛЮЧИТЕ ПОЛНОЭКРАННЫЙ РЕЖИМ", F11_L3 = "ENTER · ESC · КЛИК — СКРЫТЬ", F11_C = "PRESS F11 · ВКЛЮЧИТЕ ПОЛНОЭКРАННЫЙ РЕЖИМ";
+const F11_KEY = "lr_f11"; // copy: LOC.f11
 const F11_IN = 0.2, F11_OUT = 0.42, F11_LIFE = 9.5, _f11offs = [0, 0, 0, 0, 0, 0, 0];
 function isFullscreen() {
   try { if (document.fullscreenElement || document.webkitFullscreenElement) return true; if (matchMedia("(display-mode: fullscreen)").matches) return true; } catch (e) {}
@@ -36,7 +36,7 @@ function f11Free(o, x, y, w, h) { for (let i = 0; i < o.length; i += 4) if (x < 
 function f11Place() {
   const o = f11Obstacles(), W = UI.W, H = UI.H, m = U_M, play = !UI.scr && S.mode !== "menu" && S.mode !== "lobby";
   for (const compact of [false, true]) {
-    const w = compact ? Math.min(W - 2 * m, tw(F11_C) + 30) : Math.min(W - 2 * m, 232), h = compact ? 15 : 46, pref = play ? Math.round(H * 0.64) : Math.round(H * 0.8);
+    const w = compact ? Math.min(W - 2 * m, tw(LOC.f11.compact) + 30) : Math.min(W - 2 * m, 232), h = compact ? 15 : 46, pref = play ? Math.round(H * 0.64) : Math.round(H * 0.8);
     const xs = [(W - w) >> 1, m, W - m - w - 3];
     for (let d = 0; d < H; d += 2) for (const sg of [1, -1]) { const y = pref + sg * d - (h >> 1); if (y < m || y + h + 3 > H - m) continue;
       for (const x of xs) if (f11Free(o, x, y, w + 3, h + 3)) { F11.x = x; F11.y = y; F11.w = w; F11.h = h; F11.compact = compact; return true; } if (!d) break; }
@@ -92,14 +92,15 @@ function f11Draw(c) {
   const bl = Math.floor(now / 450) % 2 === 0, te = out ? 99 : Math.max(0, e - 0.15);
   if (F11.compact) {
     f11Key(c, x + 6, F11.y - 2, bl); const n = Math.floor(te * 55);
-    f11Text(c, F11_C, x + 42, F11.y + 4, 1, PAL.yel, n, glitch, fr);
+    f11Text(c, LOC.f11.compact, x + 42, F11.y + 4, 1, PAL.yel, n, glitch, fr);
   } else {
     f11Key(c, x + 9, F11.y + 13, bl);
-    const n1 = Math.floor(te * 40), n2 = Math.floor(Math.max(0, te - F11_L1.length / 40) * 70), n3 = Math.floor(Math.max(0, te - F11_L1.length / 40 - F11_L2.length / 70) * 80), tx = x + 48;
-    f11Text(c, F11_L1, tx, F11.y + 6, 2, PAL.yel, n1, glitch, fr);
-    f11Text(c, F11_L2, tx, F11.y + 24, 1, PAL.wht, n2, glitch * 0.6, fr);
-    f11Text(c, F11_L3, tx, F11.y + 34, 1, PAL.gry, n3, 0, fr);
-    const cur = n1 < F11_L1.length ? [tx + tw(F11_L1.slice(0, n1), 2) + 2, F11.y + 6, 10, 14] : n2 < F11_L2.length ? [tx + tw(F11_L2.slice(0, n2)) + 1, F11.y + 24, 5, 7] : null;
+    const L1 = LOC.f11.l1, L2 = LOC.f11.l2, L3 = LOC.f11.l3;
+    const n1 = Math.floor(te * 40), n2 = Math.floor(Math.max(0, te - L1.length / 40) * 70), n3 = Math.floor(Math.max(0, te - L1.length / 40 - L2.length / 70) * 80), tx = x + 48;
+    f11Text(c, L1, tx, F11.y + 6, 2, PAL.yel, n1, glitch, fr);
+    f11Text(c, L2, tx, F11.y + 24, 1, PAL.wht, n2, glitch * 0.6, fr);
+    f11Text(c, L3, tx, F11.y + 34, 1, PAL.gry, n3, 0, fr);
+    const cur = n1 < L1.length ? [tx + tw(L1.slice(0, n1), 2) + 2, F11.y + 6, 10, 14] : n2 < L2.length ? [tx + tw(L2.slice(0, n2)) + 1, F11.y + 24, 5, 7] : null;
     if (cur && bl) { c.fillStyle = PAL.amb; c.fillRect(cur[0], cur[1], cur[2], cur[3]); }
   }
   // scanlines, a rolling tracking bar and grain inside the slab

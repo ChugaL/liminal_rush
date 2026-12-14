@@ -26,7 +26,8 @@ function game() {
     addEventListener: (type, fn) => register(listeners, type, fn),
   });
   const player = read("08_player.js"), main = read("13_main.js"), screens = read("17_screens.js");
-  vm.runInContext(`
+  vm.runInContext(read("00_lang.js") + `
+    langSync("ru");
     const S = { mode: "play", L: { ti: 0 }, god: false, noSpawn: false, real: 0, ti: 0, steps: 100, fps: 60, hideVM: false,
       cyc: { next: 10, count: 0 }, wave: null, bossSeq: null, boss: null, shop: null };
     const P = { dead: false }, NET = { on: false, run: false, debug: false, dbgState: null, ws: null, recon: null };

@@ -12,6 +12,7 @@ function api(over = {}) {
     SETTINGS: { touchSens: over.touchSens || 1, touchScale: over.scale || 1 },
     TOUCH: { safe: over.safe || { l: 0, r: 0, t: 0, b: 0 } },
     UI: { W: over.W || 422, H: over.H || 195 },
+    LOC: { touch: { fire: "FIRE", jump: "JUMP", slide: "SLIDE", swap: "SWAP", gren: "GREN", auto: "AUTO" } },
   };
   vm.createContext(ctx);
   const src = fs.readFileSync(path.join(__dirname, "../src/26_touch.js"), "utf8");

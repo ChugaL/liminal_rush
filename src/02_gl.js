@@ -6,7 +6,7 @@ function initGL() {
   // Playwright screenshots capture the composed page; keeping the drawing
   // buffer alive is unnecessary and is very expensive under SwiftShader.
   gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
-  if (!gl) throw new Error("WebGL2 не поддерживается этим браузером");
+  if (!gl) throw new Error(LOC.boot.webgl);
   HAS_FLOAT_RT = !!gl.getExtension("EXT_color_buffer_float");
 }
 function compileShader(type, src) {

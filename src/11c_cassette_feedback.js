@@ -20,10 +20,10 @@ function drawCassPauseHud(c) {
   if (f.hit) col = PAL.red;
   c.fillStyle = "rgba(0,0,0,0.85)"; c.fillRect(x - 3, y - 3, w + 6, 38);
   c.fillStyle = col; c.fillRect(x - 3, y - 3, 2, 38);
-  const title = f.active ? "НЕ ДВИГАТЬСЯ · " + f.left.toFixed(1) + " С" : "ЗАМРИ ЧЕРЕЗ " + f.left.toFixed(1) + " С";
-  let state = "ОСТАНОВИСЬ ДО ПРОВЕРКИ";
-  if (f.active) state = f.moving ? "ДВИЖЕНИЕ - ОПАСНО" : "СТОИШЬ - БЕЗОПАСНО";
-  if (f.hit) state = "УРОН ЗА ДВИЖЕНИЕ";
+  const H = LOC.cassHud, title = f.active ? H.active(f.left.toFixed(1)) : H.freezeIn(f.left.toFixed(1));
+  let state = H.wait;
+  if (f.active) state = f.moving ? H.moving : H.still;
+  if (f.hit) state = H.hit;
   txt(c, title, UI.W / 2, y, col, { al: 0.5, maxW: w });
   txt(c, state, UI.W / 2, y + 11, col, { al: 0.5, maxW: w });
   c.fillStyle = PAL.gryD; c.fillRect(x, y + 26, w, 3);

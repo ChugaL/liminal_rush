@@ -6,7 +6,8 @@ import { launch, mkPage, uiCreate, pressWhen, waitScr, check } from "./uilib.mjs
 import { createBot, sleep } from "./botlib.mjs";
 import { createRequire } from "module";
 const G = createRequire(import.meta.url)("../server/shared.js");
-const PORT = process.env.PORT || 8099, WS = "ws://localhost:" + PORT + "/ws", URL = "http://localhost:" + PORT + "/?test";
+process.env.LR_LANG = process.env.LR_LANG || "ru"; // RU labels: this suite reads the original Russian copy
+const PORT = process.env.PORT || 8099, WS = "ws://localhost:" + PORT + "/ws", URL = "http://localhost:" + PORT + "/?test&lang=ru";
 const T = G.BALANCE.items.token, SALE = Math.round(T.price * (1 - G.BALANCE.shop.sale)), TS = G.BALANCE.shopSlots.indexOf("token");
 const res = []; const ok = (c, m) => { res.push([!!c, m]); console.log((c ? "PASS " : "FAIL ") + m); };
 const until = async (f, ms = 8000, step = 60) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true; } catch (e) {} await sleep(step); } return false; };
