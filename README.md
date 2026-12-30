@@ -1,108 +1,108 @@
 # LIMINAL//RUSH
 
-**Текущая версия: 2.4.0.** Последние изменения - в [CHANGELOG.md](CHANGELOG.md).
+**Current version: 2.4.0.** Latest changes are in [CHANGELOG.md](CHANGELOG.md).
 
-Браузерный ретро-шутер в стиле PS1 и Backrooms. Одиночный режим — один файл `index.html` без движка, ассетов и интернета. Графика, текстуры и музыка генерируются процедурно (WebGL2 + Web Audio).
+A browser retro shooter in PS1 and Backrooms style. Single-player is a single `index.html` file with no engine, assets, or internet. Graphics, textures, and music are generated procedurally (WebGL2 + Web Audio).
 
-**v2:** добавлен кооператив PvE до 5 игроков. Сервер авторитарный, написан на Node.js и WebSocket. Соло по-прежнему работает без сервера.
+**v2:** PvE co-op for up to 5 players added. The server is authoritative, written in Node.js and WebSocket. Solo still works without a server.
 
-**v3:** все интерфейсы переделаны в стиле PS1 / CRT / VHS (пиксельный шрифт, OSD видеокассеты, сканлайны, шум, рамки с фасками, звуки навигации). Добавлена новая механика **«Потерянная кассета»** (соло и кооп).
+**v3:** all interfaces redesigned in PS1 / CRT / VHS style (pixel font, VHS cassette OSD, scanlines, noise, beveled frames, navigation sounds). New **LOST TAPE** mechanic added (solo and co-op).
 
-**v4:** настройка внешности персонажа (костюм, цвет подсветки, голова), новая low-poly модель игрока, переработанный внешний вид трёх видов врагов и адаптивная музыка по зонам. Протокол — 4.
+**v4:** character appearance customization (suit, highlight color, head), new low-poly player model, redesigned look of three enemy types, adaptive zone music. Protocol — 4.
 
-**v1.3:** личные монеты и ретро-**МАГАЗИН** (лобби, отсчёт перед сменой зоны, итоги/поражение/экран смерти) с двумя предметами на один забег — **NEON RAIL** и **STATIC GRENADE**; баланс кооператива на 3–5 игроков (меньше HP/урона врагов и HP BONE ARCHON, подъём 2 с, кровопотеря 30 с); тёмные зоны стали чуть светлее. Протокол — 5.
+**v1.3:** personal coins and a retro **SHOP** (lobby, countdown before zone change, results/defeat/death screen) with two items per run — **NEON RAIL** and **STATIC GRENADE**; co-op balance for 3–5 players (less enemy HP/damage and BONE ARCHON HP, revive 2 s, blood loss 30 s); dark zones became slightly brighter. Protocol — 5.
 
-**v1.4:** магазин стал отдельной зоной забега — **LEVEL SHOP** (примерно раз в 5 смен зоны, 30 секунд, ночной супермаркет). Коины действуют только в одном забеге. Все взаимодействия — взглядом и **E**: товары, LOST TAPE (автоподбора больше нет), подъём союзника (удержание E, как раньше). Новые товары — БРОНЕЖИЛЕТ, ВТОРОЙ ДУБЛЬ, МИНДАЛЬНАЯ ВОДА; НЕОН-РЕЛЬСОТРОН усилен. Строки магазина вынесены в `src/00_lang.js`. Протокол — 6.
+**v1.4:** the shop became a separate run zone — **LEVEL SHOP** (roughly every 5 zone changes, 30 seconds, night supermarket). Coins are active only within a single run. All interactions are by looking and pressing **E**: goods, LOST TAPE (no more auto-pickup), reviving an ally (hold E, as before). New goods — ARMOR VEST, SECOND WIND, ALMOND WATER; NEON RAILGUN buffed. Shop strings moved to `src/00_lang.js`. Protocol — 6.
 
-**v1.4.1:** исправления — магазин в коопе, центрирование меню, стены шторма, коллизия и камера в бою с боссом, рыбы и акулы, машины на волне и мелкие ошибки расстановки. Подробно — в [CHANGELOG.md](CHANGELOG.md).
+**v1.4.1:** fixes — shop in co-op, menu centering, storm walls, collision and camera in the boss fight, fish and sharks, cars on the wave, and minor placement bugs. Details in [CHANGELOG.md](CHANGELOG.md).
 
-**v2.4:** интерфейс переведён на **английский язык по умолчанию**; **русский** остался вторым и включается в **НАСТРОЙКИ → ЯЗЫК** (сохраняется в `lr_settings`). Все строки интерфейса собраны в одной таблице `src/00_lang.js` (`LOC_EN` / `LOC_RU`), включая HUD, магазин, инструктаж, debug-меню, сенсорные кнопки и сетевые сообщения. Ссылка `?lang=ru` или `?lang=en` открывает игру сразу на нужном языке.
+**v2.4:** interface switched to **English by default**; **Russian** stays second and is enabled in **SETTINGS → LANGUAGE** (saved in `lr_settings`). All interface strings are collected in one table `src/00_lang.js` (`LOC_EN` / `LOC_RU`), including HUD, shop, briefing, debug menu, touch buttons, and network messages. The link `?lang=ru` or `?lang=en` opens the game in the chosen language right away.
 
-**v1.5:** **БАЗУКА** в LEVEL SHOP (1 в магазине + 6 в запасе, докупка +12, клавиша 4, летящие ракеты со взрывом по площади, синхронизация в коопе). **Постоянная прогрессия:** после проигранного забега — выбор 1 улучшения из 3 случайных (всего 8 вариантов, каждое +4%, кап 10 уровней). В коопе сложность сбрасывается после вайпа, как в новом забеге. Звук больше не залипает после долго открытой/свёрнутой вкладки. Протокол — 7.
+**v1.5:** **BAZOOKA** in LEVEL SHOP (1 in the shop + 6 in reserve, refill +12, key 4, flying rockets with area explosion, co-op sync). **Permanent progression:** after a lost run — pick 1 upgrade out of 3 random ones (8 options total, each +4%, cap 10 levels). In co-op difficulty resets after a wipe, as in a new run. Sound no longer gets stuck after a long opened/backgrounded tab. Protocol — 7.
 
 ---
 
-## Быстрый старт
+## Quick Start
 
-### Сборка из проекта
-В этой папке хранятся исходники (`src/*.js`, `index.src.html`); готовый `index.html` — артефакт сборки. После копирования этой папки:
+### Building from source
+This folder holds the sources (`src/*.js`, `index.src.html`); the ready `index.html` is a build artifact. After copying this folder:
 ```bash
-npm install          # единственная зависимость — ws
-npm start            # собирает index.html и запускает сервер на http://localhost:8080
+npm install          # the only dependency is ws
+npm start            # builds index.html and starts the server at http://localhost:8080
 ```
-Только собрать: `npm run build` (или `node build.js`, или `python3 build.py`). `node server.js` тоже соберёт `index.html`, если его нет.
+Build only: `npm run build` (or `node build.js`, or `python3 build.py`). `node server.js` also builds `index.html` if it is missing.
 
-### Соло (без сервера)
-1. Откройте `index.html` в десктопном Chrome, Edge или Firefox (нужен WebGL2).
-2. Выберите **SOLO PLAY** (в русском интерфейсе — **ОДИНОЧНАЯ ИГРА**): стрелки + Enter или мышь.
+### Solo (no server)
+1. Open `index.html` in desktop Chrome, Edge, or Firefox (WebGL2 required).
+2. Select **SOLO PLAY** (Russian interface: **ОДИНОЧНАЯ ИГРА**): arrow keys + Enter or mouse.
 
-### Кооператив
+### Co-op
 ```bash
-npm install          # ставит единственную зависимость — ws
+npm install          # installs the single dependency — ws
 node server.js       # http://localhost:8080  (WebSocket: ws://localhost:8080/ws)
 ```
-1. Откройте `http://localhost:8080`, выберите **CREATE ROOM** (**СОЗДАТЬ КОМНАТУ**), введите позывной (латиница, кириллица, цифры, `_`, `-`) и нажмите **СОЗДАТЬ**. В лобби появится код комнаты, например `K7QX2`, и кнопка **ССЫЛКА** (копирует приглашение `?room=K7QX2`).
-2. Друзья открывают тот же адрес (или ссылку), выбирают **JOIN ROOM** (**ПОДКЛЮЧИТЬСЯ**), вводят код и нажимают **JOIN** (**ВОЙТИ**).
-3. Все нажимают **ГОТОВ**. Забег стартует автоматически, когда готовы все. Хост может начать раньше кнопкой **СТАРТ**.
+1. Open `http://localhost:8080`, select **CREATE ROOM** (Russian: **СОЗДАТЬ КОМНАТУ**), enter a callsign (Latin, Cyrillic, digits, `_`, `-`) and press **CREATE** (Russian: **СОЗДАТЬ**). The lobby shows the room code, e.g. `K7QX2`, and a **LINK** (Russian: **ССЫЛКА**) button that copies the invite `?room=K7QX2`.
+2. Friends open the same address (or the link), choose **JOIN ROOM** (Russian: **ПОДКЛЮЧИТЬСЯ**), enter the code, and press **JOIN** (Russian: **ВОЙТИ**).
+3. Everyone presses **READY** (Russian: **ГОТОВ**). The run starts automatically when everyone is ready. The host can start earlier with the **START** (Russian: **СТАРТ**) button.
 
-**Проверка на одном компьютере:** откройте 2–5 вкладок или окон с `http://localhost:8080`. В одной создайте комнату, в остальных войдите по коду. Чтобы включить звук, кликните по окну.
+**Testing on one computer:** open 2–5 tabs or windows at `http://localhost:8080`. Create a room in one and join by code in the others. Click a window to enable sound.
 
-**Если `index.html` открыт как файл (`file://`):** на экране создания или входа в поле «СЕРВЕР» укажите адрес сервера, например `localhost:8080` или `192.168.1.20:8080`.
+**If `index.html` is opened as a file (`file://`):** on the create or join screen, enter the server address in the "SERVER" field, e.g. `localhost:8080` or `192.168.1.20:8080`.
 
-### Локальная сеть (LAN)
-1. Запустите `node server.js` на одном компьютере. По умолчанию сервер слушает `0.0.0.0:8080`.
-2. Узнайте его IP: `ipconfig` (Windows) или `ip a` / `ifconfig` (Linux/macOS), например `192.168.1.20`.
-3. Остальные открывают `http://192.168.1.20:8080`. Если не подключается, разрешите порт 8080 в брандмауэре.
+### Local network (LAN)
+1. Run `node server.js` on one computer. By default the server listens on `0.0.0.0:8080`.
+2. Find its IP: `ipconfig` (Windows) or `ip a` / `ifconfig` (Linux/macOS), e.g. `192.168.1.20`.
+3. Others open `http://192.168.1.20:8080`. If it doesn't connect, allow port 8080 in the firewall.
 
-### Порт и параметры сервера
-| Переменная | По умолчанию | Назначение |
+### Server port and options
+| Variable | Default | Purpose |
 |---|---|---|
-| `PORT` | `8080` | HTTP- и WebSocket-порт (`PORT=9000 node server.js`) |
-| `HOST` | `0.0.0.0` | интерфейс; `127.0.0.1` — только локально |
-| `LR_DEBUG=1` | выкл. | отладочные команды (нужны автотестам) |
-| `LR_LAG`, `LR_JITTER` | 0 | искусственная задержка и джиттер в мс (тест сетевого кода) |
-| `LR_QUIET=1` | выкл. | без логов комнат |
+| `PORT` | `8080` | HTTP and WebSocket port (`PORT=9000 node server.js`) |
+| `HOST` | `0.0.0.0` | Interface; `127.0.0.1` — local only |
+| `LR_DEBUG=1` | off | Debug commands (needed by automated tests) |
+| `LR_LAG`, `LR_JITTER` | 0 | Artificial delay and jitter in ms (network code testing) |
+| `LR_QUIET=1` | off | No room logs |
 
-`GET /stats` возвращает JSON с комнатами, игроками, тиками, памятью и ошибками. Удобно для мониторинга.
-`GET /version` возвращает хеш текущей сборки (`index.html`). Сервер отдаёт клиент с `Cache-Control: no-store`; клиент раз в минуту сверяет `/version` и сам перезагружается с `?v=<hash>`, если на сервере уже новая сборка (только в меню/лобби, не во время забега). После первого обновления на старом закешированном клиенте всё равно может понадобиться один раз Ctrl+F5.
+`GET /stats` returns JSON with rooms, players, ticks, memory, and errors. Handy for monitoring.
+`GET /version` returns the hash of the current build (`index.html`). The server serves the client with `Cache-Control: no-store`; once a minute the client checks `/version` and reloads itself with `?v=<hash>` if the server already has a newer build (only in the menu/lobby, not during a run). After the first update, a one-time Ctrl+F5 may still be needed on an old cached client.
 
-### Комната с отладочными командами (читами)
+### Room with debug commands (cheats)
 
-Создайте комнату обычным способом. Пока вы в лобби, откройте **F12 → Console** и выполните:
-
-```js
-G.cheats(true)  // включить читы в своей комнате
-```
-
-Переключать режим может **только текущий хост и только до начала забега**. Гости не могут изменить его даже прямым сетевым запросом. Настройка действует только на эту комнату; остальные лобби на том же VPS не затрагиваются. В лобби появится надпись **«ЧИТЫ ВКЛЮЧЕНЫ»**; после подтверждения сервера `G.net.NET.debug` вернёт `true`.
+Create a room the usual way. While in the lobby, open **F12 → Console** and run:
 
 ```js
-G.cheats(false) // выключить читы, пока вы в лобби
+G.cheats(true)  // enable cheats in your room
 ```
 
-Доступ к SSH и переменная `LR_DEBUG` для переключения не нужны. После обновления кода на VPS нужно один раз перезапустить сервер и обновить страницу игры. Настройка сохраняется при переподключении и возврате комнаты в лобби; при передаче хоста право переключения получает новый хост. Новая комната на обычном сервере создаётся с выключенными читами.
-
-Для автотестов оставлен `LR_DEBUG=1`: он задаёт включённые читы по умолчанию в новых комнатах. Хост всё равно может выключить их для своей комнаты через `G.cheats(false)`.
-
-После начала забега нажмите **F2**: откроется **DEBUG / ЧИТЫ**, доступное всем игрокам комнаты с включёнными читами. Повторное **F2**, **Esc** или кнопка «ВЕРНУТЬСЯ» закроет меню. Мышь освобождается для выбора кнопок и снова захватывается при возврате в игру. В соло меню ставит игру на паузу; в коопе мир продолжает работать. Вызов `G.debug()` в консоли открывает то же меню. При выключенных читах сервер блокирует отладочные команды, а кнопки меню недоступны.
-
-Команды разбиты на 8 вкладок: **ДИАГН.** (сводка, оверлей отладки в HUD), **УРОВЕНЬ** (пропуск сцены, зона, волна, магазин, удержание сцены, кассета), **ИГРОК** (бессмертие, +100 коинов, набор оружия и предметов, урон, DOWNED, ускоренное истечение, RUSH), **ВРАГИ** (спавн, выключение спавна, очистка), **БОСС** (Архонт, Кассетник, HP 50 % / 5 %, следующая фаза Кассетника, экран итогов), **РЕНДЕР** (модель оружия, счётчик кадра), **ЗВУК** (музыка и эффекты выключаются только на эту сессию, проверка стингера), **СЕТЬ** (сводка соединения, обрыв для проверки переподключения). Вкладки переключаются мышью, касанием или клавишами **1–8**; переключатели показывают состояние «: ВКЛ / : ВЫКЛ» (в коопе — состояние с сервера). Командам сцены нужна спокойная сцена: во время смены зоны, волны, появления босса, магазина, итогов или поражения они недоступны, а «ПРОПУСК» завершает текущую сцену на ближайшей безопасной границе. Если вкладка не помещается, переключайте страницы кнопками «СТР.», колесом мыши или **PageUp / PageDown / Home / End**; кнопка возврата всегда остаётся внизу. Без включённых читов меню ничего не меняет в обычной игре. В главном меню/лобби команды недоступны до начала забега. При необходимости можно использовать консоль разработчика браузера (F12 → Console):
-
-**HOLD SCENE** удерживает текущую сцену, в том числе замораживает оставшееся время магазина; **RELEASE SCENE** продолжает отсчёт. **SPAWN OFF** блокирует обычный спавн, призыв прислужников Архонтом и восстановление мобов перемоткой Кассетника. Ручная команда спавна остаётся доступна.
+Only the **current host, and only before the run starts**, can toggle the mode. Guests cannot change it even with a direct network request. The setting applies only to this room; other lobbies on the same VPS are unaffected. The lobby shows **"CHEATS ENABLED"** (Russian: «ЧИТЫ ВКЛЮЧЕНЫ»); after server confirmation `G.net.NET.debug` returns `true`.
 
 ```js
-G.net.dbg("god", { on: true });   // неуязвимость текущего игрока
-G.net.dbg("coins", { v: 999 });   // установить 999 коинов текущему игроку
-G.net.dbg("god", { on: false });  // выключить неуязвимость
+G.cheats(false) // disable cheats while in the lobby
 ```
 
-Команды `G.net.dbg(...)` применяются только во время забега. Команды `G.cheats(true/false)` переключают настройку комнаты только в лобби.
+No SSH access or `LR_DEBUG` variable is needed to toggle. After updating the code on the VPS, restart the server once and refresh the game page. The setting survives reconnects and the room returning to the lobby; when host is transferred, the new host gets the toggle right. A new room on a normal server is created with cheats disabled.
 
-Во время атаки Кассетника **«НЕ ДВИГАТЬСЯ»** панель показывает подготовку, активную проверку с оставшимся временем и состояние движения. Подтверждённый урон отмечается отдельной вспышкой; поворот камеры не считается движением. При смене босса через дебаг звуки предыдущего лазера останавливаются.
+`LR_DEBUG=1` is kept for automated tests: it sets cheats on by default in new rooms. The host can still disable them for their room via `G.cheats(false)`.
 
-### Через интернет
-- **Проброс порта:** откройте TCP 8080 на роутере и дайте друзьям `http://<внешний-IP>:8080`.
-- **VPS + nginx (рекомендуется, HTTPS/WSS):** запустите сервер на `127.0.0.1:8080` (через pm2 или systemd) и проксируйте с апгрейдом WebSocket:
+After the run starts, press **F2** to open **DEBUG / CHEATS** (Russian: **DEBUG / ЧИТЫ**), available to all players in a room with cheats enabled. Pressing **F2** again, **Esc**, or the "BACK" (Russian: «ВЕРНУТЬСЯ») button closes the menu. The mouse is freed to pick buttons and recaptured when returning to the game. In solo the menu pauses the game; in co-op the world keeps running. Calling `G.debug()` in the console opens the same menu. With cheats off, the server blocks debug commands and menu buttons are unavailable.
+
+The commands are split into 8 tabs: **DIAG** (summary, debug overlay in HUD), **LEVEL** (skip scene, zone, wave, shop, hold scene, tape), **PLAYER** (invincibility, +100 coins, weapon and item set, damage, DOWNED, faster bleeding, RUSH), **ENEMIES** (spawn, disable spawn, clear), **BOSS** (Archon, Cassette Man, HP 50% / 5%, next Cassette Man phase, results screen), **RENDER** (weapon model, frame counter), **SOUND** (music and effects off for this session only, sting test), **NETWORK** (connection summary, disconnect to test reconnection). Tabs switch with mouse, touch, or keys **1–8**; toggles show state ": ON / : OFF" (in co-op — server state). Scene commands need a calm scene: during a zone change, wave, boss spawn, shop, results, or defeat they are unavailable, and "SKIP" finishes the current scene at the nearest safe boundary. If a tab doesn't fit, switch pages with the "PAGE" (Russian: «СТР.») buttons, mouse wheel, or **PageUp / PageDown / Home / End**; the back button always stays at the bottom. Without cheats enabled the menu changes nothing in the normal game. In the main menu/lobby commands are unavailable until the run starts. If needed, you can use the browser developer console (F12 → Console):
+
+**HOLD SCENE** holds the current scene, including freezing the remaining shop time; **RELEASE SCENE** resumes the countdown. **SPAWN OFF** blocks normal spawns, Archon minion summons, and mob restoration by Cassette Man rewind. The manual spawn command stays available.
+
+```js
+G.net.dbg("god", { on: true });   // invincibility for the current player
+G.net.dbg("coins", { v: 999 });   // set 999 coins for the current player
+G.net.dbg("god", { on: false });  // disable invincibility
+```
+
+`G.net.dbg(...)` commands apply only during a run. `G.cheats(true/false)` toggles the room setting only in the lobby.
+
+During the Cassette Man's **"DON'T MOVE"** attack the panel shows charging, the active check with remaining time, and movement state. Confirmed damage is marked with a separate flash; turning the camera does not count as movement. When the boss is changed via debug, the previous laser sounds stop.
+
+### Over the internet
+- **Port forwarding:** open TCP 8080 on the router and give friends `http://<external-IP>:8080`.
+- **VPS + nginx (recommended, HTTPS/WSS):** run the server on `127.0.0.1:8080` (via pm2 or systemd) and proxy with WebSocket upgrade:
 ```nginx
 server {
     listen 443 ssl http2;
@@ -110,7 +110,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/rush.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/rush.example.com/privkey.pem;
 
-    location / {                       # сам клиент (index.html)
+    location / {                       # the client itself (index.html)
         proxy_pass http://127.0.0.1:8080;
     }
     location /ws {                     # WebSocket
@@ -120,257 +120,258 @@ server {
         proxy_set_header Connection "upgrade";
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_read_timeout 3600s;      # долгие сессии
+        proxy_read_timeout 3600s;      # long sessions
         proxy_send_timeout 3600s;
     }
 }
 ```
-Если страница открыта по `https://`, клиент сам подключается по `wss://<тот же хост>/ws`.
-- **Туннели** (cloudflared, ngrok и т. п.) тоже подойдут, если поддерживают WebSocket. Пробросьте порт 8080.
+If the page is opened over `https://`, the client connects via `wss://<same host>/ws` automatically.
+- **Tunnels** (cloudflared, ngrok, etc.) also work if they support WebSocket. Forward port 8080.
 
 ---
 
-## Управление
-| Клавиша | Действие |
+## Controls
+| Key | Action |
 |---|---|
-| WASD | движение и стрейф |
-| Мышь / ЛКМ | обзор / огонь (можно зажать) |
-| Пробел | прыжок, под водой — всплытие |
-| Shift / C / Ctrl | подкат (прыжок из подката сохраняет скорость) |
-| 1 / 2 / 3 / 4 / 5 | пистолет / **ДРОБОВИК** / **НЕОН-РЕЛЬСОТРОН** / **РПГ** / **АВТОМАТ** (кроме пистолета, оружие покупается в магазине) |
-| Q / колесо мыши | прошлое оружие / следующее–предыдущее из имеющихся |
-| **G** | бросить **статик-гранату** (если куплены) |
-| **E** | посмотреть на товар в LEVEL SHOP — купить; посмотреть на LOST TAPE — подобрать |
-| R | перезарядка |
-| **E (удерживать 2 с)** | поднять упавшего союзника (важнее покупки и кассеты) |
-| **V** | при полной шкале - активировать **RUSH** |
-| **Средняя кнопка мыши** | метка в мире (ping) |
-| **Tab** | таблица счёта |
-| **Enter** | на экране итогов или поражения — «готов» (хост — «продолжить сейчас») |
-| Esc / P | пауза в соло; в коопе — меню поверх игры, мир не останавливается |
-| **F2** | открыть / закрыть DEBUG-меню; в коопе читы требуют `LR_DEBUG=1` на сервере |
+| WASD | move and strafe |
+| Mouse / LMB | look / fire (can hold) |
+| Space | jump, underwater — ascend |
+| Shift / C / Ctrl | slide (jumping out of a slide keeps momentum) |
+| 1 / 2 / 3 / 4 / 5 | pistol / **SHOTGUN** / **NEON RAILGUN** / **RPG** / **MACHINE GUN** (everything except the pistol is bought in the shop) |
+| Q / mouse wheel | previous weapon / next–previous among owned ones |
+| **G** | throw a **static grenade** (if bought) |
+| **E** | look at a good in LEVEL SHOP — buy; look at LOST TAPE — pick up |
+| R | reload |
+| **E (hold 2 s)** | revive a downed ally (takes priority over buying and the tape) |
+| **V** | with a full bar — activate **RUSH** |
+| **Middle mouse button** | ping in the world |
+| **Tab** | scoreboard |
+| **Enter** | on the results or defeat screen — "ready" (host — "continue now") |
+| Esc / P | pause in solo; in co-op — menu over the game, world does not stop |
+| **F2** | open / close DEBUG menu; in co-op cheats depend on the room setting (`G.cheats`, or `LR_DEBUG=1` on the server) |
 
-В меню: **↑↓ / W S** — выбор, **←→** — изменить значение, **Enter / Пробел** — выбрать, **Esc / Backspace** — назад, **Tab** — следующее поле, **Ctrl+V** — вставить код или адрес. Работает и мышь (клик, колесо).
+In menus: **↑↓ / W S** — select, **←→** — change value, **Enter / Space** — confirm, **Esc / Backspace** — back, **Tab** — next field, **Ctrl+V** — paste code or address. Mouse also works (click, wheel).
 
-### Телефон (Android / iOS)
-Сенсорный режим включается автоматически на устройстве с coarse pointer; принудительно — `?touch`, выключить — `?notouch`. Игра рассчитана на ландшафт: в портрете показывается «ПОВЕРНИТЕ ТЕЛЕФОН», в соло игра при этом ставится на паузу, в коопе мир продолжается.
+### Phone (Android / iOS)
+Touch mode turns on automatically on a coarse-pointer device; force it with `?touch`, disable with `?notouch`. The game expects landscape: in portrait it shows "ROTATE YOUR PHONE" (Russian: «ПОВЕРНИТЕ ТЕЛЕФОН»); in solo the game pauses, in co-op the world continues.
 
-- **Левый стик** — движение (8 направлений), **правая часть экрана** — обзор. Кнопка **ОГОНЬ** держится; если вести палец по ней, камера тоже поворачивается — можно целиться и стрелять одним пальцем.
-- Кнопки: **ПРЫЖ**, **СКАТ**, **E**, **R**, **ОРУЖ**, **ГРАН**, **RUSH**, **АВТО**, **II** (пауза). Лишние кнопки скрыты: **ГРАН** — только при наличии гранат, **ОРУЖ** — когда есть второе оружие, **R** — когда магазин не полон и есть запас, **E** — только у цели/упавшего напарника, **RUSH** — только в коопе и только на полной шкале.
-- **АВТО** — автоприцел и автоогонь: в режиме **АВТО** камера доводится к ближайшей цели в конусе, и оружие стреляет само. Настройки → **АВТОПРИЦЕЛ**: ВЫКЛ / ДОВОДКА / АВТО. Ручной драг обзора на 0,4 с перебивает доводку, чтобы можно было целиться вручную.
-- HUD поднят над большими пальцами; на узких экранах настройки и управление листаются кнопками **▲/▼**.
-- **Настройки → АВТОПРИЦЕЛ / ЧУВСТВ. СЕНСОРА / РАЗМЕР КНОПОК / BLOOM / АВТОКАЧЕСТВО / ЛЁГКАЯ ГРАФИКА / ПОКАЗ FPS/GPU / ПОЛНЫЙ ЭКРАН.** На первом запуске на телефоне 3D-разрешение 180p; при FPS ниже 24 «АВТОКАЧЕСТВО» опускает его до 120p, затем до 60p и выключает BLOOM. **ЛЁГКАЯ ГРАФИКА** включена по умолчанию: сцена рисуется напрямую в маленький canvas, а HUD выводится отдельным 2D-слоем без CRT/VHS/bloom и без полного композита; включай BLOOM — лёгкая графика выключится сама. В настройках можно вернуть 60/120/180/240/360 и включить BLOOM. Если WebGL работает без аппаратного ускорения, при старте появится красное сообщение с именем софтверного рендерера; **ПОКАЗ FPS/GPU** добавляет строку с FPS, разрешением и GPU в HUD.
-- Ник и код комнаты вводятся экранной клавиатурой; **Enter/Go** отправляет форму. Для коопа откройте `http://<IP-компьютера>:8080/` на телефоне в той же сети.
-- На iPhone у Safari нет Fullscreen API для страницы и orientation lock: полный экран — через «На экран Домой» (PWA) или сам браузер; клавиатура и поворот работают через обычный viewport.
-
----
-
-## Инструктаж (v2.3)
-
-Главное меню → **ИНСТРУКТАЖ**: 8 коротких разделов — цель и цикл, управление (на сенсоре — раскладка пальцев), здоровье/урон/смерть, оружие и патроны, магазин, жетоны и улучшения, враги (по какому замаху узнать атаку), кассета/кооп/RUSH. Цены и числа берутся из `BALANCE` и `LOC`, поэтому текст не расходится с балансом. ←/→ (A/D, PgUp/PgDn) или цифры 1–8 — раздел; ↑/↓ или колесо — прокрутка длинного раздела на маленьком окне (на сенсоре — кнопки ▲/▼); Esc или «НАЗАД» — в меню.
-
-## Интерфейс (v3)
-Весь UI рисуется в отдельный низкоразрешённый canvas (виртуальные 320–480 px по ширине) и масштабируется целым множителем без сглаживания, затем проходит общий CRT/VHS-шейдер: сканлайны, хроматический сдвиг, шум, полосы трекинга, лёгкий джиттер строк. Палитра ограничена: жёлтый, грязно-зелёный, янтарный, красный, серый.
-
-- **Языки:** английский по умолчанию, русский — строка **НАСТРОЙКИ → ЯЗЫК** (ENGLISH / РУССКИЙ); переключение применяется сразу и сохраняется в `lr_settings.lang`. Параметр ссылки `?lang=en` / `?lang=ru` задаёт язык на один запуск (удобно для скриншотов и автотестов). Тексты обоих языков лежат в `src/00_lang.js`; в русском интерфейсе подписи ниже даны по-русски.
-- **Экраны:** главное меню, создание комнаты, вход по коду, лобби (1–5 игроков), настройки, управление, пауза, «сведения о связи», итоги/поражение в коопе, экран смерти в соло, выбор постоянного улучшения после проигрыша. Все оформлены как экранное меню видеомагнитофона: `▶ PLAY` / `● REC` / `▮▮ PAUSE` / `■ STOP`, таймкод, `CH 03`, дата, подсказки по клавишам внизу.
-- **Раскладка:** каждый блок резервирует свой прямоугольник, подписи в мире обходят занятые места, все строки помещаются в безопасные поля (6 px). В центре одновременно показывается только одно сообщение с наибольшим приоритетом (DOWNED > смерть/наблюдение > потеря связи > отсчёт SHIFT > предупреждение > кассета > баннер зоны). На маленьких окнах длинные списки (настройки, управление) прокручиваются со счётчиком `▼ ЕЩЁ 1–8/12`.
-- **HUD соло:** слева сверху REC и счёт, комбо; справа таймкод, убийства и индикатор сигнала кассеты; снизу пиксельная полоса HP, SHIFT-индикатор с метками тактов, патроны и оружие.
-- **HUD кооп:** карточки союзников (цвет, имя, HP-сегменты, оружие, DOWNED с таймером, «НЕТ СВЯЗИ», «НАБЛЮДАЕТ»), командный счёт, шкала RUSH с подсказкой `[V]`, индикатор качества связи (4 полоски вместо точного пинга). **Код комнаты и точный пинг в HUD не показываются** — только в паузе → «Сведения о связи» (код скрыт до нажатия «ПОКАЗАТЬ КОД») и в отладочном оверлее.
-- **Надписи не обрезаются:** длинная подсказка товара / кассеты, сообщение ленты, строка карточки магазина и подсказка внизу экрана переносятся на следующую строку (сначала по « · », без висячего последнего слова), плашка растёт под весь текст; в узком окне у товара показывается короткое имя (РЕЛЬСОТРОН, КАССЕТА). Имя союзника в карточке помещается целиком (12 символов), значок оружия — во второй строке.
-- **Ленты событий:** короткие сообщения с иконкой и цветом (`☠ BOB DOWNED`, `ALICE ✚ BOB`, `ВХОД: ЖЕНЯ`), одинаковые сообщения за 3,5 с схлопываются, о себе сообщения не дублируются.
-- **Звук интерфейса:** отдельная шина — щелчки перемещения, подтверждение, назад, переключатель, ввод символа, ошибка, открытие экрана.
-
-### Настройки (главное меню → НАСТРОЙКИ или пауза → НАСТРОЙКИ)
-Сохраняются автоматически в `localStorage` (`lr_settings`). **Язык интерфейса** (ENGLISH / РУССКИЙ, по умолчанию английский), поле зрения, чувствительность, музыка, звуки, **тревога низкого HP**, **атмосферные стингеры** (при перемещении слайдера звучит образец), **разрешение 3D** (PS1-пиксели), **размер интерфейса** (авто / крупный / мелкий), **сканлайны CRT**, **цветовой сдвиг**, **VHS-помехи**, тряска камеры, инверсия мыши Y, **отладка сети** (оверлей с ping/снапшотами/трафиком, по умолчанию выключен; в коопе вторая строка — время кадра avg/max, частота тиков, снапшоты/с, коррекции предсказания, пропуски/дубли снапшотов). Значения по умолчанию — в `SETTINGS` (`src/07_render.js`): музыка 0.6, звуки 0.85, тревога 0.6, стингеры 0.7.
-
-### Подсказка F11
-Когда игрок входит в игровую сессию (старт соло, первое подключение к комнате — лобби, вход по коду или в идущий забег), через ~0,65 с в свободной полосе экрана появляется VHS-плашка `PRESS F11 / ВКЛЮЧИТЕ ПОЛНОЭКРАННЫЙ РЕЖИМ`: CRT-открытие с помехами, печать текста, мигающая пиксельная клавиша, сканлайны, полоса трекинга. Рисуется на canvas интерфейса (без HTML), место выбирается так, чтобы не перекрывать HUD/меню/прицел (проходит `uiCheck`). Показывается **один раз за сессию браузера** (`sessionStorage`, ключ `lr_f11`), только подключившемуся игроку и никогда — если окно уже полноэкранное; сама в полноэкранный режим не переключает. Закрывается F11, Enter, Esc или кликом — эти нажатия «съедаются» (не ставят паузу, не стреляют), F11 при этом отрабатывает браузер; через 9,5 с исчезает сама. Код — `src/20_f11.js`.
-
-### Звук
-- Музыка тише прежнего (шина музыки ×0.36 вместо ×0.55, громкость по умолчанию 0.6 вместо 0.7, ≈ −5 дБ), слайдер МУЗЫКА работает как раньше.
-- Финальный лимитер (−2 дБ) после всех шин — суммарный звук не клиппует.
-- Кассета: непрерывный гул трекинга + писк; ближе — чаще, выше, громче (двойной писк вблизи), со стереопанорамой и слабым ослаблением по дистанции. Шина подсказок идёт после компрессора, поэтому стрельба её не «прижимает».
-- Подбор — щелчок VCR (удар + защёлки + дребезг), слышат все игроки. Остановка ленты (tape-stop) и `▶ PLAY` (щелчок клавиши + перемотка + разгон мотора) звучат ровно в тот кадр, когда враги визуально замирают/оживают: в коопе это определяется по часам отрисовки `CR.rt`, по которым интерполируются враги. На время замирания музыка приглушается (duck ×0.3) и уходит под фильтр.
-- Два новых процедурных звука со своими слайдерами: **тревога низкого HP** (мягкое сердцебиение + VHS-подвывание, включается ниже 25 HP, выключается выше 30, чаще при меньшем HP; не звучит, если игрок мёртв/упал/наблюдает или игра на паузе) и **атмосферные стингеры** (лёгкий «сдвиг» при обычной смене зоны и всплытии; сильный «опасность» на приливной волне и проломе потолка перед боссом).
-- Код: `src/06_audio.js` (`tapeTrack/tapeBeep/tapeGrab/tapeStop/tapePlay/tapeFx`, `lowHp`, `sting`, лимитер, `meter()`), привязка к игре — `src/19_tape.js` (`sndFrame`).
-
-- **Адаптивная музыка (v4).** Это одна песня в 140 BPM, у каждой зоны своя аранжировка (`ARR` в `src/06_audio.js`): backrooms — спокойный фонк с гулом ламп, parking — дрифт-фонк с глайдами 808, office — синтвейв с арпеджио, arcade — чиптюн-арпеджио и лид, pool — мягкие хэты, «мокрое» эхо и капли, market — стабы электропиано, под водой — half-time, сонар и тёмный фильтр, boss — всё вместе с роллами и лидом, victory — после босса. Песня не перезапускается: меняются только веса партий, фильтр, реверб и эхо. Кроссфейд длится 2 такта, для «под водой» и босса — 1 такт. Смена начинается на границе такта. Перед SHIFT звучат брейк-филл, райзер и крэш на первой доле новой зоны. Слой ярости босса включается на ближайшем такте. В коопе момент смены считается от серверного шага, поэтому у всех одна аранжировка в один и тот же такт. После подвисания кадра музыка догоняет сетку без перезапуска. Громкость зон выровнена: разброс RMS около 3 дБ.
-- **Долгая свёрнутая вкладка (v1.5).** Планировщик музыки отбрасывает пропущенные шаги вместо того, чтобы пытаться доиграть весь бэклог разом — после возврата во вкладку звук не начинает захлёбываться и не залипает. Код — `tick()` в `src/06_audio.js`.
+- **Left stick** — movement (8 directions), **right side of screen** — look. The **FIRE** button is held; sliding a finger over it also turns the camera — you can aim and shoot with one finger.
+- Buttons: **JUMP**, **SLIDE**, **E**, **R**, **WEAP**, **GREN**, **RUSH**, **AUTO**, **II** (pause). Extra buttons are hidden: **GREN** — only with grenades, **WEAP** — when there is a second weapon, **R** — when the magazine is not full and there is reserve ammo, **E** — only at a target/downed ally, **RUSH** — only in co-op and only with a full bar.
+- **AUTO** — auto-aim and auto-fire: in **AUTO** mode the camera is pulled toward the nearest target in the cone, and the weapon fires by itself. Settings → **AUTO-AIM**: OFF / ASSIST / AUTO. Manual look drag overrides the assist for 0.4 s so you can aim by hand.
+- The HUD is raised above the thumbs; on narrow screens settings and controls scroll with **▲/▼** buttons.
+- **Settings → AUTO-AIM / TOUCH SENSITIVITY / BUTTON SIZE / BLOOM / AUTO-QUALITY / LIGHT GRAPHICS / SHOW FPS/GPU / FULLSCREEN.** On first launch on a phone the 3D resolution is 180p; if FPS drops below 24, AUTO-QUALITY lowers it to 120p, then 60p, and turns off BLOOM. **LIGHT GRAPHICS** is on by default: the scene renders directly into a small canvas and the HUD is drawn on a separate 2D layer without CRT/VHS/bloom and without the full composite; enabling BLOOM turns light graphics off automatically. Settings let you restore 60/120/180/240/360 and enable BLOOM. If WebGL runs without hardware acceleration, a red message with the software renderer name appears at startup; **SHOW FPS/GPU** adds an FPS, resolution, and GPU line to the HUD.
+- Nickname and room code are entered with the on-screen keyboard; **Enter/Go** submits the form. For co-op open `http://<computer-IP>:8080/` on the phone in the same network.
+- On iPhone, Safari has no Fullscreen API for pages and no orientation lock: fullscreen is via "Add to Home Screen" (PWA) or the browser itself; keyboard and rotation work through the normal viewport.
 
 ---
 
-## Персонаж (v4)
-**Главное меню → ПЕРСОНАЖ** или кнопка **ПЕРСОНАЖ** в лобби. Слева превью модели: она вращается (её можно крутить мышью), есть выбор позы (СТОЙКА / БЕГ / ОГОНЬ / ПОДКАТ / ПЛАВАНИЕ / DOWNED), оружия и фона-зоны. Справа три ряда:
-- **КОСТЮМ** — 8 приглушённых цветов в палитре PS1 (ХИМЗАЩИТА, ОЛИВА, РЖАВЧИНА, НОЧЬ, КОСТЬ, ГРАФИТ, БОРДО, МОРЕ);
-- **ПОДСВЕТКА** — 7 неоновых цветов, общих с цветами игроков в коопе;
-- **ГОЛОВА** — ШЛЕМ / КАПЮШОН / ПРОТИВОГАЗ.
+## Briefing (v2.3)
 
-Также есть «СЛУЧАЙНО» и «ГОТОВО». Выбор сохраняется в `localStorage` (`lr_look`) и отправляется при создании комнаты и входе в неё.
-- **Уникальность в комнате.** Цвет подсветки у каждого игрока свой. Если нужный цвет занят, сервер выдаёт ближайший свободный по восприятию (OKLab, `lookAssign` в `src/00_config.js`) и присылает `{t:"lk"}`. Игрок видит «ПОДСВЕТКА … ЗАНЯТА → …», а в лобби занятые цвета при выборе пропускаются. Подсветка уникальна, поэтому двух одинаковых игроков в комнате не бывает. Игроку без сохранённого выбора выдаются свободные костюм и подсветка, головы идут по кругу.
-- **Где меняется.** Внешность можно менять до матча и в лобби (сообщение `{t:"look"}`). Во время забега она зафиксирована.
-- **Где видна.** Модель (костюм, подсветка, визор), оружие от третьего лица, рукава и манжеты в руках от первого лица, карточки союзников в HUD, иконки в лобби и в таблице счёта, метки и указатели в мире.
+Main menu → **BRIEFING** (Russian: **ИНСТРУКТАЖ**): 8 short sections — goal and loop, controls (finger layout on touch), health/damage/death, weapons and ammo, shop, tokens and upgrades, enemies (how to recognize each attack wind-up), tape/co-op/RUSH. Prices and numbers come from `BALANCE` and `LOC`, so the text never drifts from balance. ←/→ (A/D, PgUp/PgDn) or digits 1–8 — section; ↑/↓ or wheel — scroll a long section in a small window (touch: ▲/▼ buttons); Esc or "BACK" — to menu.
 
-### Модель игрока
-Новая low-poly модель — около 46 боксов (бюджет — 60): шлем/капюшон/противогаз с визором, плечи, разгрузка с полосами подсветки, пояс, наколенники, ботинки. Руки держат оружие по IK. Позы: бег, стрельба с отдачей, подкат, плавание, ползание в DOWNED с маяком. Модель видна в обычной зоне, под водой, на волне и под огнём. Код — `src/22_look.js` (`drawPlayerModel`, превью, `lookIcon`, экран `SCREENS.look`).
+## Interface (v3)
+All UI is drawn into a separate low-resolution canvas (virtual 320–480 px wide) and scaled by an integer factor without smoothing, then passed through the shared CRT/VHS shader: scanlines, chromatic shift, noise, tracking bands, slight line jitter. The palette is limited: yellow, dirty green, amber, red, gray.
 
-### Враги
-Внешний вид переработан, параметры `KINDS` (HP, скорость, урон, хитбоксы) и сетевой код не менялись.
-- **Сталкер** — сутулый, два глаза, костяные когти, подёргивается. Перед ударом поднимает одну руку.
-- **Бегун** — низкий, с вытянутой мордой и одной щелью-глазом, светящиеся шипы на спине, ноги назад коленями. Перед рывком приседает.
-- **Громила** — массивные плечи, костяная маска с четырьмя глазами, пластины. Перед ударом поднимает обе руки, при ударе по земле расходится волна.
+- **Languages:** English by default, Russian — **SETTINGS → LANGUAGE** row (ENGLISH / РУССКИЙ); switching applies immediately and is saved in `lr_settings.lang`. Link parameter `?lang=en` / `?lang=ru` sets the language for one launch (handy for screenshots and automated tests). Texts of both languages live in `src/00_lang.js`; in the Russian interface the labels below are given in Russian.
+- **Screens:** main menu, create room, join by code, lobby (1–5 players), settings, controls, pause, "connection info", co-op results/defeat, solo death screen, permanent upgrade pick after defeat. All are styled like a VCR on-screen menu: `▶ PLAY` / `● REC` / `▮▮ PAUSE` / `■ STOP`, timecode, `CH 03`, date, key hints at the bottom.
+- **Layout:** every block reserves its own rectangle, world labels avoid occupied places, all lines fit into safe margins (6 px). Only one message is shown in the center at a time, with the highest priority (DOWNED > death/spectating > connection lost > SHIFT countdown > warning > tape > zone banner). On small windows, long lists (settings, controls) scroll with a counter `▼ MORE 1–8/12` (Russian: `▼ ЕЩЁ 1–8/12`).
+- **Solo HUD:** top-left REC and score, combo; top-right timecode, kills, and tape signal indicator; bottom pixel HP bar, SHIFT indicator with beat marks, ammo and weapon.
+- **Co-op HUD:** ally cards (color, name, HP segments, weapon, DOWNED with timer, "NO SIGNAL", "SPECTATING"), team score, RUSH bar with `[V]` hint, connection quality indicator (4 bars instead of exact ping). **Room code and exact ping are not shown in the HUD** — only in pause → "Connection info" (code hidden until "SHOW CODE" is pressed) and in the debug overlay.
+- **Labels are never cut off:** long item/tape hints, feed messages, shop card lines, and the bottom-screen hint wrap to the next line (first at " · ", without a hanging last word), and the panel grows to fit the whole text; in a narrow window an item shows its short name (RAILGUN, TAPE). Ally names in the card fit in full (12 characters), the weapon icon goes on the second line.
+- **Event feed:** short messages with an icon and color (`☠ BOB DOWNED`, `ALICE ✚ BOB`, `JOIN: ЖЕНЯ`), identical messages within 3.5 s collapse, and you don't get duplicate messages about yourself.
+- **UI sound:** a separate bus — move clicks, confirm, back, toggle, character input, error, screen open.
 
-Новые виды (v2.2) появляются по мере роста сложности, у каждого свой лимит на уровне и свой способ противодействия:
-- **МАНЕКЕН** (62 HP, со сложности 1,55, до 3, 4 ◉) — замирает, пока на него смотрит хотя бы один игрок (конус 37°, прямая видимость, до 34 м), и подбирается, когда отвернулись. Ближе 14 м скрипит, бьёт после замаха 0,5 с. Рельсотрон убивает с одного попадания; в коопе один игрок держит его взглядом, другой стреляет.
-- **ГЛЮК** (26 HP, со сложности 1,35, до 4, 3 ◉) — заряжает скачок 0,45 с (в это время получает двойной урон) и переносится на 3,2–5,5 м ближе к игроку, но не ближе 2,4 м. Статик-граната, замедление и кассета сбивают заряд.
-- **РАСКОЛ** (90 HP, со сложности 2, до 3, 4 ◉) — при смерти раскалывается на два **ОСКОЛКА**; если убить его взрывом (РПГ), разлетается целиком.
-- **ОСКОЛОК** (14 HP, 1 ◉) — быстрый и слабый, рождается только из РАСКОЛА; аптечки с него падают реже (×0,35).
+### Settings (main menu → SETTINGS or pause → SETTINGS)
+Saved automatically in `localStorage` (`lr_settings`). **Interface language** (ENGLISH / РУССКИЙ, English by default), field of view, sensitivity, music, sound effects, **low HP alarm**, **ambient stingers** (moving the slider plays a sample), **3D resolution** (PS1 pixels), **interface size** (auto / large / small), **CRT scanlines**, **color shift**, **VHS interference**, camera shake, invert mouse Y, **network debug** (overlay with ping/snapshots/traffic, off by default; in co-op the second line is frame time avg/max, tick rate, snapshots/s, prediction corrections, snapshot gaps/duplicates). Defaults are in `SETTINGS` (`src/07_render.js`): music 0.6, sounds 0.85, alarm 0.6, stingers 0.7.
 
-У каждого вида свой крик. В тёмных зонах (parking, arcade) тело слегка светится, а вокруг глаз есть ореол, поэтому враги читаются во всех 7 зонах и в затоплении.
+### F11 hint
+When a player enters a game session (solo start, first connection to a room — lobby, join by code, or joining a run in progress), after ~0.65 s a VHS plate `PRESS F11 / ВКЛЮЧИТЕ ПОЛНОЭКРАННЫЙ РЕЖИМ` appears in a free strip of the screen: CRT opening with noise, text typing, blinking pixel key, scanlines, tracking band. It is drawn on the UI canvas (no HTML), and its position is chosen so it doesn't overlap the HUD/menu/crosshair (passes `uiCheck`). It is shown **once per browser session** (`sessionStorage`, key `lr_f11`), only to the connecting player, and never if the window is already fullscreen; it does not switch to fullscreen by itself. It closes on F11, Enter, Esc, or click — those keypresses are "eaten" (don't pause, don't shoot), while F11 still works in the browser; after 9.5 s it disappears on its own. Code — `src/20_f11.js`.
 
----
+### Sound
+- Music is quieter than before (music bus ×0.36 instead of ×0.55, default volume 0.6 instead of 0.7, ≈ −5 dB); the MUSIC slider works as before.
+- Final limiter (−2 dB) after all buses — total sound does not clip.
+- Tape: continuous tracking hum + beep; closer — more frequent, higher, louder (double beep up close), with stereo pan and slight distance falloff. The hint bus comes after the compressor, so shooting doesn't "duck" it.
+- Pickup — a VCR click (thump + latches + rattle), heard by all players. Tape-stop and `▶ PLAY` (key click + rewind + motor spin-up) sound on the exact frame when enemies visually freeze/unfreeze: in co-op this is determined by the render clock `CR.rt` that interpolates enemies. While frozen, music is ducked (×0.3) and filtered.
+- Two new procedural sounds with their own sliders: **low HP alarm** (soft heartbeat + VHS whine, turns on below 25 HP, off above 30, more frequent at lower HP; silent if the player is dead/downed/spectating or the game is paused) and **ambient stingers** (a light "shift" on a normal zone change and surfacing; a strong "danger" one on the tidal wave and ceiling collapse before the boss).
+- Code: `src/06_audio.js` (`tapeTrack/tapeBeep/tapeGrab/tapeStop/tapePlay/tapeFx`, `lowHp`, `sting`, limiter, `meter()`), game binding — `src/19_tape.js` (`sndFrame`).
 
-## Новая механика: «Потерянная кассета» (LOST TAPE)
-Иногда (вероятность 45%) через 1,6–3,6 с после начала обычной зоны (не затопленной, не во время волны и босса) на полу появляется VHS-кассета — в достижимой точке в 8–19 м по пути от игрока. Её выдаёт **писк трекинга**, который учащается по мере приближения, луч над кассетой и **шкала сигнала** справа сверху.
-
-С v1.4 кассету не подбирают на бегу: нужно подойти (до 2,6 м) и посмотреть на неё — кассета подсветится кольцом, появится «[E] ПОТЕРЯННАЯ КАССЕТА — ВКЛЮЧИТЬ» — и нажать **E**. В коопе это сообщение `{t:"use", k:"tape", i}`, расстояние проверяет сервер. Кто подобрал кассету (+15 коинов), тот «ставит запись на паузу»: **все обычные враги замирают на 3 с** (движение, атаки и спавн), подобравший получает **+150 очков**. Экран переходит в режим паузы VHS: OSD `▮▮ PAUSE 2.9`, дрожание и полосы, звук остановки ленты, приглушённая музыка, в центре «▮▮ PAUSE · КАССЕТА: ИМЯ · ВРАГИ ЗАМЕРЛИ». Потом звучит `▶ PLAY`, и всё продолжается. Босс и уже летящие снаряды не замирают. Необработанная кассета исчезает при смене зоны.
-
-- **Соло:** логика в `src/19_tape.js` (таймер замирания не идёт на паузе).
-- **Кооп:** сервер (`server/sim.js`, `tapeSched/tapeSpawn/updateTape`) решает, где и когда появится кассета, кто её подобрал, и сам останавливает врагов. Клиенты получают события `tp` (появилась), `tg` (подобрана, до какого времени замирание), `tx` (исчезла); состояние входит в keyframe, поэтому переподключившийся видит текущее замирание.
-- **Звук и синхронизация:** см. «Звук» выше; в коопе начало/конец замирания отсчитываются по часам отрисовки (`tapeFreezeLeft`), поэтому звук, VHS-пауза и замершие враги совпадают по кадрам.
-- **Параметры:** `BALANCE.tape` в `src/00_config.js` (`chance`, `delay`, `minDist`, `maxDist`, `radius`, `freeze`, `score`).
+- **Adaptive music (v4).** It is one song at 140 BPM, each zone has its own arrangement (`ARR` in `src/06_audio.js`): backrooms — calm phonk with lamp hum, parking — drift phonk with 808 glides, office — synthwave with arpeggios, arcade — chiptune arpeggios and lead, pool — soft hats, "wet" echo and drops, market — electric piano stabs, underwater — half-time, sonar, and dark filter, boss — everything together with rolls and lead, victory — after the boss. The song doesn't restart: only part weights, filter, reverb, and echo change. Crossfade lasts 2 bars, for underwater and boss — 1 bar. The change starts on a bar boundary. Before SHIFT a break fill, riser, and crash sound on the first beat of the new zone. The boss rage layer turns on at the nearest beat. In co-op the switch moment is computed from the server step, so everyone gets the same arrangement on the same beat. After a frame hitch the music catches up to the grid without restarting. Zone loudness is leveled: RMS spread is about 3 dB.
+- **Long backgrounded tab (v1.5).** The music scheduler drops missed steps instead of trying to play the whole backlog at once — after returning to the tab the sound no longer stutters or gets stuck. Code — `tick()` in `src/06_audio.js`.
 
 ---
 
-## LEVEL SHOP и коины (v1.4)
-**Где и когда.** Магазин теперь отдельная зона забега (`THEMES[8]`, генератор `GEN.shop`), а не меню. В главном меню, лобби, паузе и на экранах смерти, итогов и поражения его больше нет. Магазин заменяет обычную смену зоны: первый раз на 5-й смене, дальше каждые 4–6 смен (`BALANCE.shop.first/every`). Вместо волны или босса он не встаёт: если очередь выпала на них, магазин будет на следующей обычной смене. Индикатор SHIFT заранее показывает «МАГАЗИН» с иконкой кассы.
+## Character (v4)
+**Main menu → CHARACTER** (Russian: **ПЕРСОНАЖ**) or the **CHARACTER** button in the lobby. On the left is a model preview: it rotates (you can spin it with the mouse), with a choice of pose (IDLE / RUN / FIRE / SLIDE / SWIM / DOWNED), weapon, and background zone. On the right are three rows:
+- **SUIT** — 8 muted colors in the PS1 palette (HAZMAT, OLIVE, RUST, NIGHT, BONE, GRAPHITE, BURGUNDY, SEA);
+- **HIGHLIGHT** — 7 neon colors shared with player colors in co-op;
+- **HEAD** — HELMET / HOOD / GAS MASK.
 
-**Вход — безопасная граница.** При смене исчезают все враги, снаряды, гранаты, аптечки и кассета; спавна и атак нет. В соло игрок появляется у входа, в коопе все встают в один ряд у входа через 1,3 м (`shopSpawnPos`). Упавшие и погибшие возвращаются (60 HP). Звучат двухтоновый дверной звонок и шум двери, затем касса; VHS-вспышка, на ~2,8 с карточка «▶ ЗАПИСЬ · УРОВЕНЬ: МАГАЗИН» со строкой атмосферы. Сверху таймер «МАГАЗИН · 0:30» с полосой (если в узком окне слово не помещается между счётом и временем, остаётся значок кассы и крупное «0:30»). Последние 5 с тикают, за 10 с появляется «МАГАЗИН ЗАКРЫВАЕТСЯ». Через 30 с (280 шагов музыки) забег продолжается в следующей зоне. В коопе — у всех одновременно: таймер ведёт сервер (поле `sp` снапшота и keyframe).
+There is also "RANDOM" and "DONE". The choice is saved in `localStorage` (`lr_look`) and sent when creating or joining a room.
+- **Uniqueness in the room.** Each player has their own highlight color. If the desired color is taken, the server gives the nearest free one by perception (OKLab, `lookAssign` in `src/00_config.js`) and sends `{t:"lk"}`. The player sees "HIGHLIGHT … TAKEN → …", and in the lobby taken colors are skipped when choosing. The highlight is unique, so a room never has two identical players. A player without a saved choice gets free suit and highlight colors; heads go round-robin.
+- **Where it can be changed.** Appearance can be changed before the match and in the lobby (message `{t:"look"}`). During the run it is locked.
+- **Where it is visible.** Model (suit, highlight, visor), third-person weapon, sleeves and cuffs on first-person arms, ally cards in the HUD, icons in the lobby and scoreboard, marks and pointers in the world.
 
-**Как выглядит.** Небольшой ночной супермаркет 18×14 м: шахматный пол, тёплые лампы (часть мигает или не горит), стеллажи с товаром, холодильники с молоком, коробки, морозильный ларь, тележки, касса с кассовым аппаратом, CRT и звонком. Неоновая вывеска «МАГАЗИН», табличка «ВЫХОД», плакаты. Шесть прилавков с моделями товаров, подвесными табличками «НАЗВАНИЕ / ЦЕНА» и ценниками. Стиль PS1/VHS сохранён. Музыка — спокойная тема `shop`, на входе и выходе кроссфейд по тактам.
+### Player model
+New low-poly model — about 46 boxes (budget — 60): helmet/hood/gas mask with visor, shoulders, chest rig with highlight strips, belt, knee pads, boots. Hands hold the weapon via IK. Poses: running, shooting with recoil, sliding, swimming, crawling in DOWNED with a beacon. The model is visible in a normal zone, underwater, on the wave, and under fire. Code — `src/22_look.js` (`drawPlayerModel`, preview, `lookIcon`, screen `SCREENS.look`).
 
-**Покупка.** Подойдите к прилавку (до 2,6 м) и посмотрите на него. Прилавок подсветится рамкой, под прицелом появится `[E] НАЗВАНИЕ — ЦЕНА` и строка описания (цена красная, если коинов не хватает; «МАКС», если уже максимум). **E** — купить: звук кассы, искры, «КУПЛЕНО: …». При отказе в ленте появляется красная строка: «НЕ ХВАТАЕТ КОИНОВ», «УЖЕ МАКСИМУМ», «ПОДОЙДИ БЛИЖЕ» или «МАГАЗИН ЗАКРЫТ». Подсказка стоит в слоте под прицелом и не наезжает на остальной HUD.
+### Enemies
+The look is redesigned; `KINDS` parameters (HP, speed, damage, hitboxes) and network code are unchanged.
+- **Stalker** — hunched, two eyes, bone claws, twitches. Raises one arm before striking.
+- **Runner** — low, elongated snout and a single slit eye, glowing spines on the back, legs bent backward. Crouches before lunging.
+- **Brute** — massive shoulders, bone mask with four eyes, plates. Raises both arms before striking; its ground slam sends out a shockwave.
 
-**Кооп.** У каждого свой баланс. Один и тот же товар могут купить все — запасы не кончаются. Покупка отправляется как `{t:"buy", s: слот}`. Сервер проверяет, что магазин открыт, игрок жив и стоит у прилавка, максимум не превышен и коинов хватает. Покупателю приходит личный ответ `{e:"buy", ok, k, why, c}`, остальным — `{e:"bt"}`: в ленте «ИМЯ КУПИЛ: …» и тихий звук кассы у прилавка.
+New types (v2.2) appear as difficulty grows, each with its own per-level cap and counterplay:
+- **MANNEQUIN** (62 HP, from difficulty 1.55, up to 3, 4 ◉) — freezes while at least one player looks at it (37° cone, line of sight, up to 34 m) and creeps when you turn away. Closer than 14 m it creaks and strikes after a 0.5 s wind-up. The railgun kills it in one hit; in co-op one player holds it with their gaze while another shoots.
+- **GLITCH** (26 HP, from difficulty 1.35, up to 4, 3 ◉) — charges a jump for 0.45 s (takes double damage meanwhile) and teleports 3.2–5.5 m closer to the player, but no closer than 2.4 m. A static grenade, slow, and the tape disrupt the charge.
+- **SPLITTER** (90 HP, from difficulty 2, up to 3, 4 ◉) — on death splits into two **SHARDS**; if killed by an explosion (RPG), it bursts entirely.
+- **SHARD** (14 HP, 1 ◉) — fast and weak, born only from a SPLITTER; medkits drop from it less often (×0.35).
 
-**Автомат газводы и УЦЕНКА (v2.1).** У входа в магазин стоит советский автомат газводы. Сироп дня виден по цвету подсветки и полоски на автомате и пишется в ленте при входе. Стакан — самый дешёвый товар (25 ◉): небольшой бонус к одному параметру на 3 пройденные зоны, после чего «ГАЗВОДА ВЫДОХЛАСЬ» (значок стакана в HUD показывает, сколько зон осталось). Каждый визит один прилавок получает **УЦЕНКУ −20%** (красные полосы на прилавке, пометка в подсказке и строка в ленте); автомат не уценивается. Ни сироп, ни уценённый прилавок не повторяют предыдущий визит. В коопе оба выбирает сервер; покупка автомата — тот же `{t:"buy", s: 7}` с проверкой расстояния, коинов и «ГАЗВОДА ЕЩЁ ДЕЙСТВУЕТ». Газвода и уценка существуют только внутри забега и в сохранения не попадают.
+Each type has its own scream. In dark zones (parking, arcade) the body glows slightly and eyes have a halo, so enemies read well in all 7 zones and in flooding.
 
-**Коины (◉)** действуют только в одном забеге; в `localStorage` ничего не хранится. Начисляются: смена зоны (и вход в магазин) +8, убийство STALKER/RUNNER +2, BRUTE +5, ассист +1, LOST TAPE +15, BONE ARCHON +40. Одних зон к первому магазину хватает на 40 ◉ — минимум на один товар (самый дешёвый стоит 30). Коины обнуляются вместе со всеми предметами при смерти в соло, смерти от кровопотери в коопе (только у этого игрока), вайпе команды, выходе в лобби или меню и в новом забеге. Победа над BONE ARCHON забег не заканчивает: коины и предметы остаются на следующий цикл. В коопе коины считает только сервер (поле `cn`).
+---
 
-| Товар | Цена | Даёт | Максимум | Действие |
+## New mechanic: "LOST TAPE"
+Sometimes (45% chance) 1.6–3.6 s after a normal zone starts (not flooded, not during a wave or boss) a VHS tape appears on the floor — at a reachable point 8–19 m along the path from the player. It is revealed by a **tracking beep** that quickens as you get closer, a beam above the tape, and a **signal bar** at the top right.
+
+Since v1.4 the tape isn't picked up on the run: you must come within 2.6 m, look at it — the tape highlights with a ring, "[E] LOST TAPE — PLAY" appears — and press **E**. In co-op this is the message `{t:"use", k:"tape", i}`, and the server checks the distance. Whoever picked up the tape (+15 coins) "pauses the recording": **all regular enemies freeze for 3 s** (movement, attacks, and spawns), and the picker gets **+150 points**. The screen switches into VHS pause mode: OSD `▮▮ PAUSE 2.9`, jitter and bands, tape-stop sound, ducked music, and in the center `▮▮ PAUSE · TAPE: NAME · ENEMIES FROZEN`. Then `▶ PLAY` sounds and everything resumes. The boss and already flying projectiles do not freeze. An uncollected tape disappears on zone change.
+
+- **Solo:** logic in `src/19_tape.js` (the freeze timer doesn't run while paused).
+- **Co-op:** the server (`server/sim.js`, `tapeSched/tapeSpawn/updateTape`) decides where and when a tape appears, who picked it up, and freezes enemies itself. Clients receive events `tp` (appeared), `tg` (picked up, until what time frozen), `tx` (disappeared); the state is part of the keyframe, so a reconnecting player sees the current freeze.
+- **Sound and sync:** see "Sound" above; in co-op the start/end of the freeze is counted by the render clock (`tapeFreezeLeft`), so sound, VHS pause, and frozen enemies match frame-for-frame.
+- **Parameters:** `BALANCE.tape` in `src/00_config.js` (`chance`, `delay`, `minDist`, `maxDist`, `radius`, `freeze`, `score`).
+
+---
+
+## LEVEL SHOP and coins (v1.4)
+**Where and when.** The shop is now a separate run zone (`THEMES[8]`, generator `GEN.shop`), not a menu. It is no longer in the main menu, lobby, pause, or death/results/defeat screens. The shop replaces a normal zone change: first time on the 5th change, then every 4–6 changes (`BALANCE.shop.first/every`). It never lands in place of a wave or boss: if the turn falls on them, the shop takes the next normal change. The SHIFT indicator shows "SHOP" in advance with a cash register icon.
+
+**Entry — a safe boundary.** On the change all enemies, projectiles, grenades, medkits, and the tape disappear; there are no spawns or attacks. In solo the player appears at the entrance; in co-op everyone lines up at the entrance at 1.3 m spacing (`shopSpawnPos`). Downed and dead players return (60 HP). A two-tone door chime and door noise play, then the register; a VHS flash, a ~2.8 s card "▶ REC · LEVEL: SHOP" with an atmosphere line. At the top is a timer "SHOP · 0:30" with a bar (if in a narrow window the word doesn't fit between score and time, a register icon and a large "0:30" remain). The last 5 s tick, and at 10 s "SHOP CLOSING SOON" appears. After 30 s (280 music steps) the run continues in the next zone. In co-op it's simultaneous for everyone: the server drives the timer (`sp` field in snapshot and keyframe).
+
+**How it looks.** A small night supermarket 18×14 m: checkered floor, warm lamps (some flicker or are off), shelves with goods, fridges with milk, boxes, a freezer chest, carts, a checkout with a cash register, CRT, and bell. A neon sign "SHOP", an "EXIT" sign, posters. Six counters with product models, hanging "NAME / PRICE" signs, and price tags. The PS1/VHS style is kept. Music — the calm `shop` theme, crossfading by bars on entry and exit.
+
+**Buying.** Walk up to a counter (up to 2.6 m) and look at it. The counter highlights with a frame, `[E] NAME — PRICE` and a description line appear under the crosshair (price is red if you lack coins; "MAX" if already at maximum). **E** — buy: register sound, sparks, "BOUGHT: …". On refusal a red line appears in the feed: "NOT ENOUGH COINS", "ALREADY MAXIMUM", "MOVE CLOSER", or "SHOP CLOSED". The hint sits in the slot under the crosshair and doesn't overlap the rest of the HUD.
+
+**Co-op.** Everyone has their own balance. The same item can be bought by everyone — stock is infinite. A purchase is sent as `{t:"buy", s: slot}`. The server checks that the shop is open, the player is alive and standing at the counter, the maximum isn't exceeded, and there are enough coins. The buyer gets a personal reply `{e:"buy", ok, k, why, c}`, the others — `{e:"bt"}`: feed shows "NAME BOUGHT: …" and a quiet register sound at the counter.
+
+**Soda machine and DISCOUNT (v2.1).** At the shop entrance stands a Soviet soda machine. The syrup of the day is visible by the color of the highlight and strip on the machine and is written in the feed on entry. The glass is the cheapest item (25 ◉): a small bonus to one stat for 3 passed zones, after which "SODA GONE FLAT" (a glass icon in the HUD shows how many zones remain). Each visit, one counter gets a **−20% DISCOUNT** (red stripes on the counter, a note in the hint, and a line in the feed); the machine is never discounted. Neither the syrup nor the discounted counter repeats the previous visit. In co-op both are chosen by the server; buying from the machine is the same `{t:"buy", s: 7}` with distance, coin, and "SODA STILL ACTIVE" checks. Soda and discount exist only within a run and are not saved.
+
+**Coins (◉)** are active only within one run; nothing is stored in `localStorage`. Earned for: zone change (and entering the shop) +8, killing STALKER/RUNNER +2, BRUTE +5, assist +1, LOST TAPE +15, BONE ARCHON +40. Zones alone give enough for 40 ◉ by the first shop — at least one item (the cheapest costs 30). Coins reset along with all items on solo death, co-op death by blood loss (that player only), team wipe, return to lobby or menu, and in a new run. Beating BONE ARCHON doesn't end the run: coins and items carry over to the next cycle. In co-op only the server counts coins (`cn` field).
+
+| Item | Price | Gives | Maximum | Effect |
 |---|---|---|---|---|
-| **НЕОН-РЕЛЬСОТРОН** (клавиша 3) | 70 ◉ | 4 заряда + 8 в запас | запас 16 | см. ниже |
-| **БРОНЕЖИЛЕТ** | 45 ◉ | +50 брони | 100 | поглощает половину каждого удара, пока броня не кончится |
-| **ВТОРОЙ ДУБЛЬ** | 65 ◉ | 1 | 1 | один раз спасает от смертельного удара (в коопе — от DOWNED): 40 HP и 1,5 с неуязвимости |
-| **СТАТИК-ГРАНАТЫ ×3** (клавиша G) | 35 ◉ | 3 | 6 | разряд радиусом 5 м: 150 урона в центре, 75 на краю и замедление ×0,45 на 2,5 с; по боссу 75 урона (×0,5), без учёта улучшений |
-| **МИНДАЛЬНАЯ ВОДА** | 30 ◉ | 1 бутылка | 2 | выпивается сама, когда HP ниже 35: +40 HP |
-| **РПГ** (клавиша 4) | 80 ◉ | 1 в магазине + 6 в запасе | запас 18 | докупка +12 в запас; ракета летит по прямой и взрывается по площади; исчезает, когда кончились и магазин, и запас |
-| **ГАЗВОДА** (автомат у входа) | 25 ◉ | 1 стакан | 1 | сироп меняется каждый визит: ТАРХУН — стрельба +15%, ДЮШЕС — скорость +12%, ВИШНЯ — урон +12%, КРЕМ-СОДА — урон по тебе −17%; действует 3 пройденные зоны, второй стакан не продаётся, пока действует первый |
-| **ДРОБОВИК** (клавиша 2) | 45 ◉ | 24 патрона: 6 заряжено + 18 в запасе | запас 96 | повторная покупка +24 патрона (4 магазина); перезарядка расходует запас |
-| **АВТОМАТ** (клавиша 5) | 60 ◉ | 120 патронов: 30 заряжено + 90 в запасе | запас 180 | повторная покупка +60 в запас; урон 20, выстрел раз в 0,08 с, перезарядка 1,7 с; урон спадает на 16–30 м до ×0,6 |
+| **NEON RAILGUN** (key 3) | 70 ◉ | 4 charges + 8 reserve | reserve 16 | see below |
+| **ARMOR VEST** | 45 ◉ | +50 armor | 100 | absorbs half of each hit until armor runs out |
+| **SECOND WIND** | 65 ◉ | 1 | 1 | once saves from a lethal hit (in co-op — from DOWNED): 40 HP and 1.5 s invulnerability |
+| **STATIC GRENADES ×3** (key G) | 35 ◉ | 3 | 6 | 5 m radius discharge: 150 damage at center, 75 at the edge, and ×0.45 slow for 2.5 s; 75 damage to the boss (×0.5), before upgrades |
+| **ALMOND WATER** | 30 ◉ | 1 bottle | 2 | drinks itself when HP is below 35: +40 HP |
+| **RPG** (key 4) | 80 ◉ | 1 in shop + 6 reserve | reserve 18 | refill +12 reserve; rocket flies straight and explodes by area; disappears when both magazine and reserve are empty |
+| **SODA** (machine at entrance) | 25 ◉ | 1 glass | 1 | syrup changes every visit: TARRAGON — fire rate +15%, DUCHESS — speed +12%, CHERRY — damage +12%, CREAM SODA — damage taken −17%; lasts 3 passed zones, a second glass isn't sold while the first is active |
+| **SHOTGUN** (key 2) | 45 ◉ | 24 shells: 6 loaded + 18 reserve | reserve 96 | repeat purchase +24 shells (4 magazines); reloading uses the reserve |
+| **MACHINE GUN** (key 5) | 60 ◉ | 120 rounds: 30 loaded + 90 reserve | reserve 180 | repeat purchase +60 reserve; damage 20, shot every 0.08 s, reload 1.7 s; damage falls off between 16–30 m to ×0.6 |
 
-**НЕОН-РЕЛЬСОТРОН (усилен).** Заряд 0,42 с (было 0,6), луч 250 урона (было 210) толщиной 0,3 м пробивает до 10 врагов на линии (было 6), в голову ×1,5. По BONE ARCHON ×0,35 (было ×0,6), босс останавливает луч. В магазине 4 заряда плюс запас, перезарядка R — 1,6 с. Оружие исчезает, когда кончаются и магазин, и запас. Вид: толстый луч 0,5 с, двойная спираль частиц, свет вдоль луча, голубая вспышка у стрелка, искры на каждом пробитом враге, гул заряда и выстрел. В коопе урон считает сервер (`resolveRail`), остальные видят луч и свечение заряда.
+**NEON RAILGUN (buffed).** Charge 0.42 s (was 0.6), beam 250 damage (was 210), 0.3 m thick, pierces up to 10 enemies on the line (was 6), headshot ×1.5. Against BONE ARCHON ×0.35 (was ×0.6), the boss stops the beam. In the shop 4 charges plus reserve, reload R — 1.6 s. The weapon disappears when both magazine and reserve are empty. Visuals: thick beam 0.5 s, double particle spiral, light along the beam, blue flash at the shooter, sparks on every pierced enemy, charge hum and shot. In co-op the server counts damage (`resolveRail`), others see the beam and charge glow.
 
-**РПГ.** Прямое попадание наносит 450 урона (×2,5), соседние цели получают до 270 урона по площади (×1,5) с ослаблением к краю радиуса 4,5 м. Прямая цель не получает повторный урон от сплеша. По боссам сохраняется множитель ×0,6: 270 прямым попаданием, до 162 по площади, до улучшений. Ракета летит 24 м/с, живёт 4,5 с, останавливается о стены, врагов и босса; взрыв не задевает своих и не проходит сквозь стены. Первая покупка: 1 ракета заряжена + 6 в запасе; повторная: +12 в запас (максимум 18). Перезарядка R - 2,1 с. Пустое оружие исчезает. В коопе полёт и урон считает сервер.
+**RPG.** Direct hit deals 450 damage (×2.5), nearby targets get up to 270 area damage (×1.5) falling off toward the edge of a 4.5 m radius. The direct target doesn't take splash damage again. Bosses keep the ×0.6 multiplier: 270 direct, up to 162 splash, before upgrades. Rocket flies at 24 m/s, lives 4.5 s, stops on walls, enemies, and the boss; the explosion doesn't hurt allies and doesn't go through walls. First purchase: 1 rocket loaded + 6 reserve; repeat: +12 reserve (max 18). Reload R — 2.1 s. An empty weapon disappears. In co-op the server simulates flight and damage.
 
-В начале забега доступен только пистолет. Дробовик покупается на отдельном прилавке и сохраняется с оставшимся боезапасом до конца забега; патроны не восстанавливаются при смене зоны.
+At the start of a run only the pistol is available. The shotgun is bought at a separate counter and kept with remaining ammo until the end of the run; ammo isn't refilled on zone change.
 
-**Интерактив магазина.** Наведитесь на звонок у кассы или служебный CRT и нажмите **E**. Звонок отвечает странными сообщениями, серия звонков открывает дополнительную реплику; телевизор переключает VHS-каналы. Это косметические пасхалки без наград и влияния на других игроков.
+**Shop interactives.** Aim at the bell at the checkout or the office CRT and press **E**. The bell replies with strange messages; a series of rings unlocks an extra line; the TV switches VHS channels. These are cosmetic easter eggs with no rewards and no effect on other players.
 
-**HUD.** Справа сверху «◉ N», вспыхивает при начислении. Над полосой HP - строка предметов: броня (полоска и число), бутылки воды, значок дубля. У дробовика, рельсотрона и РПГ показан запас патронов, рядом счётчик гранат.
+**HUD.** Top right "◉ N", flashes when coins are added. Above the HP bar — item row: armor (bar and number), water bottles, second-wind icon. Shotgun, railgun, and RPG show ammo reserve; next to it is the grenade counter.
 
-**Отладка (в комнате с включёнными читами):** `{t:"dbg", cmd:"shop"}` — следующая смена будет магазином (`now:1` — смена сразу), `shopend` — закрыть магазин, `coins {v}`, `items {k, n}`, `tape {d, grab}`, `bleed {p}`. Соло (тестовый API): `G.shop.force(true)`, `G.shop.exit()`, `G.coins.set(n)`, `G.give(k)`, `G.hurt(n)`, `G.up()`, `G.upOpen()`.
+**Debug (in a room with cheats enabled):** `{t:"dbg", cmd:"shop"}` — next change will be the shop (`now:1` — change immediately), `shopend` — close the shop, `coins {v}`, `items {k, n}`, `tape {d, grab}`, `bleed {p}`. Solo (test API): `G.shop.force(true)`, `G.shop.exit()`, `G.coins.set(n)`, `G.give(k)`, `G.hurt(n)`, `G.up()`, `G.upOpen()`.
 
-Параметры — `BALANCE.coins`, `BALANCE.shop`, `BALANCE.items`, `BALANCE.shopSlots` в `src/00_config.js`, `WEAPONS[2]`/`WEAPONS[3]` в `src/08_player.js` и `UPGRADE_*` в `src/00_config.js`.
+Parameters — `BALANCE.coins`, `BALANCE.shop`, `BALANCE.items`, `BALANCE.shopSlots` in `src/00_config.js`, `WEAPONS[2]`/`WEAPONS[3]` in `src/08_player.js`, and `UPGRADE_*` in `src/00_config.js`.
 
-**Локализация.** До v2.4 строки лежали прямо в экранах. Теперь весь интерфейс читает живую таблицу `LOC` из `src/00_lang.js`: две полные таблицы `LOC_EN` и `LOC_RU` с одинаковой структурой, переключение языка в настройках применяется в тот же кадр. Новые строки добавляются только туда (в оба языка); сборка и тесты не дадут забыть второй язык.
+**Localization.** Before v2.4 strings lived directly in screens. Now the whole UI reads the live `LOC` table from `src/00_lang.js`: two complete tables `LOC_EN` and `LOC_RU` with the same structure, and the language switch in settings applies on the same frame. New strings are added only there (both languages); the build and tests won't let you forget the second language.
 
 ---
 
-## Постоянная прогрессия: жетоны улучшения (v2.2)
+## Permanent progression: upgrade tokens (v2.2)
 
-Улучшения покупаются за **жетоны улучшения ◆**. Жетон — товар LEVEL SHOP (прилавок «ЖЕТОН УЛУЧШЕНИЯ», **40 ◉**, по УЦЕНКЕ 32 ◉). Бесплатно жетоны не выдаются: за смерть, вайп, рестарт или возврат в лобби они не начисляются.
+Upgrades are bought with **upgrade tokens ◆**. A token is a LEVEL SHOP item (counter "UPGRADE TOKEN", **40 ◉**, 32 ◉ with discount). Tokens are never given for free: death, wipe, restart, or returning to lobby don't award them.
 
-| Улучшение | Эффект за уровень |
+| Upgrade | Effect per level |
 |---|---|
-| УРОН | +4% урона всем оружием |
-| СКОРОСТЬ | +4% скорости перемещения |
-| СТОЙКОСТЬ | получаемый урон делится на 1,04 (≈ −3,85%) |
-| СКОРОСТРЕЛЬНОСТЬ | +4% темпа огня |
-| РЕГЕНЕРАЦИЯ | +4% восстановления HP |
-| ПРЫЖОК | +4% начальной скорости прыжка |
-| УДАЧА | +4% шанса выпадения аптечки |
-| МЕДИЦИНА | +4% лечения от аптечки |
+| DAMAGE | +4% damage with all weapons |
+| SPEED | +4% movement speed |
+| TOUGHNESS | incoming damage divided by 1.04 (≈ −3.85%) |
+| FIRE RATE | +4% fire rate |
+| REGENERATION | +4% HP recovery |
+| JUMP | +4% initial jump velocity |
+| LUCK | +4% medkit drop chance |
+| MEDICINE | +4% medkit healing |
 
-- **Цена уровня:** 1 + ⌊текущий уровень / 4⌋ ◆ — уровни 1–4 по 1 ◆, 5–8 по 2 ◆, 9–10 по 3 ◆ (18 ◆ на одну характеристику, 144 ◆ на все восемь).
-- Кап — **10 уровней** на характеристику (макс. +40% к урону/скорости/темпу, урон по игроку снижается максимум примерно на 29%).
-- **Ограничения покупки:** один жетон на игрока за визит в магазин (в коопе проверяет сервер, отказ «ОДИН ЖЕТОН ЗА ВИЗИТ»), в профиле не больше `TOKEN_MAX` = 99 ◆ (отказ «УЖЕ МАКСИМУМ» до списания коинов). Монеты списываются и жетон начисляется одной операцией; повторные нажатия и переоткрытие меню не дублируют его.
-- **Хранение:** жетоны и уровни лежат в localStorage `lr_prog` = `{v:1, tok, up}` и переживают перезапуск. Повреждённые и недопустимые значения очищаются (`progClean`). Старый ключ `lr_upgrades` не читается и не изменяется: старые сохранения не ломаются, а бесплатные уровни из них не переносятся.
-- **После гибели:** экран «УЛУЧШЕНИЯ» открывается сам, только если есть жетоны; иначе сразу экран результатов. С экрана результатов его можно открыть кнопкой «УЛУЧШЕНИЯ · ◆ n». У каждой характеристики видны уровень n/10 и состояние: «УЛУЧШИТЬ ◆ n», «НУЖНО ◆ n» (сколько не хватает) или «МАКС». Непотраченные жетоны сохраняются.
-- **HUD слева снизу:** «◆ n ЖЕТОН(А/ОВ)» и строки только для купленных уровней (нулевые характеристики не показываются).
-- В коопе уровни отправляются в hello/resume и сообщением `{t:"up"}`; сервер применяет их к урону, скорости, стойкости, темпу, регенерации, прыжку, удаче и лечению. Профиль хранится у клиента, это доверие клиенту — для дружеских комнат, не для соревнований.
-- Параметры: `UPGRADE_STEP`, `UPGRADE_MAX`, `UPGRADE_KEYS`, `TOKEN_MAX`, `upCost`, `upClean`, `upMul` и `BALANCE.items.token` в `src/00_config.js`; профиль — `progRead`/`progWrite`/`progMut`/`progAddToken` и экран — `upOpen`/`pickUpgrade` в `src/12_game.js`; экран — `SCREENS.upgrade` в `src/17_screens.js`; HUD — `hudUpgrades` в `src/18_hud.js`.
-
----
-
-## Кооператив: что реализовано
-
-**Лобби.** Меню ОДИНОЧНАЯ ИГРА / СОЗДАТЬ КОМНАТУ / ПОДКЛЮЧИТЬСЯ. Код комнаты — 5 символов без похожих букв. В комнате до 5 игроков, шестой получает «КОМНАТА ЗАПОЛНЕНА». Имена и цвета подсветки уникальны: дубликат имени получает суффикс, вместо занятого цвета выдаётся ближайший свободный (см. «Персонаж»). Кнопка ПЕРСОНАЖ открывает настройку внешности прямо из лобби. В лобби видны готовность, хост, качество связи каждого (полоски) и общее состояние соединения. Ссылка вида `?room=CODE` подставляет код автоматически.
-
-**Хост и переподключение.** Если хост вышел, хостом становится следующий подключённый игрок. При обрыве связи клиент 15 секунд пытается переподключиться: на экране «НЕТ СИГНАЛА · ПЕРЕПОДКЛЮЧЕНИЕ N С». Состояние игрока (тело, HP, оружие, статистика) сохраняется, и после переподключения он возвращается в тот же забег. После перезагрузки вкладки в главном меню появляется пункт «ВЕРНУТЬСЯ: КОД». Кто подключился в середине забега, наблюдает за союзниками (ЛКМ — следующий) и появляется на ближайшей смене зоны.
-
-**Смена зон.** Её планирует сервер на N шагов вперёд. Все клиенты получают seed и точки безопасности (keeps) около каждого игрока и строят одинаковый уровень. Совпадение проверяется хешем сетки; при расхождении сервер отправляет сетку целиком. Перед сменой идёт отсчёт 3-2-1 и пищат биперы. Спавн врагов останавливается. Каждого игрока безопасно переносит на свободную клетку рядом. Оружие и статистика сохраняются. Волна, затопление, всплытие, обрушение потолка и молнии синхронны у всех.
-
-**Приливная волна.** Одна волна в мировых координатах: направление фиксировано в мире (соло — оттуда, куда смотрел игрок при объявлении волны; кооп — хеш от серверного шага начала волны, поэтому у всех клиентов, включая вошедших в середине, одна и та же волна). Фронт неровный, изогнутый, высотой почти до потолка, проходит весь уровень за те же 32 шага; за ним остаётся вода по грудь, перед ним — тонкий слой. Вода — сетка в «пространстве волны» (частые ряды у фронта) с PS1-шейдером: сумма синусов, гранёные нормали, привязка вершин к пикселям, загибающийся гребень с пеной, пиксельные каустики и блики ламп, пена у стен (текстура занятости уровня), круги и следы от игроков. Затопленные стены и пол получают подводный оттенок и каустики, пройденные волной — темнеют от влаги. Когда гребень проходит через камеру, по экрану прокатывается водяная плёнка со стороны, откуда идёт волна, и стекает вниз; на ударе вода поднимается, и далее — как раньше: затопленная зона. Тайминги (32 шага, удар, 0,32 с, зона 6) не менялись. Код — `src/21_water.js`.
-
-**Синхронная музыка.** Сетка шагов привязана к серверному времени (`t0` + синхронизация часов по ping). У всех игроков одинаковый бит, а смены зон совпадают с тактом.
-
-**Масштабирование.** Здоровье, число и урон врагов, здоровье босса, частота спавна и число призываемых врагов зависят от числа игроков в забеге (таблица ниже).
-
-**Враги.** Появляются в безопасном месте: не ближе 11 м, не в поле зрения игроков, в достижимой точке. Цели распределяются между игроками, а не бегут все за одним. Упавших игроков враги игнорируют. Есть защита от застревания: телепорт по полю потоков. Смерть врага с воксельным разлётом видят все.
-
-**DOWNED и подъём.** При 0 HP игрок падает: ползёт медленно, стрелять не может, у него 30 с до смерти от кровопотери. Над ним маяк, в HUD — маркер с таймером. Союзник держит **E** 2 с рядом с ним и поднимает его с 35% HP и 2,5 с неуязвимости (звук и эффект подъёма). Если упали все — **КОМАНДА ПАЛА**: экран поражения, голосование и рестарт цикла. Кто истёк кровью, наблюдает за командой и возвращается на следующей смене зоны.
-
-**Командный RUSH.** Шкала 0–100 общая, растёт за убийства, ассисты, подъёмы, серии и урон боссу. Когда она полна, любой нажимает **V**. На 8 с у всей команды +15% к скорострельности и +10% к скорости, враги замедляются на 20%. Включается неоновая CRT-пульсация и рамка, а в музыку добавляется слой (хэты 1/16, октавное арпеджио, стабы).
-
-**Бой.** Патроны и аптечки у каждого свои. Огня по своим нет. Попадания подтверждает сервер, у него есть компенсация задержки до 350 мс (перемотка врагов). Свой выстрел клиент показывает мгновенно, чужие видны как трассеры с позиции стрелка.
-
-**HUD.** См. раздел «Интерфейс (v3)»: личные очки и комбо, командный счёт, таймкод, шкала RUSH, индикатор качества связи, до 4 карточек союзников, лента событий, метки в мире и указатели на краю экрана, имена над союзниками. Tab открывает таблицу счёта (УБ / ПОМ / БОСС / ПОДН / DOWN / ОЧКИ / связь).
-
-**BONE ARCHON.** Босса полностью ведёт сервер: выбор цели, телеграфы (зарядка лазера с захватом цели, предупреждение о залпе), лазеры, огненные шары, удар с ударной волной, призыв. При 50% HP он впадает в ярость. После победы показывается экран итогов с таблицей: убийства, ассисты, урон по боссу, подъёмы, падения, очки, макс. комбо. Затем голосование, и следующий цикл сложнее: HP босса +50% за цикл, враги быстрее.
-
-**Удалённые игроки** — low-poly модели с выбранной внешностью (см. «Модель игрока»). Анимированы ходьба, подкат, плавание, ползание упавшего, оружие, вспышка выстрела и неуязвимость.
+- **Level price:** 1 + ⌊current level / 4⌋ ◆ — levels 1–4 cost 1 ◆, 5–8 cost 2 ◆, 9–10 cost 3 ◆ (18 ◆ per stat, 144 ◆ for all eight).
+- Cap — **10 levels** per stat (max +40% to damage/speed/fire rate, damage taken by the player drops by at most about 29%).
+- **Purchase limits:** one token per player per shop visit (checked by the server in co-op, refusal "ONE TOKEN PER VISIT"), at most `TOKEN_MAX` = 99 ◆ in the profile (refusal "ALREADY MAXIMUM" before coins are spent). Coins are deducted and the token added in one operation; repeat presses and reopening the menu don't duplicate it.
+- **Storage:** tokens and levels live in localStorage `lr_prog` = `{v:1, tok, up}` and survive restarts. Corrupted and invalid values are cleaned (`progClean`). The old `lr_upgrades` key is not read or modified: old saves don't break, and free levels from them are not carried over.
+- **After death:** the "UPGRADES" screen opens by itself only if you have tokens; otherwise the results screen appears right away. From the results screen you can open it with the "UPGRADES · ◆ n" button. Each stat shows level n/10 and a state: "UPGRADE ◆ n", "NEED ◆ n" (how many short) or "MAX". Unspent tokens are kept.
+- **HUD bottom-left:** "◆ n TOKEN(S)" and lines only for purchased levels (zero stats are hidden).
+- In co-op levels are sent in hello/resume and with message `{t:"up"}`; the server applies them to damage, speed, toughness, rate, regeneration, jump, luck, and healing. The profile is stored on the client — trust the client, for friendly rooms, not competitive play.
+- Parameters: `UPGRADE_STEP`, `UPGRADE_MAX`, `UPGRADE_KEYS`, `TOKEN_MAX`, `upCost`, `upClean`, `upMul` and `BALANCE.items.token` in `src/00_config.js`; profile — `progRead`/`progWrite`/`progMut`/`progAddToken` and screen — `upOpen`/`pickUpgrade` in `src/12_game.js`; screen — `SCREENS.upgrade` in `src/17_screens.js`; HUD — `hudUpgrades` in `src/18_hud.js`.
 
 ---
 
-## Архитектура сети
+## Co-op: what is implemented
+
+**Lobby.** Menu SOLO PLAY / CREATE ROOM / JOIN ROOM. Room code — 5 characters without lookalikes. Up to 5 players per room; the sixth gets "ROOM FULL". Names and highlight colors are unique: a duplicate name gets a suffix, and a taken color is replaced by the nearest free one (see "Character"). The CHARACTER button opens appearance setup right from the lobby. The lobby shows readiness, host, everyone's connection quality (bars), and overall connection state. A link like `?room=CODE` fills in the code automatically.
+
+**Host and reconnecting.** If the host leaves, the next connected player becomes host. On connection loss the client tries to reconnect for 15 seconds: screen shows "NO SIGNAL · RECONNECTING N S". Player state (body, HP, weapons, stats) is preserved, and after reconnecting they return to the same run. After a tab reload the main menu shows a "RESUME: CODE" item. Someone who joins mid-run spectates allies (LMB — next) and spawns at the nearest zone change.
+
+**Zone changes.** The server schedules it N steps ahead. All clients get the seed and safe points (keeps) near each player and build the same level. Matching is verified by a grid hash; on mismatch the server sends the grid in full. Before the change a 3-2-1 countdown with beepers plays. Enemy spawns stop. Every player is safely moved to a free cell nearby. Weapons and stats are kept. Wave, flooding, surfacing, ceiling collapse, and lightning are synced for everyone.
+
+**Tidal wave.** One wave in world coordinates: direction is fixed in the world (solo — from where the player was looking when the wave was announced; co-op — a hash of the server step when the wave started, so all clients, including mid-run joiners, get the same wave). The front is uneven, curved, almost ceiling-high, crosses the whole level in the same 32 steps; behind it stays chest-deep water, in front — a thin layer. Water is a grid in "wave space" (frequent rows at the front) with a PS1 shader: sum of sines, faceted normals, vertices snapped to pixels, curling crest with foam, pixel caustics and lamp glints, wall foam (level occupancy texture), circles and trails from players. Flooded walls and floor get an underwater tint and caustics; those passed by the wave darken with moisture. When the crest passes through the camera, a water film rolls across the screen from the wave side and drains down; on impact the water rises, and then it's as before: a flooded zone. Timings (32 steps, impact, 0.32 s, zone 6) are unchanged. Code — `src/21_water.js`.
+
+**Synced music.** The step grid is tied to server time (`t0` + clock sync via ping). All players have the same beat, and zone changes land on the beat.
+
+**Scaling.** Enemy health, count, and damage, boss health, spawn rate, and summoned enemy count depend on the number of players in the run (table below).
+
+**Enemies.** Spawn at a safe spot: no closer than 11 m, out of players' view, at a reachable point. Targets are distributed among players instead of everyone chasing one. Enemies ignore downed players. Stuck protection: teleport along the flow field. Enemy death with voxel scatter is seen by everyone.
+
+**DOWNED and revive.** At 0 HP a player goes down: crawls slowly, can't shoot, has 30 s until death by blood loss. A beacon above them, a marker with a timer in the HUD. An ally holds **E** for 2 s nearby to revive them with 35% HP and 2.5 s invulnerability (revive sound and effect). If everyone is down — **TEAM WIPED**: defeat screen, voting, and cycle restart. Anyone who bleeds out spectates the team and returns on the next zone change.
+
+**Team RUSH.** Shared 0–100 bar, grows from kills, assists, revives, streaks, and boss damage. When full, anyone presses **V**. For 8 s the whole team gets +15% fire rate and +10% speed, enemies slow by 20%. Neon CRT pulse and frame turn on, and a layer is added to the music (1/16 hats, octave arpeggio, stabs).
+
+**Combat.** Ammo and medkits are personal. No friendly fire. Hits are confirmed by the server, which has up to 350 ms lag compensation (enemy rewind). The client shows its own shot instantly; others' shots appear as tracers from the shooter's position.
+
+**HUD.** See "Interface (v3)": personal score and combo, team score, timecode, RUSH bar, connection quality indicator, up to 4 ally cards, event feed, world pings and edge-of-screen pointers, ally names above heads. Tab opens the scoreboard (KILLS / ASSISTS / BOSS / REVIVES / DOWN / SCORE / connection).
+
+**BONE ARCHON.** The boss is fully server-driven: target selection, telegraphs (laser charge with target lock, volley warning), lasers, fireballs, slam with shockwave, summoning. At 50% HP it enrages. After victory a results screen shows a table: kills, assists, boss damage, revives, downs, score, max combo. Then voting, and the next cycle is harder: boss HP +50% per cycle, enemies faster.
+
+**Remote players** — low-poly models with the chosen appearance (see "Player model"). Walking, sliding, swimming, downed crawling, weapons, muzzle flash, and invulnerability are animated.
+
+---
+
+## Network architecture
 ```
- браузер (index.html)                          node server.js
+ browser (index.html)                          node server.js
  ┌──────────────────────────┐   WS /ws    ┌──────────────────────────────────┐
- │ 14_net.js  соединение,   │ ──команды──▶│ Room: лобби, READY, хост, грейс  │
- │   часы, лобби, реконнект │  60 Гц,     │ Run (server/sim.js), тик 30 Гц:  │
- │ 15_coop.js предсказание, │  пачками    │  игроки, враги, босс, снаряды,   │
- │   сверка, интерполяция,  │  по 30 Гц   │  волны/зоны, DOWNED, RUSH, очки  │
- │   события, HUD           │◀─снапшоты───│ server/shared.js — тот же код    │
- └──────────────────────────┘  15 Гц +    │  движения/оружия/уровней из src/ │
-                               события    └──────────────────────────────────┘
+ │ 14_net.js  connection,   │ ──commands──▶│ Room: lobby, READY, host, grace  │
+ │   clock, lobby, reconnect│  60 Hz,     │ Run (server/sim.js), tick 30 Hz:  │
+ │ 15_coop.js prediction,   │  batched    │  players, enemies, boss, shots,   │
+ │   reconciliation, interp,│  at 30 Hz   │  waves/zones, DOWNED, RUSH, score │
+ │   events, HUD            │◀─snapshots──│ server/shared.js — same code      │
+ └──────────────────────────┘  15 Hz +    │  for movement/weapons/levels      │
+                               events     │  from src/                        │
+                                          └──────────────────────────────────┘
 ```
-- **Сервер авторитарный.** Клиент отправляет только намерения: биты клавиш, yaw и pitch с номером команды. Позиции, попадания, урон, HP, враги и босс считаются на сервере. Бюджет команд защищает от speed-hack. Есть лимиты частоты и размера сообщений и валидация всех полей.
-- **Общий код.** `server/shared.js` загружает `src/00_config.js`, `05_levels.js`, `08_player.js` и другие в VM. Сервер и клиент выполняют одни и те же `moveCore`/`netStep` и генератор уровней, поэтому предсказание совпадает с сервером бит в бит.
-- **Предсказание и сверка.** Клиент сразу применяет свои команды. Сервер присылает `ack` и своё состояние, клиент берёт его и переигрывает неподтверждённые команды. Остаток ошибки плавно гасится смещением камеры.
-- **Плавность (протокол 3).** Своя камера рисуется с интерполяцией между двумя последними 60-Гц шагами предсказания (раньше позиция менялась ступеньками на кадрах 60 Гц/144 Гц и дёргалась при коррекции); коррекция сверки сдвигает и предыдущую точку. Врагов, босса и событие кассеты клиент рисует по монотонным часам отрисовки `CR.rt` с плавной подстройкой скорости (±8%) к `серверное время − задержка`; задержка адаптивная: p90 возраста снапшотов + интервал снапшотов + 12 мс (60–450 мс). Снапшоты несут идеальное время тика (`snapT`) и номер (`k`) — дрожание таймера сервера больше не попадает в интерполяцию, пропуски/дубли считаются. Других игроков клиент интерполирует по счётчику применённых сервером команд (`cc`, 60 команд/с) с собственным плавным таймлайном, а не по времени прихода снапшота. Смещение часов клиента подстраивается плавно (≤2% реального времени), без скачков.
-- **Надёжные события** (`ev`) идут поверх WebSocket (TCP, порядок гарантирован): спавн и смерть врагов, выстрелы, урон, падение и подъём, смена зон, атаки босса, итоги, голоса.
-- **Delta-сжатие.** Отправляются только изменившиеся враги (позиции в см, углы в мрад). Каждые 15 снапшотов приходит таблица счёта. Полное состояние (keyframe) приходит при входе, рестарте и переподключении. Трафик — около 5–10 КБ/с на клиента.
-- **Версия протокола:** `NET_PROTO` в `src/00_config.js` (сейчас 9). В протоколе 9 поля `w[23]`/`w[24]` передают владение дробовиком и его запас патронов. В протоколе 6 магазин стал зоной: виды смены `shop`/`shopx`, поле `sp` в снапшоте и keyframe, сообщения `{t:"buy", s}` и `{t:"use", k:"tape", i}`, события `buy`/`bt`/`it`/`bo`; монеты больше не передаются в create/join (только `cn` в забеге); поля `w` 16–19 — запас рельсотрона, вода, броня, дубль. В протоколе 5 добавлены монеты (`coins` в create/join и состоянии комнаты, событие `cn`, поле `cn` снапшота), сообщения `buy`/`shop`, состояние магазина `so`, инвентарь `lo`, биты ввода `W2`/`GREN`/`WN`/`WPV`, гранаты в keyframe и события `gn`/`gx`. Клиент с другой версией получает понятную ошибку. В протоколе 4 добавлены поле `look` в create/join, сообщение `{t:"look"}` (только в лобби), уведомление `{t:"lk"}` о замене цвета и поля `c/b/v` игрока в состоянии комнаты.
+- **Authoritative server.** The client sends only intentions: key bits, yaw and pitch with a command number. Positions, hits, damage, HP, enemies, and the boss are computed on the server. A command budget protects against speed-hacking. There are rate and message size limits and validation of all fields.
+- **Shared code.** `server/shared.js` loads `src/00_config.js`, `05_levels.js`, `08_player.js`, and others in a VM. Server and client run the same `moveCore`/`netStep` and level generator, so prediction matches the server bit-for-bit.
+- **Prediction and reconciliation.** The client applies its commands immediately. The server sends `ack` and its state; the client adopts it and replays unconfirmed commands. Residual error is smoothed out by a camera offset.
+- **Smoothness (protocol 3).** Your own camera is drawn with interpolation between the last two 60 Hz prediction steps (previously the position changed in steps at 60 Hz/144 Hz and jerked on correction); reconciliation shifts the previous point too. Enemies, the boss, and the tape event are drawn by the client on a monotonic render clock `CR.rt` with smooth speed adjustment (±8%) toward `server time − delay`; the delay is adaptive: p90 snapshot age + snapshot interval + 12 ms (60–450 ms). Snapshots carry the ideal tick time (`snapT`) and number (`k`) — server timer jitter no longer leaks into interpolation, and gaps/duplicates are counted. Other players are interpolated by the counter of server-applied commands (`cc`, 60 commands/s) with their own smooth timeline, not by snapshot arrival time. Client clock offset adjusts smoothly (≤2% of real time), without jumps.
+- **Reliable events** (`ev`) go over WebSocket (TCP, order guaranteed): enemy spawn and death, shots, damage, down and revive, zone changes, boss attacks, results, votes.
+- **Delta compression.** Only changed enemies are sent (positions in cm, angles in mrad). Every 15 snapshots a scoreboard arrives. Full state (keyframe) arrives on join, restart, and reconnect. Traffic is about 5–10 KB/s per client.
+- **Protocol version:** `NET_PROTO` in `src/00_config.js` (currently 9). In protocol 9, fields `w[23]`/`w[24]` carry shotgun ownership and its ammo reserve. In protocol 6 the shop became a zone: change types `shop`/`shopx`, field `sp` in snapshot and keyframe, messages `{t:"buy", s}` and `{t:"use", k:"tape", i}`, events `buy`/`bt`/`it`/`bo`; coins are no longer sent in create/join (only `cn` during a run); `w` fields 16–19 are railgun reserve, water, armor, second wind. In protocol 5 coins were added (`coins` in create/join and room state, event `cn`, snapshot field `cn`), messages `buy`/`shop`, shop state `so`, inventory `lo`, input bits `W2`/`GREN`/`WN`/`WPV`, grenades in keyframe and events `gn`/`gx`. A client with a different version gets a clear error. In protocol 4 the `look` field was added to create/join, message `{t:"look"}` (lobby only), notification `{t:"lk"}` about color replacement, and player fields `c/b/v` in room state.
 
 ---
 
-## Баланс
-Все коэффициенты собраны в **одном объекте `BALANCE` в `src/00_config.js`**. Сетевые параметры — в `NETCFG` там же. После правки выполните `python3 build.py` и перезапустите сервер: он читает тот же файл.
+## Balance
+All coefficients are collected in one **`BALANCE` object in `src/00_config.js`**. Network parameters — in `NETCFG` there too. After editing run `python3 build.py` and restart the server: it reads the same file.
 
-С v1.3 рост от числа игроков убывающий: второй игрок добавляет полный шаг, каждый следующий — меньший (k = p − 1).
+Since v1.3 scaling by player count is diminishing: the second player adds a full step, each next one less (k = p − 1).
 
-| Игроков | HP врагов ×(1+0.45·min(k,1)+0.36·max(0,k−1)) | Число врагов +floor(0.75·k) | Урон врагов ×(1+0.15·min(k,1)+0.11·max(0,k−1)) | HP босса ×(1+0.6·k) | HP босса, цикл 1 (v1.2) |
+| Players | Enemy HP ×(1+0.45·min(k,1)+0.36·max(0,k−1)) | Enemy count +floor(0.75·k) | Enemy damage ×(1+0.15·min(k,1)+0.11·max(0,k−1)) | Boss HP ×(1+0.6·k) | Boss HP, cycle 1 (v1.2) |
 |---|---|---|---|---|---|
 | 1 | 1.00 | +0 | 1.00 | 1.00 | 3800 (4000) |
 | 2 | 1.45 | +0 | 1.15 | 1.60 | 6080 (6600) |
@@ -378,65 +379,82 @@ server {
 | 4 | 2.17 (2.35) | +2 | 1.37 (1.45) | 2.80 | 10640 (11800) |
 | 5 | 2.53 (2.80) | +3 | 1.48 (1.60) | 3.40 | 12920 (14400) |
 
-Дополнительно: частота спавна ×(1+0.15·(p−1)), призыв босса +floor(0.5·(p−1)), HP босса +50% за каждый пройденный цикл. RUSH: 100 очков, 8 с, огонь ×1.15, бег ×1.1, враги ×0.8. DOWNED: 30 с (было 25), подъём 2 с (было 3), 35% HP, 2,5 с неуязвимости. Рейлган и граната по боссу заметно слабее (см. «Монеты и магазин»), поэтому покупками босса не «пробить» — нужна слаженная команда. Таблицу печатает `node tests/balance.mjs`.
+Additionally: spawn rate ×(1+0.15·(p−1)), boss summon +floor(0.5·(p−1)), boss HP +50% per completed cycle. RUSH: 100 points, 8 s, fire ×1.15, run ×1.1, enemies ×0.8. DOWNED: 30 s (was 25), revive 2 s (was 3), 35% HP, 2.5 s invulnerability. Railgun and grenade are noticeably weaker against the boss (see "Coins and shop"), so you can't "cheese" the boss with purchases — you need a coordinated team. The table is printed by `node tests/balance.mjs`.
 
-**Исправления v1.3.**
-- **Дробовик:** разброс 0.085 рад (было 0.072), 10 дробин раскладываются по всему конусу («подсолнух»: равномерно по площади, с небольшим случайным сдвигом, вертикаль ×0.8) — больше не бьют почти в одну точку. На 10 м пятно ≈1.35 м (было ≈0.9 м). Узор зависит от номера выстрела, поэтому предсказание клиента и сервер совпадают. Пистолет не менялся.
-- **Лазер BONE ARCHON:** `BALANCE.bossLaser` — 33 урона/с на каждый из двух лучей (было 42), луч 2.2 с / 2.6 с в ярости (было 2.5/3.0), после луча перезарядка 6 с / 4.5 с в ярости (раньше лазер мог повторяться сразу). В кооперативе урон ещё умножается на коэффициент урона врагов.
-- **Парковка:** машины помечены в меше, и шейдер волны держит их под поверхностью воды за фронтом затопления — крыши больше не торчат над водой.
-- **Звук лазера:** гудение глушится сразу, когда босс умирает, игрок погибает, команда проигрывает, начинается новый забег или выход в меню; запоздавшие снапшоты в кооперативе не запускают его снова.
+**v1.3 fixes.**
+- **Shotgun:** spread 0.085 rad (was 0.072), 10 pellets spread over the whole cone ("sunflower": uniformly by area, with a small random shift, vertical ×0.8) — no longer hit almost one point. At 10 m the pattern is ≈1.35 m (was ≈0.9 m). The pattern depends on the shot number, so client prediction and server agree. Pistol unchanged.
+- **BONE ARCHON laser:** `BALANCE.bossLaser` — 33 damage/s per each of two beams (was 42), beam 2.2 s / 2.6 s enraged (was 2.5/3.0), after a beam cooldown 6 s / 4.5 s enraged (previously the laser could repeat right away). In co-op damage is additionally multiplied by enemy damage scaling.
+- **Parking:** cars are marked in the mesh, and the wave shader keeps them under the water surface behind the flood front — roofs no longer stick out above the water.
+- **Laser sound:** the hum is muted immediately when the boss dies, the player dies, the team loses, a new run starts, or return to menu; late snapshots in co-op no longer restart it.
 
-**Освещение (v1.3).** Тёмные зоны (парковка, аркада, глубина и затопление) чуть светлее: больше рассеянного света и реже туман, но мрак, CRT-шум и контраст сохранены; светлые зоны не менялись. Проверка — `tests/lighting.mjs` (яркость против эталона v1.2 и читаемость врагов, оружия и подбираемых предметов).
-
----
-
-## Тесты
-Автотесты (боты, сценарии кооператива, браузерные тесты на Playwright, сравнение скриншотов) и команды запуска описаны в [TESTS.md](TESTS.md). Для тестов сервер запускается с `LR_DEBUG=1`, например `PORT=8099 LR_DEBUG=1 node server.js`.
+**Lighting (v1.3).** Dark zones (parking, arcade, depths, and flooding) are slightly brighter: more ambient light and less fog, but darkness, CRT noise, and contrast are preserved; bright zones are unchanged. Check — `tests/lighting.mjs` (brightness against the v1.2 reference and readability of enemies, weapons, and pickups).
 
 ---
 
-## Структура
-- `index.html` — собранная игра: клиент, соло и кооп. Это артефакт сборки: в этой папке не хранится, создаётся `npm run build` (и автоматически при `npm start`).
-- `index.src.html` — HTML-шаблон (два canvas: 3D и интерфейс).
-- `src/*.js` — модули клиента:
-  - `00_config` — константы, `NETCFG`, `BALANCE`, протокол;
-  - `01–04` — утилиты, GL, текстуры, меши;
-  - `05_levels` — генератор уровней (детерминированный, multi-keep);
-  - `06_audio` — звуковой движок (`AudioBase`: контекст, микшер, музыка по зонам), `06b_audio_sfx` — звуковые эффекты (`AudioEngine`, объект `AUDIO`);
+## Contributing
+Pull requests and patches are welcome. Before opening a PR, make sure your change meets these requirements:
+
+- **You tested it yourself and it doesn't break the game.** Play a real game, not just unit tests: solo (`index.html` via `file://`) and, if the change touches networking or co-op, a co-op run (`node server.js`, 2–5 tabs or the bot/browser suites). Exercise the relevant edge cases — pause, death/revive, zone change, shop, reconnection, and both languages (EN/RU).
+- **No known bugs in the feature.** If something is broken or untested, say so in the PR description instead of hiding it; don't ship known regressions.
+- **No new errors or warnings in the browser console** while playing through the changed flow.
+- **UI text goes through localization.** Add new strings to both `LOC_EN` and `LOC_RU` in `src/00_lang.js` with the same key structure; never inline them in screens. The build and `tests/locale.cjs` check that the tables match.
+- **Respect the build and module order.** Client files in `src/` are concatenated alphabetically into one closure; keep dependency order and don't rename numbered files without updating the references. Generated `index.html` and `shots/` are not committed.
+- **Shared code stays shared.** Movement, weapons, and level generation live in `src/` and are loaded by the server via `server/shared.js`. If you change the network protocol, bump `NET_PROTO` in `src/00_config.js` and describe the change. Balance edits go to `BALANCE` / `NETCFG` in `src/00_config.js`, not scattered magic numbers.
+- **Run the build and applicable tests.** At minimum `npm run build`; for code changes run the relevant unit suites (`node --test tests/*.cjs`) and, where applicable, `npm run test:bots`, `npm run test:balance`, and the browser suites from [TESTS.md](TESTS.md) (note: it is in Russian). Add a test for every new function in a separate file under `tests/`.
+- **Follow the existing style.** Two-space indentation, semicolons, camelCase functions/variables, UPPERCASE constants. Split files that grow beyond 400 lines. No formatter or linter is configured.
+- **PR and commits.** Explain what changed and why, list the commands you ran with results, and describe your manual testing (solo/co-op, browsers/devices); include screenshots for visual changes. Keep unrelated edits out. Write commit titles and PR titles/descriptions in English; use concise commit titles with consecutive `+ Added…` / `+ Improved…` / `+ Fixed…` body lines.
+
+If you found a bug in an existing feature and aren't fixing it in the same PR, open an issue with reproduction steps instead.
+
+---
+
+## Tests
+Automated tests (bots, co-op scenarios, Playwright browser tests, screenshot comparison) and run commands are described in [TESTS.md](TESTS.md) (in Russian). For tests the server is started with `LR_DEBUG=1`, e.g. `PORT=8099 LR_DEBUG=1 node server.js`.
+
+---
+
+## Structure
+- `index.html` — built game: client, solo and co-op. Build artifact: not stored in this folder, created by `npm run build` (and automatically on `npm start`).
+- `index.src.html` — HTML template (two canvases: 3D and UI).
+- `src/*.js` — client modules:
+  - `00_config` — constants, `NETCFG`, `BALANCE`, protocol;
+  - `01–04` — utilities, GL, textures, meshes;
+  - `05_levels` — level generator (deterministic, multi-keep);
+  - `06_audio` — sound engine (`AudioBase`: context, mixer, zone music), `06b_audio_sfx` — sound effects (`AudioEngine`, `AUDIO` object);
   - `07_render`;
-  - `08_player` — общий `moveCore`/`netStep`;
+  - `08_player` — shared `moveCore`/`netStep`;
   - `09_fx`, `10_enemies`, `11_boss`;
-  - `12_game` — цикл соло;
-  - `13_main` — кадр, рендер, композиция UI в CRT-шейдер, тестовый API;
-  - `14_net` — сеть, реконнект, локализация сетевых сообщений;
-  - `15_coop` — кооп-клиент (предсказание, интерполяция, события);
-  - **`16_ui`** — UI-ядро: масштаб, пиксельный текст, панели, виджеты, ввод, звуки навигации, проверка раскладки;
-  - **`17_screens`** — все экраны меню;
-  - **`18_hud`** — игровой HUD соло и кооп, лента, подписи в мире, таблицы;
-  - **`19_tape`** — механика «Потерянная кассета» + покадровое состояние звука (`sndFrame`);
-  - **`20_f11`** — VHS-подсказка F11;
-  - **`21_water`** — приливная волна и затопление (вода, подводный оттенок, плёнка на камере);
-  - **`22_look`** — внешность персонажа: состояние и сохранение, модель игрока, превью, иконки, экран ПЕРСОНАЖ;
-  - **`23_items`** — предметы магазина в соло (луч рельсотрона, граната, замедление), их эффекты в коопе, начисление коинов в соло;
-  - **`24_shop`** — LEVEL SHOP: коины забега, прицел и E (товары, кассета), покупка, таймер, карточка входа, подсказка `[E] НАЗВАНИЕ — ЦЕНА`;
-  - **`00_lang`** — локализация: `LOC_EN` / `LOC_RU`, живой `LOC`, язык в `lr_settings.lang`, `?lang=`.
-- `server.js` — HTTP (отдаёт `index.html`, `/stats`) + WebSocket, комнаты, лобби, хост, реконнект, rate limit.
-- `server/shared.js` — загрузка общего игрового кода из `src/`; `server/sim.js` — авторитарная симуляция забега.
-- `tests/` — боты (`botlib.mjs`), сценарии, браузерные тесты; `imgdiff.py` — сравнение скриншотов (Pillow).
-- `build.js` — сборка `index.html` из `index.src.html` и `src/*.js`: `npm run build` (или `node build.js`); `build.py` — то же на Python: `python3 build.py`.
-- `TESTS.md` — описание тестов.
+  - `12_game` — solo loop;
+  - `13_main` — frame, render, UI compositing into the CRT shader, test API;
+  - `14_net` — network, reconnect, localization of network messages;
+  - `15_coop` — co-op client (prediction, interpolation, events);
+  - **`16_ui`** — UI core: scaling, pixel text, panels, widgets, input, navigation sounds, layout check;
+  - **`17_screens`** — all menu screens;
+  - **`18_hud`** — solo and co-op in-game HUD, feed, world labels, tables;
+  - **`19_tape`** — "LOST TAPE" mechanic + frame-by-frame sound state (`sndFrame`);
+  - **`20_f11`** — F11 VHS hint;
+  - **`21_water`** — tidal wave and flooding (water, underwater tint, camera film);
+  - **`22_look`** — character appearance: state and saving, player model, preview, icons, CHARACTER screen;
+  - **`23_items`** — shop items in solo (railgun beam, grenade, slow), their effects in co-op, solo coin accrual;
+  - **`24_shop`** — LEVEL SHOP: run coins, aim and E (goods, tape), buying, timer, entry card, `[E] NAME — PRICE` hint;
+  - **`00_lang`** — localization: `LOC_EN` / `LOC_RU`, live `LOC`, language in `lr_settings.lang`, `?lang=`.
+- `server.js` — HTTP (serves `index.html`, `/stats`) + WebSocket, rooms, lobby, host, reconnect, rate limit.
+- `server/shared.js` — loads shared game code from `src/`; `server/sim.js` — authoritative run simulation.
+- `tests/` — bots (`botlib.mjs`), scenarios, browser tests; `imgdiff.py` — screenshot comparison (Pillow).
+- `build.js` — builds `index.html` from `index.src.html` and `src/*.js`: `npm run build` (or `node build.js`); `build.py` — the same in Python: `python3 build.py`.
+- `TESTS.md` — test description.
 
-## Ограничения
-- Прототип для браузера: модели собраны из примитивов, звук и текстуры генерируются кодом. Нужны WebGL2 и десктоп, мобильного управления нет.
-- Сервер держит комнаты в памяти. После перезапуска процесса комнаты пропадают, базы данных и аккаунтов нет.
-- Транспорт — WebSocket (TCP). При сильных потерях пакетов возможны паузы до повторной отправки (head-of-line blocking).
-- Защита от читов базовая: авторитарная симуляция, бюджет команд, валидация. Шифрования и античита нет — используйте WSS через nginx.
-- Коины живут только в одном забеге и нигде не сохраняются; в коопе их считает и проверяет сервер.
-- Компенсация задержки для попаданий ограничена 350 мс. При пинге выше 300 мс стрельба по быстрым целям ощущается хуже.
-- Пауза в коопе не останавливает мир. Если окно свёрнуто, браузер может притормозить вкладку.
-- Интерфейс рассчитан на окна от 320×200. В меньших окнах часть интерфейса обрежется. В окнах до 640×360 множитель интерфейса 1, поэтому текст мелкий.
-- Позывные длиннее 12 символов сервер обрезает; в узких местах (подписи в мире) имя может сокращаться многоточием.
-- Шрифт — собственный пиксельный 5×7 (латиница, кириллица, цифры, OSD-символы). Остальные символы Юникода в именах отбрасываются.
-- На слабых видеокартах уменьшите «Разрешение» в настройках.
-- Полноэкранность для подсказки F11 определяется эвристикой (`fullscreenElement`, `display-mode: fullscreen`, размер окна ≈ размеру экрана); в киоск-режимах и на некоторых мультимониторных конфигурациях подсказка может не появиться.
-- Волна — визуальный эффект: она не толкает игроков и не наносит урона (как и раньше). Высота воды считается по форме волны без учёта брызг у стен.
+## Limitations
+- Browser prototype: models are built from primitives, sound and textures are generated by code. Requires WebGL2.
+- The server keeps rooms in memory. After a process restart rooms are gone; there is no database or accounts.
+- Transport is WebSocket (TCP). With heavy packet loss, pauses are possible until retransmission (head-of-line blocking).
+- Anti-cheat is basic: authoritative simulation, command budget, validation. No encryption or anti-cheat — use WSS via nginx.
+- Coins live only within one run and are not saved anywhere; in co-op the server counts and validates them.
+- Lag compensation for hits is capped at 350 ms. With ping above 300 ms, shooting fast targets feels worse.
+- Co-op pause doesn't stop the world. If the window is minimized, the browser may throttle the tab.
+- UI is designed for windows from 320×200. In smaller windows part of the interface is cut off. In windows up to 640×360 the UI scale factor is 1, so text is small.
+- The server truncates callsigns longer than 12 characters; in narrow places (world labels) the name may be shortened with an ellipsis.
+- The font is a custom 5×7 pixel font (Latin, Cyrillic, digits, OSD symbols). Other Unicode characters in names are stripped.
+- On weak GPUs lower "Resolution" in settings.
+- Fullscreen for the F11 hint is detected heuristically (`fullscreenElement`, `display-mode: fullscreen`, window size ≈ screen size); in kiosk modes and some multi-monitor setups the hint may not appear.
+- The wave is a visual effect: it doesn't push players or deal damage (as before). Water height is computed from the wave shape without wall splashes.
