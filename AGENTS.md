@@ -28,4 +28,4 @@ Add tests for every new function in separate files. Use Node's test runner for `
 
 ## Commit & Pull Request Guidelines
 
-Use concise Russian commit titles and detailed bodies with consecutive `+ Добавлено...`, `+ Улучшено...`, or `+ Исправлено...` lines. Commit each completed, validated change separately. PRs should explain behavior changes, link relevant issues, list validation commands/results, and include screenshots for visual changes. Keep unrelated edits out.
+Use concise English commit titles and detailed bodies with consecutive `+ Added...`, `+ Improved...`, or `+ Fixed...` lines. Commit each completed, validated change separately. PR titles and descriptions must be in English; they should explain behavior changes, link relevant issues, list validation commands/results, and include screenshots for visual changes. Keep unrelated edits out.
